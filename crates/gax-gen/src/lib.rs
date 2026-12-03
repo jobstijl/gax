@@ -18,6 +18,7 @@ pub mod kernel;
 pub mod modp;
 pub mod par;
 pub mod poly;
+pub mod representation;
 pub mod slp;
 pub mod spec;
 pub mod split;
