@@ -22,3 +22,8 @@ alias Event = Vector;
 // The roles every standard algebra names (ADR-052): Twist (the rate of a motion), Forque
 // (its dual), Even and Odd (the versors).
 alias Forque = Quadvector intrinsic;
+
+// The inverses without a closed form (the even part's and the multivectors', and those of the
+// kinds whose inverse is one of them) go by LU through the matrix representation: the 8 x 8
+// real matrices, and the 4 x 4 complex ones for the even part (ADR-061).
+matrix inverse;

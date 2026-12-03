@@ -5775,124 +5775,264 @@ impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
         self.norm_squared().abs().sqrt()
     }
 
-    /// The inverse under the geometric product, by Shirokov's method in `Multivector` (no closed form
-    /// for `Multivector` here): the inverse as a polynomial of degree 7 whose coefficients come
-    /// from the scalar parts of powers (the FaddeevâLeVerrier recursion on left multiplication,
-    /// 7 products in `Multivector`), then 1 NewtonâSchulz step(s) (docs/design.md, ADR-037). `x` is scaled to its largest
-    /// coefficient first. Not finite where `x` has no inverse.
+    /// `Ï(x)`: the coefficients of a `Multivector` as the matrices of the representation (ADR-061), exactly: 80
+    /// sums and 8 halvings.
     #[inline]
-    pub fn inverse(self) -> Multivector<(), T, O>
-    where
-        T: gx::Real,
-    {
+    fn matrix_form(c: &[T; 32]) -> [[[gx::Complex<T>; 4]; 4]; 1] {
         T::vectorize(#[inline(always)] move || {
-        let mut size = T::zero();
-        for c in self.c {
-            size = size.max(c.abs());
-        }
-        let scale = size.recip();
-        let mut x = Multivector::<(), T>::zero();
-        x.c[0] = self.c[0] * scale;
-        x.c[1] = self.c[1] * scale;
-        x.c[2] = self.c[2] * scale;
-        x.c[3] = self.c[3] * scale;
-        x.c[4] = self.c[4] * scale;
-        x.c[5] = self.c[5] * scale;
-        x.c[6] = self.c[6] * scale;
-        x.c[7] = self.c[7] * scale;
-        x.c[8] = self.c[8] * scale;
-        x.c[9] = self.c[9] * scale;
-        x.c[10] = self.c[10] * scale;
-        x.c[11] = self.c[11] * scale;
-        x.c[12] = self.c[12] * scale;
-        x.c[13] = self.c[13] * scale;
-        x.c[14] = self.c[14] * scale;
-        x.c[15] = self.c[15] * scale;
-        x.c[16] = self.c[16] * scale;
-        x.c[17] = self.c[17] * scale;
-        x.c[18] = self.c[18] * scale;
-        x.c[19] = self.c[19] * scale;
-        x.c[20] = self.c[20] * scale;
-        x.c[21] = self.c[21] * scale;
-        x.c[22] = self.c[22] * scale;
-        x.c[23] = self.c[23] * scale;
-        x.c[24] = self.c[24] * scale;
-        x.c[25] = self.c[25] * scale;
-        x.c[26] = self.c[26] * scale;
-        x.c[27] = self.c[27] * scale;
-        x.c[28] = self.c[28] * scale;
-        x.c[29] = self.c[29] * scale;
-        x.c[30] = self.c[30] * scale;
-        x.c[31] = self.c[31] * scale;
-        let a = x;
-        // Uâ = a, Câ = (N/k) â¨Uââ©â, Uâââ = a (Uâ â Câ); then aâ»Â¹ = (U_{Nâ1} â C_{Nâ1}) / C_N.
-        let mut prev = a;
-        let c = a.c[0] * T::from_i64(8);
-        prev.c[0] = prev.c[0] - c;
-        for k in 2..8i64 {
-            let u = a * prev;
-            let c = u.c[0] * T::from_ratio(8, k);
-            prev = u;
-            prev.c[0] = prev.c[0] - c;
-        }
-        let det = (a * prev).c[0];
-        let mut y = prev.gp(det.recip());
-        // NewtonâSchulz, y â y (2 â x y), squares the residual: the recursion loses digits as
-        // its degree grows (to 10â»â´ at degree 32), and the step(s) restore them.
-        for _ in 0..1 {
-            let mut t = -(x * y);
-            t.c[0] = t.c[0] + T::from_i64(2);
-            y = y * t;
-        }
-        y.gp(scale).with_orientation()
+        let t0 = c[4] * T::from_ratio(1, 2);
+        let t1 = t0 - c[5];
+        let t2 = t0 + c[5];
+        let t3 = c[9] * T::from_ratio(1, 2);
+        let t4 = t3 - c[12];
+        let t5 = t3 + c[12];
+        let t6 = c[10] * T::from_ratio(1, 2);
+        let t7 = t6 - c[13];
+        let t8 = t6 + c[13];
+        let t9 = c[18] * T::from_ratio(1, 2);
+        let t10 = t9 - c[21];
+        let t11 = t9 + c[21];
+        let t12 = c[11] * T::from_ratio(1, 2);
+        let t13 = t12 - c[14];
+        let t14 = t12 + c[14];
+        let t15 = c[17] * T::from_ratio(1, 2);
+        let t16 = c[20] - t15;
+        let t17 = t15 + c[20];
+        let t18 = c[16] * T::from_ratio(1, 2);
+        let t19 = t18 - c[19];
+        let t20 = t18 + c[19];
+        let t21 = c[29] * T::from_ratio(1, 2);
+        let t22 = t21 - c[30];
+        let t23 = t21 + c[30];
+        let t24 = c[0] + c[1];
+        let t25 = c[0] - c[1];
+        let t26 = t8 + t11;
+        let t27 = t8 - t11;
+        let t28 = t24 + t26;
+        let t29 = t24 - t26;
+        let t30 = t25 + t27;
+        let t31 = t25 - t27;
+        let t32 = c[2] - c[8];
+        let t33 = c[2] + c[8];
+        let t34 = t2 - t5;
+        let t35 = t2 + t5;
+        let t36 = t32 + t34;
+        let t37 = t32 - t34;
+        let t38 = t33 + t35;
+        let t39 = t33 - t35;
+        let t40 = c[3] + c[7];
+        let t41 = c[3] - c[7];
+        let t42 = t23 - t20;
+        let t43 = t20 + t23;
+        let t44 = t40 + t42;
+        let t45 = t40 - t42;
+        let t46 = t41 - t43;
+        let t47 = t41 + t43;
+        let t48 = c[6] + c[25];
+        let t49 = c[6] - c[25];
+        let t50 = t17 - t14;
+        let t51 = t14 + t17;
+        let t52 = t48 + t50;
+        let t53 = t48 - t50;
+        let t54 = t49 - t51;
+        let t55 = t49 + t51;
+        let t56 = t1 - t4;
+        let t57 = t1 + t4;
+        let t58 = c[28] - c[23];
+        let t59 = c[23] + c[28];
+        let t60 = t56 + t58;
+        let t61 = t56 - t58;
+        let t62 = t57 - t59;
+        let t63 = t57 + t59;
+        let t64 = t7 + t10;
+        let t65 = t7 - t10;
+        let t66 = c[15] + c[22];
+        let t67 = c[22] - c[15];
+        let t68 = t64 - t66;
+        let t69 = t64 + t66;
+        let t70 = t65 + t67;
+        let t71 = t65 - t67;
+        let t72 = t13 + t16;
+        let t73 = t13 - t16;
+        let t74 = c[26] + c[31];
+        let t75 = c[26] - c[31];
+        let t76 = t72 + t74;
+        let t77 = t72 - t74;
+        let t78 = t73 + t75;
+        let t79 = t73 - t75;
+        let t80 = t19 - t22;
+        let t81 = t19 + t22;
+        let t82 = c[24] + c[27];
+        let t83 = c[24] - c[27];
+        let t84 = t80 + t82;
+        let t85 = t80 - t82;
+        let t86 = t81 + t83;
+        let t87 = t81 - t83;
+        [
+            [
+                [gx::Complex { re: t28, im: t76 }, gx::Complex { re: t39, im: t87 }, gx::Complex { re: t46, im: -t62 }, gx::Complex { re: -t53, im: t69 }],
+                [gx::Complex { re: t36, im: t84 }, gx::Complex { re: t31, im: t79 }, gx::Complex { re: t54, im: -t70 }, gx::Complex { re: -t45, im: t61 }],
+                [gx::Complex { re: t44, im: t60 }, gx::Complex { re: -t55, im: -t71 }, gx::Complex { re: t30, im: -t78 }, gx::Complex { re: t37, im: -t85 }],
+                [gx::Complex { re: t52, im: t68 }, gx::Complex { re: -t47, im: -t63 }, gx::Complex { re: t38, im: -t86 }, gx::Complex { re: t29, im: -t77 }],
+            ],
+        ]
+        })
+    }
+
+    /// `Ïâ»Â¹`: the coefficients of the `Multivector` with these matrices (ADR-061): 80 sums and
+    /// 32 scalings by a power of two.
+    #[inline]
+    fn of_matrix_form(m: &[[[gx::Complex<T>; 4]; 4]; 1]) -> [T; 32] {
+        T::vectorize(#[inline(always)] move || {
+        let t0 = m[0][0][0].re + m[0][2][2].re;
+        let t1 = m[0][0][0].re - m[0][2][2].re;
+        let t2 = m[0][3][3].re + m[0][1][1].re;
+        let t3 = m[0][3][3].re - m[0][1][1].re;
+        let t4 = t0 + t2;
+        let t5 = t0 - t2;
+        let t6 = t1 + t3;
+        let t7 = t1 - t3;
+        let t8 = m[0][1][0].re + m[0][3][2].re;
+        let t9 = m[0][1][0].re - m[0][3][2].re;
+        let t10 = m[0][2][3].re + m[0][0][1].re;
+        let t11 = m[0][2][3].re - m[0][0][1].re;
+        let t12 = t8 + t10;
+        let t13 = t8 - t10;
+        let t14 = t9 + t11;
+        let t15 = t9 - t11;
+        let t16 = m[0][2][0].re + m[0][0][2].re;
+        let t17 = m[0][2][0].re - m[0][0][2].re;
+        let t18 = m[0][1][3].re + m[0][3][1].re;
+        let t19 = m[0][3][1].re - m[0][1][3].re;
+        let t20 = t16 - t18;
+        let t21 = t16 + t18;
+        let t22 = t17 + t19;
+        let t23 = t17 - t19;
+        let t24 = m[0][3][0].re + m[0][1][2].re;
+        let t25 = m[0][3][0].re - m[0][1][2].re;
+        let t26 = m[0][0][3].re + m[0][2][1].re;
+        let t27 = m[0][2][1].re - m[0][0][3].re;
+        let t28 = t24 - t26;
+        let t29 = t24 + t26;
+        let t30 = t25 + t27;
+        let t31 = t25 - t27;
+        let t32 = m[0][2][0].im - m[0][0][2].im;
+        let t33 = m[0][2][0].im + m[0][0][2].im;
+        let t34 = m[0][1][3].im - m[0][3][1].im;
+        let t35 = m[0][1][3].im + m[0][3][1].im;
+        let t36 = t32 + t34;
+        let t37 = t32 - t34;
+        let t38 = t33 + t35;
+        let t39 = t33 - t35;
+        let t40 = m[0][3][0].im - m[0][1][2].im;
+        let t41 = m[0][3][0].im + m[0][1][2].im;
+        let t42 = m[0][0][3].im - m[0][2][1].im;
+        let t43 = m[0][0][3].im + m[0][2][1].im;
+        let t44 = t40 + t42;
+        let t45 = t40 - t42;
+        let t46 = t41 + t43;
+        let t47 = t41 - t43;
+        let t48 = m[0][0][0].im - m[0][2][2].im;
+        let t49 = m[0][0][0].im + m[0][2][2].im;
+        let t50 = m[0][1][1].im - m[0][3][3].im;
+        let t51 = m[0][3][3].im + m[0][1][1].im;
+        let t52 = t48 + t50;
+        let t53 = t48 - t50;
+        let t54 = t49 - t51;
+        let t55 = t49 + t51;
+        let t56 = m[0][1][0].im - m[0][3][2].im;
+        let t57 = m[0][1][0].im + m[0][3][2].im;
+        let t58 = m[0][0][1].im - m[0][2][3].im;
+        let t59 = m[0][2][3].im + m[0][0][1].im;
+        let t60 = t56 + t58;
+        let t61 = t56 - t58;
+        let t62 = t57 - t59;
+        let t63 = t57 + t59;
+        let t64 = t36 + t13;
+        let t65 = t36 - t13;
+        let t66 = t38 + t15;
+        let t67 = t15 - t38;
+        let t68 = t44 + t5;
+        let t69 = t44 - t5;
+        let t70 = t46 + t7;
+        let t71 = t46 - t7;
+        let t72 = t52 - t29;
+        let t73 = t52 + t29;
+        let t74 = t54 - t31;
+        let t75 = t54 + t31;
+        let t76 = t60 - t21;
+        let t77 = t60 + t21;
+        let t78 = t23 - t62;
+        let t79 = t62 + t23;
+        [
+            t4 * T::from_ratio(1, 4),
+            t6 * T::from_ratio(1, 4),
+            t12 * T::from_ratio(1, 4),
+            t20 * T::from_ratio(1, 4),
+            t64 * T::from_ratio(1, 4),
+            t65 * T::from_ratio(-1, 8),
+            t28 * T::from_ratio(1, 4),
+            t22 * T::from_ratio(1, 4),
+            t14 * T::from_ratio(-1, 4),
+            t66 * T::from_ratio(-1, 4),
+            t68 * T::from_ratio(1, 4),
+            t72 * T::from_ratio(1, 4),
+            t67 * T::from_ratio(-1, 8),
+            t69 * T::from_ratio(-1, 8),
+            t73 * T::from_ratio(-1, 8),
+            t45 * T::from_ratio(-1, 4),
+            t76 * T::from_ratio(1, 4),
+            t74 * T::from_ratio(-1, 4),
+            t70 * T::from_ratio(1, 4),
+            t77 * T::from_ratio(-1, 8),
+            t75 * T::from_ratio(1, 8),
+            t71 * T::from_ratio(-1, 8),
+            t47 * T::from_ratio(-1, 4),
+            t37 * T::from_ratio(-1, 4),
+            t61 * T::from_ratio(1, 4),
+            t30 * T::from_ratio(1, 4),
+            t53 * T::from_ratio(1, 4),
+            t63 * T::from_ratio(1, 4),
+            t39 * T::from_ratio(1, 4),
+            t78 * T::from_ratio(1, 4),
+            t79 * T::from_ratio(1, 8),
+            t55 * T::from_ratio(1, 4),
+        ]
+        })
+    }
+
+    /// The inverse under the geometric product, by LU factorization in the matrix representation
+    /// of `Multivector` (no closed form for `Multivector` here): `Multivector` is the algebra of the 4 Ã 4 complex matrices, the
+    /// change to matrices and back is exact (sums and powers of two), and the factorization pivots
+    /// by rows (docs/design.md, ADR-061). Not finite where `x` has no inverse.
+    #[inline]
+    pub fn inverse(self) -> Multivector<(), T, O> {
+        T::vectorize(#[inline(always)] move || {
+        let m = Self::matrix_form(&self.c);
+        let w = [gx::__private::division::inverse(&m[0])];
+        let mut y = Multivector::<(), T>::zero();
+        y.c = Self::of_matrix_form(&w);
+        y.with_orientation()
         })
     }
 
     /// [`inverse`](Self::inverse), or `None` where it fails: where a coefficient of the
     /// residual `x xâ»Â¹ â 1` is above `âÎµ`, in any lane, or the inverse is not finite. (The
-    /// general inverse has no Study number `x ~x` to test against `âxâÂ²`, as the closed forms'
-    /// `try_inverse` does; the residual is the test of the iterative solvers.)
+    /// residual is that of the matrices, `Ï(x) Ï(x)â»Â¹ â 1`, taken back to `Multivector`: the test of
+    /// the iterative solvers, as for Shirokov's inverse.)
     #[inline]
     pub fn try_inverse(self) -> Option<Multivector<(), T, O>> {
-        let y = self.inverse();
-        let mut x = Multivector::<(), T>::zero();
-        x.c[0] = self.c[0];
-        x.c[1] = self.c[1];
-        x.c[2] = self.c[2];
-        x.c[3] = self.c[3];
-        x.c[4] = self.c[4];
-        x.c[5] = self.c[5];
-        x.c[6] = self.c[6];
-        x.c[7] = self.c[7];
-        x.c[8] = self.c[8];
-        x.c[9] = self.c[9];
-        x.c[10] = self.c[10];
-        x.c[11] = self.c[11];
-        x.c[12] = self.c[12];
-        x.c[13] = self.c[13];
-        x.c[14] = self.c[14];
-        x.c[15] = self.c[15];
-        x.c[16] = self.c[16];
-        x.c[17] = self.c[17];
-        x.c[18] = self.c[18];
-        x.c[19] = self.c[19];
-        x.c[20] = self.c[20];
-        x.c[21] = self.c[21];
-        x.c[22] = self.c[22];
-        x.c[23] = self.c[23];
-        x.c[24] = self.c[24];
-        x.c[25] = self.c[25];
-        x.c[26] = self.c[26];
-        x.c[27] = self.c[27];
-        x.c[28] = self.c[28];
-        x.c[29] = self.c[29];
-        x.c[30] = self.c[30];
-        x.c[31] = self.c[31];
-        let y0: Multivector<(), T> = y.with_orientation();
-        let mut r = (x * y0).c;
-        r[0] = r[0] - T::one();
+        let (c, r) = T::vectorize(#[inline(always)] move || {
+            let m = Self::matrix_form(&self.c);
+            let w = [gx::__private::division::inverse(&m[0])];
+            let r = [gx::__private::division::residual(&m[0], &w[0])];
+            (Self::of_matrix_form(&w), Self::of_matrix_form(&r))
+        });
         let tol = T::epsilon().sqrt();
         if r.iter().all(|&c| T::all_lt(c.abs(), tol)) {
+            let mut y = Multivector::<(), T>::zero();
+            y.c = c;
+            let y: Multivector<(), T, O> = y.with_orientation();
             Some(y).filter(gx::Extensor::is_finite)
         } else {
             None

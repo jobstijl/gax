@@ -2157,124 +2157,264 @@ impl<T: gx::Real, O: gx::Orientation> Even<(), T, O> {
         self.norm_squared().abs().sqrt()
     }
 
-    /// The inverse under the geometric product, by Shirokov's method in `Even` (no closed form
-    /// for `Even` here): the inverse as a polynomial of degree 7 whose coefficients come
-    /// from the scalar parts of powers (the FaddeevâLeVerrier recursion on left multiplication,
-    /// 7 products in `Even`), then 1 NewtonâSchulz step(s) (docs/design.md, ADR-037). `x` is scaled to its largest
-    /// coefficient first. Not finite where `x` has no inverse.
+    /// `Ï(x)`: the coefficients of a `Even` as the matrices of the representation (ADR-061), exactly: 80
+    /// sums and 8 halvings.
     #[inline]
-    pub fn inverse(self) -> Even<(), T, O>
-    where
-        T: gx::Real,
-    {
+    fn matrix_form(c: &[T; 32]) -> [[[gx::Complex<T>; 4]; 4]; 1] {
         T::vectorize(#[inline(always)] move || {
-        let mut size = T::zero();
-        for c in self.c {
-            size = size.max(c.abs());
-        }
-        let scale = size.recip();
-        let mut x = Even::<(), T>::zero();
-        x.c[0] = self.c[0] * scale;
-        x.c[1] = self.c[1] * scale;
-        x.c[2] = self.c[2] * scale;
-        x.c[3] = self.c[3] * scale;
-        x.c[4] = self.c[4] * scale;
-        x.c[5] = self.c[5] * scale;
-        x.c[6] = self.c[6] * scale;
-        x.c[7] = self.c[7] * scale;
-        x.c[8] = self.c[8] * scale;
-        x.c[9] = self.c[9] * scale;
-        x.c[10] = self.c[10] * scale;
-        x.c[11] = self.c[11] * scale;
-        x.c[12] = self.c[12] * scale;
-        x.c[13] = self.c[13] * scale;
-        x.c[14] = self.c[14] * scale;
-        x.c[15] = self.c[15] * scale;
-        x.c[16] = self.c[16] * scale;
-        x.c[17] = self.c[17] * scale;
-        x.c[18] = self.c[18] * scale;
-        x.c[19] = self.c[19] * scale;
-        x.c[20] = self.c[20] * scale;
-        x.c[21] = self.c[21] * scale;
-        x.c[22] = self.c[22] * scale;
-        x.c[23] = self.c[23] * scale;
-        x.c[24] = self.c[24] * scale;
-        x.c[25] = self.c[25] * scale;
-        x.c[26] = self.c[26] * scale;
-        x.c[27] = self.c[27] * scale;
-        x.c[28] = self.c[28] * scale;
-        x.c[29] = self.c[29] * scale;
-        x.c[30] = self.c[30] * scale;
-        x.c[31] = self.c[31] * scale;
-        let a = x;
-        // Uâ = a, Câ = (N/k) â¨Uââ©â, Uâââ = a (Uâ â Câ); then aâ»Â¹ = (U_{Nâ1} â C_{Nâ1}) / C_N.
-        let mut prev = a;
-        let c = a.c[0] * T::from_i64(8);
-        prev.c[0] = prev.c[0] - c;
-        for k in 2..8i64 {
-            let u = a * prev;
-            let c = u.c[0] * T::from_ratio(8, k);
-            prev = u;
-            prev.c[0] = prev.c[0] - c;
-        }
-        let det = (a * prev).c[0];
-        let mut y = prev.gp(det.recip());
-        // NewtonâSchulz, y â y (2 â x y), squares the residual: the recursion loses digits as
-        // its degree grows (to 10â»â´ at degree 32), and the step(s) restore them.
-        for _ in 0..1 {
-            let mut t = -(x * y);
-            t.c[0] = t.c[0] + T::from_i64(2);
-            y = y * t;
-        }
-        y.gp(scale).with_orientation()
+        let t0 = c[7] * T::from_ratio(1, 2);
+        let t1 = t0 - c[11];
+        let t2 = t0 + c[11];
+        let t3 = c[8] * T::from_ratio(1, 2);
+        let t4 = t3 - c[12];
+        let t5 = t3 + c[12];
+        let t6 = c[9] * T::from_ratio(1, 2);
+        let t7 = t6 - c[13];
+        let t8 = t6 + c[13];
+        let t9 = c[20] * T::from_ratio(1, 2);
+        let t10 = t9 - c[24];
+        let t11 = t9 + c[24];
+        let t12 = c[10] * T::from_ratio(1, 2);
+        let t13 = t12 - c[14];
+        let t14 = t12 + c[14];
+        let t15 = c[19] * T::from_ratio(1, 2);
+        let t16 = t15 - c[23];
+        let t17 = t15 + c[23];
+        let t18 = c[18] * T::from_ratio(1, 2);
+        let t19 = c[22] - t18;
+        let t20 = t18 + c[22];
+        let t21 = c[17] * T::from_ratio(1, 2);
+        let t22 = t21 - c[21];
+        let t23 = t21 + c[21];
+        let t24 = c[0] + t2;
+        let t25 = c[0] - t2;
+        let t26 = t17 - c[5];
+        let t27 = c[5] + t17;
+        let t28 = t24 + t26;
+        let t29 = t24 - t26;
+        let t30 = t25 - t27;
+        let t31 = t25 + t27;
+        let t32 = t5 - c[3];
+        let t33 = t5 + c[3];
+        let t34 = t14 + c[4];
+        let t35 = t14 - c[4];
+        let t36 = t32 + t34;
+        let t37 = t32 - t34;
+        let t38 = t33 + t35;
+        let t39 = t33 - t35;
+        let t40 = t8 + c[2];
+        let t41 = t8 - c[2];
+        let t42 = c[16] - t23;
+        let t43 = t23 + c[16];
+        let t44 = t40 + t42;
+        let t45 = t40 - t42;
+        let t46 = t41 - t43;
+        let t47 = t41 + t43;
+        let t48 = c[1] + t11;
+        let t49 = c[1] - t11;
+        let t50 = c[6] + t20;
+        let t51 = c[6] - t20;
+        let t52 = t48 + t50;
+        let t53 = t48 - t50;
+        let t54 = t49 + t51;
+        let t55 = t49 - t51;
+        let t56 = c[15] - t1;
+        let t57 = c[15] + t1;
+        let t58 = c[29] + t16;
+        let t59 = t16 - c[29];
+        let t60 = t56 - t58;
+        let t61 = t56 + t58;
+        let t62 = t57 + t59;
+        let t63 = t57 - t59;
+        let t64 = t4 + c[27];
+        let t65 = t4 - c[27];
+        let t66 = t13 - c[28];
+        let t67 = t13 + c[28];
+        let t68 = t64 + t66;
+        let t69 = t64 - t66;
+        let t70 = t65 + t67;
+        let t71 = t65 - t67;
+        let t72 = t7 - c[26];
+        let t73 = t7 + c[26];
+        let t74 = t22 + c[31];
+        let t75 = c[31] - t22;
+        let t76 = t72 - t74;
+        let t77 = t72 + t74;
+        let t78 = t73 + t75;
+        let t79 = t73 - t75;
+        let t80 = c[25] - t10;
+        let t81 = c[25] + t10;
+        let t82 = c[30] + t19;
+        let t83 = c[30] - t19;
+        let t84 = t80 + t82;
+        let t85 = t80 - t82;
+        let t86 = t81 + t83;
+        let t87 = t81 - t83;
+        [
+            [
+                [gx::Complex { re: t28, im: t76 }, gx::Complex { re: t39, im: t87 }, gx::Complex { re: t46, im: -t62 }, gx::Complex { re: -t53, im: t69 }],
+                [gx::Complex { re: t36, im: t84 }, gx::Complex { re: t31, im: t79 }, gx::Complex { re: t54, im: -t70 }, gx::Complex { re: -t45, im: t61 }],
+                [gx::Complex { re: t44, im: t60 }, gx::Complex { re: -t55, im: -t71 }, gx::Complex { re: t30, im: -t78 }, gx::Complex { re: t37, im: -t85 }],
+                [gx::Complex { re: t52, im: t68 }, gx::Complex { re: -t47, im: -t63 }, gx::Complex { re: t38, im: -t86 }, gx::Complex { re: t29, im: -t77 }],
+            ],
+        ]
+        })
+    }
+
+    /// `Ïâ»Â¹`: the coefficients of the `Even` with these matrices (ADR-061): 80 sums and
+    /// 32 scalings by a power of two.
+    #[inline]
+    fn of_matrix_form(m: &[[[gx::Complex<T>; 4]; 4]; 1]) -> [T; 32] {
+        T::vectorize(#[inline(always)] move || {
+        let t0 = m[0][0][0].re + m[0][2][2].re;
+        let t1 = m[0][0][0].re - m[0][2][2].re;
+        let t2 = m[0][3][3].re + m[0][1][1].re;
+        let t3 = m[0][3][3].re - m[0][1][1].re;
+        let t4 = t0 + t2;
+        let t5 = t0 - t2;
+        let t6 = t1 + t3;
+        let t7 = t1 - t3;
+        let t8 = m[0][1][0].re + m[0][3][2].re;
+        let t9 = m[0][1][0].re - m[0][3][2].re;
+        let t10 = m[0][2][3].re + m[0][0][1].re;
+        let t11 = m[0][2][3].re - m[0][0][1].re;
+        let t12 = t8 + t10;
+        let t13 = t8 - t10;
+        let t14 = t9 + t11;
+        let t15 = t9 - t11;
+        let t16 = m[0][2][0].re + m[0][0][2].re;
+        let t17 = m[0][2][0].re - m[0][0][2].re;
+        let t18 = m[0][1][3].re + m[0][3][1].re;
+        let t19 = m[0][3][1].re - m[0][1][3].re;
+        let t20 = t16 - t18;
+        let t21 = t16 + t18;
+        let t22 = t17 + t19;
+        let t23 = t17 - t19;
+        let t24 = m[0][3][0].re + m[0][1][2].re;
+        let t25 = m[0][3][0].re - m[0][1][2].re;
+        let t26 = m[0][0][3].re + m[0][2][1].re;
+        let t27 = m[0][2][1].re - m[0][0][3].re;
+        let t28 = t24 - t26;
+        let t29 = t24 + t26;
+        let t30 = t25 + t27;
+        let t31 = t25 - t27;
+        let t32 = m[0][2][0].im - m[0][0][2].im;
+        let t33 = m[0][2][0].im + m[0][0][2].im;
+        let t34 = m[0][1][3].im - m[0][3][1].im;
+        let t35 = m[0][1][3].im + m[0][3][1].im;
+        let t36 = t32 + t34;
+        let t37 = t32 - t34;
+        let t38 = t33 + t35;
+        let t39 = t33 - t35;
+        let t40 = m[0][3][0].im - m[0][1][2].im;
+        let t41 = m[0][3][0].im + m[0][1][2].im;
+        let t42 = m[0][0][3].im - m[0][2][1].im;
+        let t43 = m[0][0][3].im + m[0][2][1].im;
+        let t44 = t40 + t42;
+        let t45 = t40 - t42;
+        let t46 = t41 + t43;
+        let t47 = t41 - t43;
+        let t48 = m[0][0][0].im - m[0][2][2].im;
+        let t49 = m[0][0][0].im + m[0][2][2].im;
+        let t50 = m[0][1][1].im - m[0][3][3].im;
+        let t51 = m[0][3][3].im + m[0][1][1].im;
+        let t52 = t48 + t50;
+        let t53 = t48 - t50;
+        let t54 = t49 - t51;
+        let t55 = t49 + t51;
+        let t56 = m[0][1][0].im - m[0][3][2].im;
+        let t57 = m[0][1][0].im + m[0][3][2].im;
+        let t58 = m[0][0][1].im - m[0][2][3].im;
+        let t59 = m[0][2][3].im + m[0][0][1].im;
+        let t60 = t56 + t58;
+        let t61 = t56 - t58;
+        let t62 = t57 - t59;
+        let t63 = t57 + t59;
+        let t64 = t6 - t38;
+        let t65 = t38 + t6;
+        let t66 = t44 + t12;
+        let t67 = t44 - t12;
+        let t68 = t52 + t20;
+        let t69 = t52 - t20;
+        let t70 = t30 - t62;
+        let t71 = t62 + t30;
+        let t72 = t45 + t13;
+        let t73 = t45 - t13;
+        let t74 = t7 - t39;
+        let t75 = t39 + t7;
+        let t76 = t63 - t31;
+        let t77 = t63 + t31;
+        let t78 = t53 + t21;
+        let t79 = t21 - t53;
+        [
+            t4 * T::from_ratio(1, 4),
+            t28 * T::from_ratio(1, 4),
+            t22 * T::from_ratio(1, 4),
+            t14 * T::from_ratio(-1, 4),
+            t15 * T::from_ratio(1, 4),
+            t5 * T::from_ratio(-1, 4),
+            t29 * T::from_ratio(1, 4),
+            t64 * T::from_ratio(1, 4),
+            t66 * T::from_ratio(1, 4),
+            t68 * T::from_ratio(1, 4),
+            t72 * T::from_ratio(1, 4),
+            t65 * T::from_ratio(1, 8),
+            t67 * T::from_ratio(-1, 8),
+            t69 * T::from_ratio(-1, 8),
+            t73 * T::from_ratio(-1, 8),
+            t36 * T::from_ratio(1, 4),
+            t23 * T::from_ratio(1, 4),
+            t78 * T::from_ratio(-1, 4),
+            t76 * T::from_ratio(-1, 4),
+            t74 * T::from_ratio(1, 4),
+            t70 * T::from_ratio(1, 4),
+            t79 * T::from_ratio(-1, 8),
+            t77 * T::from_ratio(1, 8),
+            t75 * T::from_ratio(1, 8),
+            t71 * T::from_ratio(1, 8),
+            t60 * T::from_ratio(1, 4),
+            t54 * T::from_ratio(-1, 4),
+            t46 * T::from_ratio(1, 4),
+            t47 * T::from_ratio(-1, 4),
+            t37 * T::from_ratio(-1, 4),
+            t61 * T::from_ratio(1, 4),
+            t55 * T::from_ratio(-1, 4),
+        ]
+        })
+    }
+
+    /// The inverse under the geometric product, by LU factorization in the matrix representation
+    /// of `Even` (no closed form for `Even` here): `Even` is the algebra of the 4 Ã 4 complex matrices, the
+    /// change to matrices and back is exact (sums and powers of two), and the factorization pivots
+    /// by rows (docs/design.md, ADR-061). Not finite where `x` has no inverse.
+    #[inline]
+    pub fn inverse(self) -> Even<(), T, O> {
+        T::vectorize(#[inline(always)] move || {
+        let m = Self::matrix_form(&self.c);
+        let w = [gx::__private::division::inverse(&m[0])];
+        let mut y = Even::<(), T>::zero();
+        y.c = Self::of_matrix_form(&w);
+        y.with_orientation()
         })
     }
 
     /// [`inverse`](Self::inverse), or `None` where it fails: where a coefficient of the
     /// residual `x xâ»Â¹ â 1` is above `âÎµ`, in any lane, or the inverse is not finite. (The
-    /// general inverse has no Study number `x ~x` to test against `âxâÂ²`, as the closed forms'
-    /// `try_inverse` does; the residual is the test of the iterative solvers.)
+    /// residual is that of the matrices, `Ï(x) Ï(x)â»Â¹ â 1`, taken back to `Even`: the test of
+    /// the iterative solvers, as for Shirokov's inverse.)
     #[inline]
     pub fn try_inverse(self) -> Option<Even<(), T, O>> {
-        let y = self.inverse();
-        let mut x = Even::<(), T>::zero();
-        x.c[0] = self.c[0];
-        x.c[1] = self.c[1];
-        x.c[2] = self.c[2];
-        x.c[3] = self.c[3];
-        x.c[4] = self.c[4];
-        x.c[5] = self.c[5];
-        x.c[6] = self.c[6];
-        x.c[7] = self.c[7];
-        x.c[8] = self.c[8];
-        x.c[9] = self.c[9];
-        x.c[10] = self.c[10];
-        x.c[11] = self.c[11];
-        x.c[12] = self.c[12];
-        x.c[13] = self.c[13];
-        x.c[14] = self.c[14];
-        x.c[15] = self.c[15];
-        x.c[16] = self.c[16];
-        x.c[17] = self.c[17];
-        x.c[18] = self.c[18];
-        x.c[19] = self.c[19];
-        x.c[20] = self.c[20];
-        x.c[21] = self.c[21];
-        x.c[22] = self.c[22];
-        x.c[23] = self.c[23];
-        x.c[24] = self.c[24];
-        x.c[25] = self.c[25];
-        x.c[26] = self.c[26];
-        x.c[27] = self.c[27];
-        x.c[28] = self.c[28];
-        x.c[29] = self.c[29];
-        x.c[30] = self.c[30];
-        x.c[31] = self.c[31];
-        let y0: Even<(), T> = y.with_orientation();
-        let mut r = (x * y0).c;
-        r[0] = r[0] - T::one();
+        let (c, r) = T::vectorize(#[inline(always)] move || {
+            let m = Self::matrix_form(&self.c);
+            let w = [gx::__private::division::inverse(&m[0])];
+            let r = [gx::__private::division::residual(&m[0], &w[0])];
+            (Self::of_matrix_form(&w), Self::of_matrix_form(&r))
+        });
         let tol = T::epsilon().sqrt();
         if r.iter().all(|&c| T::all_lt(c.abs(), tol)) {
+            let mut y = Even::<(), T>::zero();
+            y.c = c;
+            let y: Even<(), T, O> = y.with_orientation();
             Some(y).filter(gx::Extensor::is_finite)
         } else {
             None
@@ -3643,124 +3783,508 @@ impl<T: gx::Real, O: gx::Orientation> Odd<(), T, O> {
         self.norm_squared().abs().sqrt()
     }
 
-    /// The inverse under the geometric product, by Shirokov's method in `Multivector` (no closed form
-    /// for `Odd` here): the inverse as a polynomial of degree 7 whose coefficients come
-    /// from the scalar parts of powers (the FaddeevâLeVerrier recursion on left multiplication,
-    /// 7 products in `Multivector`), then 1 NewtonâSchulz step(s) (docs/design.md, ADR-037). `x` is scaled to its largest
-    /// coefficient first. Not finite where `x` has no inverse.
+    /// `Ï(x)`: the coefficients of a `Odd`, a part of `Multivector`, as the matrices of the representation (ADR-061), exactly: 144
+    /// sums and 8 halvings.
     #[inline]
-    pub fn inverse(self) -> Multivector<(), T, O>
-    where
-        T: gx::Real,
-    {
+    fn matrix_form(c: &[T; 32]) -> [[[T; 8]; 8]; 1] {
         T::vectorize(#[inline(always)] move || {
-        let mut size = T::zero();
-        for c in self.c {
-            size = size.max(c.abs());
-        }
-        let scale = size.recip();
-        let mut x = Multivector::<(), T>::zero();
-        x.c[1] = self.c[0] * scale;
-        x.c[2] = self.c[1] * scale;
-        x.c[3] = self.c[2] * scale;
-        x.c[4] = self.c[3] * scale;
-        x.c[5] = self.c[4] * scale;
-        x.c[6] = self.c[5] * scale;
-        x.c[22] = self.c[6] * scale;
-        x.c[23] = self.c[7] * scale;
-        x.c[24] = self.c[8] * scale;
-        x.c[25] = self.c[9] * scale;
-        x.c[26] = self.c[10] * scale;
-        x.c[27] = self.c[11] * scale;
-        x.c[28] = self.c[12] * scale;
-        x.c[29] = self.c[13] * scale;
-        x.c[30] = self.c[14] * scale;
-        x.c[31] = self.c[15] * scale;
-        x.c[32] = self.c[16] * scale;
-        x.c[33] = self.c[17] * scale;
-        x.c[34] = self.c[18] * scale;
-        x.c[35] = self.c[19] * scale;
-        x.c[36] = self.c[20] * scale;
-        x.c[37] = self.c[21] * scale;
-        x.c[38] = self.c[22] * scale;
-        x.c[39] = self.c[23] * scale;
-        x.c[40] = self.c[24] * scale;
-        x.c[41] = self.c[25] * scale;
-        x.c[57] = self.c[26] * scale;
-        x.c[58] = self.c[27] * scale;
-        x.c[59] = self.c[28] * scale;
-        x.c[60] = self.c[29] * scale;
-        x.c[61] = self.c[30] * scale;
-        x.c[62] = self.c[31] * scale;
-        let a = x;
-        // Uâ = a, Câ = (N/k) â¨Uââ©â, Uâââ = a (Uâ â Câ); then aâ»Â¹ = (U_{Nâ1} â C_{Nâ1}) / C_N.
-        let mut prev = a;
-        let c = a.c[0] * T::from_i64(8);
-        prev.c[0] = prev.c[0] - c;
-        for k in 2..8i64 {
-            let u = a * prev;
-            let c = u.c[0] * T::from_ratio(8, k);
-            prev = u;
-            prev.c[0] = prev.c[0] - c;
-        }
-        let det = (a * prev).c[0];
-        let mut y = prev.gp(det.recip());
-        // NewtonâSchulz, y â y (2 â x y), squares the residual: the recursion loses digits as
-        // its degree grows (to 10â»â´ at degree 32), and the step(s) restore them.
-        for _ in 0..1 {
-            let mut t = -(x * y);
-            t.c[0] = t.c[0] + T::from_i64(2);
-            y = y * t;
-        }
-        y.gp(scale).with_orientation()
+        let t0 = c[4] * T::from_ratio(1, 2);
+        let t1 = t0 - c[5];
+        let t2 = t0 + c[5];
+        let t3 = c[12] * T::from_ratio(1, 2);
+        let t4 = t3 - c[18];
+        let t5 = t3 + c[18];
+        let t6 = c[11] * T::from_ratio(1, 2);
+        let t7 = c[17] - t6;
+        let t8 = t6 + c[17];
+        let t9 = c[10] * T::from_ratio(1, 2);
+        let t10 = t9 - c[16];
+        let t11 = t9 + c[16];
+        let t12 = c[13] * T::from_ratio(1, 2);
+        let t13 = c[19] - t12;
+        let t14 = t12 + c[19];
+        let t15 = c[14] * T::from_ratio(1, 2);
+        let t16 = c[20] - t15;
+        let t17 = t15 + c[20];
+        let t18 = c[15] * T::from_ratio(1, 2);
+        let t19 = c[21] - t18;
+        let t20 = t18 + c[21];
+        let t21 = c[30] * T::from_ratio(1, 2);
+        let t22 = t21 - c[31];
+        let t23 = t21 + c[31];
+        let t24 = c[0] + c[8];
+        let t25 = c[0] - c[8];
+        let t26 = c[0] + c[8];
+        let t27 = c[8] - c[0];
+        let t28 = t8 + t23;
+        let t29 = t23 - t8;
+        let t30 = t8 + t23;
+        let t31 = t8 - t23;
+        let t32 = t24 - t28;
+        let t33 = t24 + t28;
+        let t34 = t30 - t26;
+        let t35 = t26 + t30;
+        let t36 = t25 + t29;
+        let t37 = t25 - t29;
+        let t38 = t27 + t31;
+        let t39 = t27 - t31;
+        let t40 = c[1] + c[3];
+        let t41 = c[1] - c[3];
+        let t42 = c[1] + c[3];
+        let t43 = c[1] - c[3];
+        let t44 = t11 + t20;
+        let t45 = t11 - t20;
+        let t46 = t11 + t20;
+        let t47 = t11 - t20;
+        let t48 = t40 + t44;
+        let t49 = t40 - t44;
+        let t50 = t42 + t46;
+        let t51 = t42 - t46;
+        let t52 = t41 + t45;
+        let t53 = t41 - t45;
+        let t54 = t43 + t47;
+        let t55 = t43 - t47;
+        let t56 = c[2] - c[6];
+        let t57 = c[2] + c[6];
+        let t58 = c[2] - c[6];
+        let t59 = c[2] + c[6];
+        let t60 = t2 - t17;
+        let t61 = t2 + t17;
+        let t62 = t2 - t17;
+        let t63 = t2 + t17;
+        let t64 = t56 + t60;
+        let t65 = t56 - t60;
+        let t66 = t58 + t62;
+        let t67 = t58 - t62;
+        let t68 = t57 + t61;
+        let t69 = t57 - t61;
+        let t70 = t59 + t63;
+        let t71 = t59 - t63;
+        let t72 = c[9] + c[7];
+        let t73 = c[9] - c[7];
+        let t74 = c[9] + c[7];
+        let t75 = c[7] - c[9];
+        let t76 = t5 - t14;
+        let t77 = t5 + t14;
+        let t78 = t14 - t5;
+        let t79 = t5 + t14;
+        let t80 = t72 + t76;
+        let t81 = t72 - t76;
+        let t82 = t78 - t74;
+        let t83 = t74 + t78;
+        let t84 = t73 + t77;
+        let t85 = t73 - t77;
+        let t86 = t75 - t79;
+        let t87 = t75 + t79;
+        let t88 = t1 + t16;
+        let t89 = t1 - t16;
+        let t90 = t1 + t16;
+        let t91 = t1 - t16;
+        let t92 = c[26] - c[24];
+        let t93 = c[24] + c[26];
+        let t94 = c[26] - c[24];
+        let t95 = c[24] + c[26];
+        let t96 = t88 + t92;
+        let t97 = t88 - t92;
+        let t98 = t90 + t94;
+        let t99 = t90 - t94;
+        let t100 = t89 - t93;
+        let t101 = t89 + t93;
+        let t102 = t91 - t95;
+        let t103 = t91 + t95;
+        let t104 = t4 + t13;
+        let t105 = t4 - t13;
+        let t106 = t4 + t13;
+        let t107 = t13 - t4;
+        let t108 = c[29] + c[27];
+        let t109 = c[27] - c[29];
+        let t110 = c[29] + c[27];
+        let t111 = c[29] - c[27];
+        let t112 = t104 - t108;
+        let t113 = t104 + t108;
+        let t114 = t110 - t106;
+        let t115 = t106 + t110;
+        let t116 = t105 + t109;
+        let t117 = t105 - t109;
+        let t118 = t107 + t111;
+        let t119 = t107 - t111;
+        let t120 = t7 - t22;
+        let t121 = t7 + t22;
+        let t122 = t22 - t7;
+        let t123 = t7 + t22;
+        let t124 = c[22] + c[28];
+        let t125 = c[28] - c[22];
+        let t126 = c[22] + c[28];
+        let t127 = c[22] - c[28];
+        let t128 = t120 - t124;
+        let t129 = t120 + t124;
+        let t130 = t122 + t126;
+        let t131 = t122 - t126;
+        let t132 = t121 + t125;
+        let t133 = t121 - t125;
+        let t134 = t127 - t123;
+        let t135 = t123 + t127;
+        let t136 = t10 - t19;
+        let t137 = t10 + t19;
+        let t138 = t10 - t19;
+        let t139 = t10 + t19;
+        let t140 = c[23] + c[25];
+        let t141 = c[25] - c[23];
+        let t142 = c[23] + c[25];
+        let t143 = c[25] - c[23];
+        let t144 = t136 - t140;
+        let t145 = t136 + t140;
+        let t146 = t138 - t142;
+        let t147 = t138 + t142;
+        let t148 = t137 + t141;
+        let t149 = t137 - t141;
+        let t150 = t139 + t143;
+        let t151 = t139 - t143;
+        [
+            [
+                [t32, t54, t67, -t85, t98, -t116, -t129, -t151],
+                [t48, t38, -t83, -t69, t114, -t100, -t145, t135],
+                [t64, -t86, -t35, t53, t130, t148, -t97, t119],
+                [t80, -t70, t51, t37, t146, t132, -t113, t103],
+                [t96, -t118, -t131, -t149, t34, t52, t65, -t87],
+                [t112, -t102, -t147, -t133, t50, t36, t81, -t71],
+                [t128, t150, -t99, t117, t66, -t84, t33, t55],
+                [t144, t134, t115, t101, t82, -t68, t49, t39],
+            ],
+        ]
+        })
+    }
+
+    /// `Ïâ»Â¹`: the coefficients of the `Multivector` with these matrices (ADR-061): 224 sums and
+    /// 64 scalings by a power of two.
+    #[inline]
+    fn of_matrix_form(m: &[[[T; 8]; 8]; 1]) -> [T; 64] {
+        T::vectorize(#[inline(always)] move || {
+        let t0 = m[0][0][0] + m[0][4][4];
+        let t1 = m[0][0][0] - m[0][4][4];
+        let t2 = m[0][5][5] + m[0][1][1];
+        let t3 = m[0][5][5] - m[0][1][1];
+        let t4 = m[0][6][6] + m[0][2][2];
+        let t5 = m[0][6][6] - m[0][2][2];
+        let t6 = m[0][3][3] + m[0][7][7];
+        let t7 = m[0][3][3] - m[0][7][7];
+        let t8 = t0 + t2;
+        let t9 = t0 - t2;
+        let t10 = t1 + t3;
+        let t11 = t1 - t3;
+        let t12 = t4 + t6;
+        let t13 = t4 - t6;
+        let t14 = t5 + t7;
+        let t15 = t5 - t7;
+        let t16 = t8 + t12;
+        let t17 = t8 - t12;
+        let t18 = t10 + t14;
+        let t19 = t10 - t14;
+        let t20 = t9 + t13;
+        let t21 = t9 - t13;
+        let t22 = t11 + t15;
+        let t23 = t11 - t15;
+        let t24 = m[0][1][0] + m[0][5][4];
+        let t25 = m[0][1][0] - m[0][5][4];
+        let t26 = m[0][4][5] + m[0][0][1];
+        let t27 = m[0][4][5] - m[0][0][1];
+        let t28 = m[0][7][6] + m[0][3][2];
+        let t29 = m[0][7][6] - m[0][3][2];
+        let t30 = m[0][2][3] + m[0][6][7];
+        let t31 = m[0][2][3] - m[0][6][7];
+        let t32 = t24 + t26;
+        let t33 = t24 - t26;
+        let t34 = t25 + t27;
+        let t35 = t25 - t27;
+        let t36 = t28 + t30;
+        let t37 = t28 - t30;
+        let t38 = t29 + t31;
+        let t39 = t29 - t31;
+        let t40 = t32 + t36;
+        let t41 = t32 - t36;
+        let t42 = t34 + t38;
+        let t43 = t34 - t38;
+        let t44 = t33 + t37;
+        let t45 = t33 - t37;
+        let t46 = t35 + t39;
+        let t47 = t35 - t39;
+        let t48 = m[0][2][0] + m[0][6][4];
+        let t49 = m[0][2][0] - m[0][6][4];
+        let t50 = m[0][7][5] + m[0][3][1];
+        let t51 = m[0][3][1] - m[0][7][5];
+        let t52 = m[0][4][6] + m[0][0][2];
+        let t53 = m[0][4][6] - m[0][0][2];
+        let t54 = m[0][1][3] + m[0][5][7];
+        let t55 = m[0][5][7] - m[0][1][3];
+        let t56 = t48 - t50;
+        let t57 = t48 + t50;
+        let t58 = t49 + t51;
+        let t59 = t49 - t51;
+        let t60 = t52 - t54;
+        let t61 = t52 + t54;
+        let t62 = t53 + t55;
+        let t63 = t53 - t55;
+        let t64 = t56 + t60;
+        let t65 = t56 - t60;
+        let t66 = t58 + t62;
+        let t67 = t58 - t62;
+        let t68 = t57 + t61;
+        let t69 = t57 - t61;
+        let t70 = t59 + t63;
+        let t71 = t59 - t63;
+        let t72 = m[0][3][0] + m[0][7][4];
+        let t73 = m[0][3][0] - m[0][7][4];
+        let t74 = m[0][6][5] + m[0][2][1];
+        let t75 = m[0][2][1] - m[0][6][5];
+        let t76 = m[0][5][6] + m[0][1][2];
+        let t77 = m[0][5][6] - m[0][1][2];
+        let t78 = m[0][0][3] + m[0][4][7];
+        let t79 = m[0][4][7] - m[0][0][3];
+        let t80 = t72 - t74;
+        let t81 = t72 + t74;
+        let t82 = t73 + t75;
+        let t83 = t73 - t75;
+        let t84 = t76 - t78;
+        let t85 = t76 + t78;
+        let t86 = t77 + t79;
+        let t87 = t77 - t79;
+        let t88 = t80 + t84;
+        let t89 = t80 - t84;
+        let t90 = t82 + t86;
+        let t91 = t82 - t86;
+        let t92 = t81 + t85;
+        let t93 = t81 - t85;
+        let t94 = t83 + t87;
+        let t95 = t83 - t87;
+        let t96 = m[0][4][0] + m[0][0][4];
+        let t97 = m[0][4][0] - m[0][0][4];
+        let t98 = m[0][1][5] + m[0][5][1];
+        let t99 = m[0][5][1] - m[0][1][5];
+        let t100 = m[0][2][6] + m[0][6][2];
+        let t101 = m[0][6][2] - m[0][2][6];
+        let t102 = m[0][7][3] + m[0][3][7];
+        let t103 = m[0][7][3] - m[0][3][7];
+        let t104 = t96 - t98;
+        let t105 = t96 + t98;
+        let t106 = t97 + t99;
+        let t107 = t97 - t99;
+        let t108 = t102 - t100;
+        let t109 = t100 + t102;
+        let t110 = t101 + t103;
+        let t111 = t101 - t103;
+        let t112 = t104 + t108;
+        let t113 = t104 - t108;
+        let t114 = t106 + t110;
+        let t115 = t106 - t110;
+        let t116 = t105 - t109;
+        let t117 = t105 + t109;
+        let t118 = t107 + t111;
+        let t119 = t107 - t111;
+        let t120 = m[0][5][0] + m[0][1][4];
+        let t121 = m[0][5][0] - m[0][1][4];
+        let t122 = m[0][0][5] + m[0][4][1];
+        let t123 = m[0][4][1] - m[0][0][5];
+        let t124 = m[0][3][6] + m[0][7][2];
+        let t125 = m[0][7][2] - m[0][3][6];
+        let t126 = m[0][6][3] + m[0][2][7];
+        let t127 = m[0][6][3] - m[0][2][7];
+        let t128 = t120 - t122;
+        let t129 = t120 + t122;
+        let t130 = t121 + t123;
+        let t131 = t121 - t123;
+        let t132 = t126 - t124;
+        let t133 = t124 + t126;
+        let t134 = t125 + t127;
+        let t135 = t125 - t127;
+        let t136 = t128 + t132;
+        let t137 = t128 - t132;
+        let t138 = t130 + t134;
+        let t139 = t130 - t134;
+        let t140 = t129 - t133;
+        let t141 = t129 + t133;
+        let t142 = t131 + t135;
+        let t143 = t131 - t135;
+        let t144 = m[0][6][0] + m[0][2][4];
+        let t145 = m[0][6][0] - m[0][2][4];
+        let t146 = m[0][3][5] + m[0][7][1];
+        let t147 = m[0][3][5] - m[0][7][1];
+        let t148 = m[0][0][6] + m[0][4][2];
+        let t149 = m[0][4][2] - m[0][0][6];
+        let t150 = m[0][5][3] + m[0][1][7];
+        let t151 = m[0][1][7] - m[0][5][3];
+        let t152 = t144 + t146;
+        let t153 = t144 - t146;
+        let t154 = t145 + t147;
+        let t155 = t145 - t147;
+        let t156 = t148 + t150;
+        let t157 = t150 - t148;
+        let t158 = t149 + t151;
+        let t159 = t149 - t151;
+        let t160 = t152 - t156;
+        let t161 = t152 + t156;
+        let t162 = t154 + t158;
+        let t163 = t154 - t158;
+        let t164 = t153 + t157;
+        let t165 = t153 - t157;
+        let t166 = t155 + t159;
+        let t167 = t155 - t159;
+        let t168 = m[0][7][0] + m[0][3][4];
+        let t169 = m[0][7][0] - m[0][3][4];
+        let t170 = m[0][2][5] + m[0][6][1];
+        let t171 = m[0][2][5] - m[0][6][1];
+        let t172 = m[0][1][6] + m[0][5][2];
+        let t173 = m[0][5][2] - m[0][1][6];
+        let t174 = m[0][4][3] + m[0][0][7];
+        let t175 = m[0][0][7] - m[0][4][3];
+        let t176 = t168 + t170;
+        let t177 = t168 - t170;
+        let t178 = t169 + t171;
+        let t179 = t169 - t171;
+        let t180 = t172 + t174;
+        let t181 = t174 - t172;
+        let t182 = t173 + t175;
+        let t183 = t173 - t175;
+        let t184 = t176 - t180;
+        let t185 = t176 + t180;
+        let t186 = t178 + t182;
+        let t187 = t178 - t182;
+        let t188 = t177 + t181;
+        let t189 = t177 - t181;
+        let t190 = t179 + t183;
+        let t191 = t179 - t183;
+        let t192 = t112 + t65;
+        let t193 = t112 - t65;
+        let t194 = t114 + t67;
+        let t195 = t67 - t114;
+        let t196 = t136 + t89;
+        let t197 = t136 - t89;
+        let t198 = t138 + t91;
+        let t199 = t138 - t91;
+        let t200 = t160 + t17;
+        let t201 = t160 - t17;
+        let t202 = t162 + t19;
+        let t203 = t162 - t19;
+        let t204 = t184 + t41;
+        let t205 = t184 - t41;
+        let t206 = t186 + t43;
+        let t207 = t43 - t186;
+        let t208 = t140 + t93;
+        let t209 = t140 - t93;
+        let t210 = t142 + t95;
+        let t211 = t142 - t95;
+        let t212 = t116 + t69;
+        let t213 = t116 - t69;
+        let t214 = t118 + t71;
+        let t215 = t71 - t118;
+        let t216 = t188 + t45;
+        let t217 = t45 - t188;
+        let t218 = t190 + t47;
+        let t219 = t190 - t47;
+        let t220 = t164 + t21;
+        let t221 = t21 - t164;
+        let t222 = t166 + t23;
+        let t223 = t23 - t166;
+        [
+            t16 * T::from_ratio(1, 8),
+            t18 * T::from_ratio(1, 8),
+            t40 * T::from_ratio(1, 8),
+            t64 * T::from_ratio(1, 8),
+            t44 * T::from_ratio(1, 8),
+            t192 * T::from_ratio(1, 8),
+            t193 * T::from_ratio(-1, 16),
+            t88 * T::from_ratio(1, 8),
+            t66 * T::from_ratio(1, 8),
+            t42 * T::from_ratio(-1, 8),
+            t46 * T::from_ratio(1, 8),
+            t20 * T::from_ratio(-1, 8),
+            t92 * T::from_ratio(1, 8),
+            t194 * T::from_ratio(-1, 8),
+            t196 * T::from_ratio(1, 8),
+            t200 * T::from_ratio(1, 8),
+            t208 * T::from_ratio(1, 8),
+            t195 * T::from_ratio(-1, 16),
+            t197 * T::from_ratio(-1, 16),
+            t201 * T::from_ratio(-1, 16),
+            t209 * T::from_ratio(-1, 16),
+            t161 * T::from_ratio(-1, 8),
+            t68 * T::from_ratio(-1, 8),
+            t94 * T::from_ratio(1, 8),
+            t22 * T::from_ratio(1, 8),
+            t90 * T::from_ratio(1, 8),
+            t204 * T::from_ratio(1, 8),
+            t202 * T::from_ratio(-1, 8),
+            t198 * T::from_ratio(1, 8),
+            t210 * T::from_ratio(-1, 8),
+            t212 * T::from_ratio(-1, 8),
+            t216 * T::from_ratio(1, 8),
+            t205 * T::from_ratio(-1, 16),
+            t203 * T::from_ratio(1, 16),
+            t199 * T::from_ratio(-1, 16),
+            t211 * T::from_ratio(1, 16),
+            t213 * T::from_ratio(1, 16),
+            t217 * T::from_ratio(1, 16),
+            t163 * T::from_ratio(-1, 8),
+            t185 * T::from_ratio(-1, 8),
+            t113 * T::from_ratio(-1, 8),
+            t189 * T::from_ratio(-1, 8),
+            t70 * T::from_ratio(1, 8),
+            t220 * T::from_ratio(-1, 8),
+            t218 * T::from_ratio(-1, 8),
+            t214 * T::from_ratio(-1, 8),
+            t206 * T::from_ratio(-1, 8),
+            t221 * T::from_ratio(-1, 16),
+            t219 * T::from_ratio(1, 16),
+            t215 * T::from_ratio(-1, 16),
+            t207 * T::from_ratio(-1, 16),
+            t137 * T::from_ratio(-1, 8),
+            t115 * T::from_ratio(-1, 8),
+            t187 * T::from_ratio(1, 8),
+            t191 * T::from_ratio(-1, 8),
+            t165 * T::from_ratio(1, 8),
+            t141 * T::from_ratio(-1, 8),
+            t117 * T::from_ratio(1, 8),
+            t143 * T::from_ratio(-1, 8),
+            t167 * T::from_ratio(-1, 8),
+            t139 * T::from_ratio(-1, 8),
+            t222 * T::from_ratio(-1, 8),
+            t223 * T::from_ratio(-1, 16),
+            t119 * T::from_ratio(-1, 8),
+        ]
+        })
+    }
+
+    /// The inverse under the geometric product, by LU factorization in the matrix representation
+    /// of `Multivector` (no closed form for `Odd` here): `Multivector` is the algebra of the 8 Ã 8 real matrices, the
+    /// change to matrices and back is exact (sums and powers of two), and the factorization pivots
+    /// by rows (docs/design.md, ADR-061). Not finite where `x` has no inverse.
+    #[inline]
+    pub fn inverse(self) -> Multivector<(), T, O> {
+        T::vectorize(#[inline(always)] move || {
+        let m = Self::matrix_form(&self.c);
+        let w = [gx::__private::division::inverse(&m[0])];
+        let mut y = Multivector::<(), T>::zero();
+        y.c = Self::of_matrix_form(&w);
+        y.with_orientation()
         })
     }
 
     /// [`inverse`](Self::inverse), or `None` where it fails: where a coefficient of the
     /// residual `x xâ»Â¹ â 1` is above `âÎµ`, in any lane, or the inverse is not finite. (The
-    /// general inverse has no Study number `x ~x` to test against `âxâÂ²`, as the closed forms'
-    /// `try_inverse` does; the residual is the test of the iterative solvers.)
+    /// residual is that of the matrices, `Ï(x) Ï(x)â»Â¹ â 1`, taken back to `Multivector`: the test of
+    /// the iterative solvers, as for Shirokov's inverse.)
     #[inline]
     pub fn try_inverse(self) -> Option<Multivector<(), T, O>> {
-        let y = self.inverse();
-        let mut x = Multivector::<(), T>::zero();
-        x.c[1] = self.c[0];
-        x.c[2] = self.c[1];
-        x.c[3] = self.c[2];
-        x.c[4] = self.c[3];
-        x.c[5] = self.c[4];
-        x.c[6] = self.c[5];
-        x.c[22] = self.c[6];
-        x.c[23] = self.c[7];
-        x.c[24] = self.c[8];
-        x.c[25] = self.c[9];
-        x.c[26] = self.c[10];
-        x.c[27] = self.c[11];
-        x.c[28] = self.c[12];
-        x.c[29] = self.c[13];
-        x.c[30] = self.c[14];
-        x.c[31] = self.c[15];
-        x.c[32] = self.c[16];
-        x.c[33] = self.c[17];
-        x.c[34] = self.c[18];
-        x.c[35] = self.c[19];
-        x.c[36] = self.c[20];
-        x.c[37] = self.c[21];
-        x.c[38] = self.c[22];
-        x.c[39] = self.c[23];
-        x.c[40] = self.c[24];
-        x.c[41] = self.c[25];
-        x.c[57] = self.c[26];
-        x.c[58] = self.c[27];
-        x.c[59] = self.c[28];
-        x.c[60] = self.c[29];
-        x.c[61] = self.c[30];
-        x.c[62] = self.c[31];
-        let y0: Multivector<(), T> = y.with_orientation();
-        let mut r = (x * y0).c;
-        r[0] = r[0] - T::one();
+        let (c, r) = T::vectorize(#[inline(always)] move || {
+            let m = Self::matrix_form(&self.c);
+            let w = [gx::__private::division::inverse(&m[0])];
+            let r = [gx::__private::division::residual(&m[0], &w[0])];
+            (Self::of_matrix_form(&w), Self::of_matrix_form(&r))
+        });
         let tol = T::epsilon().sqrt();
         if r.iter().all(|&c| T::all_lt(c.abs(), tol)) {
+            let mut y = Multivector::<(), T>::zero();
+            y.c = c;
+            let y: Multivector<(), T, O> = y.with_orientation();
             Some(y).filter(gx::Extensor::is_finite)
         } else {
             None
@@ -5094,188 +5618,596 @@ impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
         self.norm_squared().abs().sqrt()
     }
 
-    /// The inverse under the geometric product, by Shirokov's method in `Multivector` (no closed form
-    /// for `Multivector` here): the inverse as a polynomial of degree 7 whose coefficients come
-    /// from the scalar parts of powers (the FaddeevâLeVerrier recursion on left multiplication,
-    /// 7 products in `Multivector`), then 1 NewtonâSchulz step(s) (docs/design.md, ADR-037). `x` is scaled to its largest
-    /// coefficient first. Not finite where `x` has no inverse.
+    /// `Ï(x)`: the coefficients of a `Multivector` as the matrices of the representation (ADR-061), exactly: 224
+    /// sums and 16 halvings.
     #[inline]
-    pub fn inverse(self) -> Multivector<(), T, O>
-    where
-        T: gx::Real,
-    {
+    fn matrix_form(c: &[T; 64]) -> [[[T; 8]; 8]; 1] {
         T::vectorize(#[inline(always)] move || {
-        let mut size = T::zero();
-        for c in self.c {
-            size = size.max(c.abs());
-        }
-        let scale = size.recip();
-        let mut x = Multivector::<(), T>::zero();
-        x.c[0] = self.c[0] * scale;
-        x.c[1] = self.c[1] * scale;
-        x.c[2] = self.c[2] * scale;
-        x.c[3] = self.c[3] * scale;
-        x.c[4] = self.c[4] * scale;
-        x.c[5] = self.c[5] * scale;
-        x.c[6] = self.c[6] * scale;
-        x.c[7] = self.c[7] * scale;
-        x.c[8] = self.c[8] * scale;
-        x.c[9] = self.c[9] * scale;
-        x.c[10] = self.c[10] * scale;
-        x.c[11] = self.c[11] * scale;
-        x.c[12] = self.c[12] * scale;
-        x.c[13] = self.c[13] * scale;
-        x.c[14] = self.c[14] * scale;
-        x.c[15] = self.c[15] * scale;
-        x.c[16] = self.c[16] * scale;
-        x.c[17] = self.c[17] * scale;
-        x.c[18] = self.c[18] * scale;
-        x.c[19] = self.c[19] * scale;
-        x.c[20] = self.c[20] * scale;
-        x.c[21] = self.c[21] * scale;
-        x.c[22] = self.c[22] * scale;
-        x.c[23] = self.c[23] * scale;
-        x.c[24] = self.c[24] * scale;
-        x.c[25] = self.c[25] * scale;
-        x.c[26] = self.c[26] * scale;
-        x.c[27] = self.c[27] * scale;
-        x.c[28] = self.c[28] * scale;
-        x.c[29] = self.c[29] * scale;
-        x.c[30] = self.c[30] * scale;
-        x.c[31] = self.c[31] * scale;
-        x.c[32] = self.c[32] * scale;
-        x.c[33] = self.c[33] * scale;
-        x.c[34] = self.c[34] * scale;
-        x.c[35] = self.c[35] * scale;
-        x.c[36] = self.c[36] * scale;
-        x.c[37] = self.c[37] * scale;
-        x.c[38] = self.c[38] * scale;
-        x.c[39] = self.c[39] * scale;
-        x.c[40] = self.c[40] * scale;
-        x.c[41] = self.c[41] * scale;
-        x.c[42] = self.c[42] * scale;
-        x.c[43] = self.c[43] * scale;
-        x.c[44] = self.c[44] * scale;
-        x.c[45] = self.c[45] * scale;
-        x.c[46] = self.c[46] * scale;
-        x.c[47] = self.c[47] * scale;
-        x.c[48] = self.c[48] * scale;
-        x.c[49] = self.c[49] * scale;
-        x.c[50] = self.c[50] * scale;
-        x.c[51] = self.c[51] * scale;
-        x.c[52] = self.c[52] * scale;
-        x.c[53] = self.c[53] * scale;
-        x.c[54] = self.c[54] * scale;
-        x.c[55] = self.c[55] * scale;
-        x.c[56] = self.c[56] * scale;
-        x.c[57] = self.c[57] * scale;
-        x.c[58] = self.c[58] * scale;
-        x.c[59] = self.c[59] * scale;
-        x.c[60] = self.c[60] * scale;
-        x.c[61] = self.c[61] * scale;
-        x.c[62] = self.c[62] * scale;
-        x.c[63] = self.c[63] * scale;
-        let a = x;
-        // Uâ = a, Câ = (N/k) â¨Uââ©â, Uâââ = a (Uâ â Câ); then aâ»Â¹ = (U_{Nâ1} â C_{Nâ1}) / C_N.
-        let mut prev = a;
-        let c = a.c[0] * T::from_i64(8);
-        prev.c[0] = prev.c[0] - c;
-        for k in 2..8i64 {
-            let u = a * prev;
-            let c = u.c[0] * T::from_ratio(8, k);
-            prev = u;
-            prev.c[0] = prev.c[0] - c;
-        }
-        let det = (a * prev).c[0];
-        let mut y = prev.gp(det.recip());
-        // NewtonâSchulz, y â y (2 â x y), squares the residual: the recursion loses digits as
-        // its degree grows (to 10â»â´ at degree 32), and the step(s) restore them.
-        for _ in 0..1 {
-            let mut t = -(x * y);
-            t.c[0] = t.c[0] + T::from_i64(2);
-            y = y * t;
-        }
-        y.gp(scale).with_orientation()
+        let t0 = c[5] * T::from_ratio(1, 2);
+        let t1 = t0 - c[6];
+        let t2 = t0 + c[6];
+        let t3 = c[13] * T::from_ratio(1, 2);
+        let t4 = t3 - c[17];
+        let t5 = t3 + c[17];
+        let t6 = c[14] * T::from_ratio(1, 2);
+        let t7 = t6 - c[18];
+        let t8 = t6 + c[18];
+        let t9 = c[28] * T::from_ratio(1, 2);
+        let t10 = t9 - c[34];
+        let t11 = t9 + c[34];
+        let t12 = c[15] * T::from_ratio(1, 2);
+        let t13 = t12 - c[19];
+        let t14 = t12 + c[19];
+        let t15 = c[27] * T::from_ratio(1, 2);
+        let t16 = c[33] - t15;
+        let t17 = t15 + c[33];
+        let t18 = c[26] * T::from_ratio(1, 2);
+        let t19 = t18 - c[32];
+        let t20 = t18 + c[32];
+        let t21 = c[46] * T::from_ratio(1, 2);
+        let t22 = t21 - c[50];
+        let t23 = t21 + c[50];
+        let t24 = c[16] * T::from_ratio(1, 2);
+        let t25 = t24 - c[20];
+        let t26 = t24 + c[20];
+        let t27 = c[29] * T::from_ratio(1, 2);
+        let t28 = c[35] - t27;
+        let t29 = t27 + c[35];
+        let t30 = c[30] * T::from_ratio(1, 2);
+        let t31 = c[36] - t30;
+        let t32 = t30 + c[36];
+        let t33 = c[45] * T::from_ratio(1, 2);
+        let t34 = t33 - c[49];
+        let t35 = t33 + c[49];
+        let t36 = c[31] * T::from_ratio(1, 2);
+        let t37 = c[37] - t36;
+        let t38 = t36 + c[37];
+        let t39 = c[44] * T::from_ratio(1, 2);
+        let t40 = c[48] - t39;
+        let t41 = t39 + c[48];
+        let t42 = c[43] * T::from_ratio(1, 2);
+        let t43 = t42 - c[47];
+        let t44 = t42 + c[47];
+        let t45 = c[61] * T::from_ratio(1, 2);
+        let t46 = t45 - c[62];
+        let t47 = t45 + c[62];
+        let t48 = c[0] + c[1];
+        let t49 = c[0] - c[1];
+        let t50 = c[24] - c[11];
+        let t51 = c[11] + c[24];
+        let t52 = t14 - t17;
+        let t53 = t14 + t17;
+        let t54 = t44 + t47;
+        let t55 = t47 - t44;
+        let t56 = t48 + t50;
+        let t57 = t48 - t50;
+        let t58 = t49 - t51;
+        let t59 = t49 + t51;
+        let t60 = t52 - t54;
+        let t61 = t52 + t54;
+        let t62 = t53 + t55;
+        let t63 = t53 - t55;
+        let t64 = t56 + t60;
+        let t65 = t56 - t60;
+        let t66 = t58 + t62;
+        let t67 = t58 - t62;
+        let t68 = t57 + t61;
+        let t69 = t57 - t61;
+        let t70 = t59 + t63;
+        let t71 = t59 - t63;
+        let t72 = c[2] - c[9];
+        let t73 = c[2] + c[9];
+        let t74 = c[4] + c[10];
+        let t75 = c[4] - c[10];
+        let t76 = t20 - t23;
+        let t77 = t20 + t23;
+        let t78 = t38 - t41;
+        let t79 = t38 + t41;
+        let t80 = t72 + t74;
+        let t81 = t72 - t74;
+        let t82 = t73 + t75;
+        let t83 = t73 - t75;
+        let t84 = t76 + t78;
+        let t85 = t76 - t78;
+        let t86 = t77 + t79;
+        let t87 = t77 - t79;
+        let t88 = t80 + t84;
+        let t89 = t80 - t84;
+        let t90 = t82 + t86;
+        let t91 = t82 - t86;
+        let t92 = t81 + t85;
+        let t93 = t81 - t85;
+        let t94 = t83 + t87;
+        let t95 = t83 - t87;
+        let t96 = c[3] + c[8];
+        let t97 = c[3] - c[8];
+        let t98 = c[42] - c[22];
+        let t99 = c[22] + c[42];
+        let t100 = t2 - t5;
+        let t101 = t2 + t5;
+        let t102 = t32 + t35;
+        let t103 = t35 - t32;
+        let t104 = t96 + t98;
+        let t105 = t96 - t98;
+        let t106 = t97 - t99;
+        let t107 = t97 + t99;
+        let t108 = t100 - t102;
+        let t109 = t100 + t102;
+        let t110 = t101 + t103;
+        let t111 = t101 - t103;
+        let t112 = t104 + t108;
+        let t113 = t104 - t108;
+        let t114 = t106 + t110;
+        let t115 = t106 - t110;
+        let t116 = t105 + t109;
+        let t117 = t105 - t109;
+        let t118 = t107 + t111;
+        let t119 = t107 - t111;
+        let t120 = c[7] + c[25];
+        let t121 = c[7] - c[25];
+        let t122 = c[12] + c[23];
+        let t123 = c[12] - c[23];
+        let t124 = t8 + t11;
+        let t125 = t8 - t11;
+        let t126 = t26 - t29;
+        let t127 = t26 + t29;
+        let t128 = t120 + t122;
+        let t129 = t120 - t122;
+        let t130 = t121 + t123;
+        let t131 = t121 - t123;
+        let t132 = t124 + t126;
+        let t133 = t124 - t126;
+        let t134 = t125 + t127;
+        let t135 = t125 - t127;
+        let t136 = t128 + t132;
+        let t137 = t128 - t132;
+        let t138 = t130 + t134;
+        let t139 = t130 - t134;
+        let t140 = t129 + t133;
+        let t141 = t129 - t133;
+        let t142 = t131 + t135;
+        let t143 = t131 - t135;
+        let t144 = t1 - t4;
+        let t145 = t1 + t4;
+        let t146 = t31 - t34;
+        let t147 = t31 + t34;
+        let t148 = c[40] + c[52];
+        let t149 = c[52] - c[40];
+        let t150 = c[57] - c[63];
+        let t151 = c[57] + c[63];
+        let t152 = t144 + t146;
+        let t153 = t144 - t146;
+        let t154 = t145 + t147;
+        let t155 = t145 - t147;
+        let t156 = t150 - t148;
+        let t157 = t148 + t150;
+        let t158 = t149 + t151;
+        let t159 = t149 - t151;
+        let t160 = t152 + t156;
+        let t161 = t152 - t156;
+        let t162 = t154 + t158;
+        let t163 = t154 - t158;
+        let t164 = t153 - t157;
+        let t165 = t153 + t157;
+        let t166 = t155 + t159;
+        let t167 = t155 - t159;
+        let t168 = t7 + t10;
+        let t169 = t7 - t10;
+        let t170 = t25 + t28;
+        let t171 = t25 - t28;
+        let t172 = c[51] + c[60];
+        let t173 = c[60] - c[51];
+        let t174 = c[56] + c[58];
+        let t175 = c[58] - c[56];
+        let t176 = t168 + t170;
+        let t177 = t168 - t170;
+        let t178 = t169 + t171;
+        let t179 = t169 - t171;
+        let t180 = t172 + t174;
+        let t181 = t174 - t172;
+        let t182 = t173 + t175;
+        let t183 = t173 - t175;
+        let t184 = t176 - t180;
+        let t185 = t176 + t180;
+        let t186 = t178 + t182;
+        let t187 = t178 - t182;
+        let t188 = t177 + t181;
+        let t189 = t177 - t181;
+        let t190 = t179 + t183;
+        let t191 = t179 - t183;
+        let t192 = t13 + t16;
+        let t193 = t13 - t16;
+        let t194 = t43 + t46;
+        let t195 = t46 - t43;
+        let t196 = c[21] + c[38];
+        let t197 = c[38] - c[21];
+        let t198 = c[55] - c[59];
+        let t199 = c[55] + c[59];
+        let t200 = t192 - t194;
+        let t201 = t192 + t194;
+        let t202 = t193 + t195;
+        let t203 = t193 - t195;
+        let t204 = t198 - t196;
+        let t205 = t196 + t198;
+        let t206 = t197 + t199;
+        let t207 = t197 - t199;
+        let t208 = t200 + t204;
+        let t209 = t200 - t204;
+        let t210 = t202 + t206;
+        let t211 = t202 - t206;
+        let t212 = t201 - t205;
+        let t213 = t201 + t205;
+        let t214 = t203 + t207;
+        let t215 = t203 - t207;
+        let t216 = t19 - t22;
+        let t217 = t19 + t22;
+        let t218 = t40 - t37;
+        let t219 = t37 + t40;
+        let t220 = c[53] - c[39];
+        let t221 = c[39] + c[53];
+        let t222 = c[41] + c[54];
+        let t223 = c[54] - c[41];
+        let t224 = t216 + t218;
+        let t225 = t216 - t218;
+        let t226 = t217 - t219;
+        let t227 = t217 + t219;
+        let t228 = t220 - t222;
+        let t229 = t220 + t222;
+        let t230 = t223 - t221;
+        let t231 = t221 + t223;
+        let t232 = t224 + t228;
+        let t233 = t224 - t228;
+        let t234 = t226 + t230;
+        let t235 = t226 - t230;
+        let t236 = t225 + t229;
+        let t237 = t225 - t229;
+        let t238 = t227 - t231;
+        let t239 = t227 + t231;
+        [
+            [
+                [t64, t94, t115, -t141, t162, -t188, -t209, -t239],
+                [t88, t70, t139, -t117, t186, -t164, -t233, -t215],
+                [t112, -t142, t67, t93, t210, t236, -t161, t191],
+                [t136, -t118, t91, t69, t234, t212, -t185, t167],
+                [t160, -t190, -t211, -t237, t66, t92, t113, -t143],
+                [t184, -t166, -t235, -t213, t90, t68, t137, -t119],
+                [t208, t238, -t163, t189, t114, -t140, t65, t95],
+                [t232, t214, -t187, t165, t138, -t116, t89, t71],
+            ],
+        ]
+        })
+    }
+
+    /// `Ïâ»Â¹`: the coefficients of the `Multivector` with these matrices (ADR-061): 224 sums and
+    /// 64 scalings by a power of two.
+    #[inline]
+    fn of_matrix_form(m: &[[[T; 8]; 8]; 1]) -> [T; 64] {
+        T::vectorize(#[inline(always)] move || {
+        let t0 = m[0][0][0] + m[0][4][4];
+        let t1 = m[0][0][0] - m[0][4][4];
+        let t2 = m[0][5][5] + m[0][1][1];
+        let t3 = m[0][5][5] - m[0][1][1];
+        let t4 = m[0][6][6] + m[0][2][2];
+        let t5 = m[0][6][6] - m[0][2][2];
+        let t6 = m[0][3][3] + m[0][7][7];
+        let t7 = m[0][3][3] - m[0][7][7];
+        let t8 = t0 + t2;
+        let t9 = t0 - t2;
+        let t10 = t1 + t3;
+        let t11 = t1 - t3;
+        let t12 = t4 + t6;
+        let t13 = t4 - t6;
+        let t14 = t5 + t7;
+        let t15 = t5 - t7;
+        let t16 = t8 + t12;
+        let t17 = t8 - t12;
+        let t18 = t10 + t14;
+        let t19 = t10 - t14;
+        let t20 = t9 + t13;
+        let t21 = t9 - t13;
+        let t22 = t11 + t15;
+        let t23 = t11 - t15;
+        let t24 = m[0][1][0] + m[0][5][4];
+        let t25 = m[0][1][0] - m[0][5][4];
+        let t26 = m[0][4][5] + m[0][0][1];
+        let t27 = m[0][4][5] - m[0][0][1];
+        let t28 = m[0][7][6] + m[0][3][2];
+        let t29 = m[0][7][6] - m[0][3][2];
+        let t30 = m[0][2][3] + m[0][6][7];
+        let t31 = m[0][2][3] - m[0][6][7];
+        let t32 = t24 + t26;
+        let t33 = t24 - t26;
+        let t34 = t25 + t27;
+        let t35 = t25 - t27;
+        let t36 = t28 + t30;
+        let t37 = t28 - t30;
+        let t38 = t29 + t31;
+        let t39 = t29 - t31;
+        let t40 = t32 + t36;
+        let t41 = t32 - t36;
+        let t42 = t34 + t38;
+        let t43 = t34 - t38;
+        let t44 = t33 + t37;
+        let t45 = t33 - t37;
+        let t46 = t35 + t39;
+        let t47 = t35 - t39;
+        let t48 = m[0][2][0] + m[0][6][4];
+        let t49 = m[0][2][0] - m[0][6][4];
+        let t50 = m[0][7][5] + m[0][3][1];
+        let t51 = m[0][3][1] - m[0][7][5];
+        let t52 = m[0][4][6] + m[0][0][2];
+        let t53 = m[0][4][6] - m[0][0][2];
+        let t54 = m[0][1][3] + m[0][5][7];
+        let t55 = m[0][5][7] - m[0][1][3];
+        let t56 = t48 - t50;
+        let t57 = t48 + t50;
+        let t58 = t49 + t51;
+        let t59 = t49 - t51;
+        let t60 = t52 - t54;
+        let t61 = t52 + t54;
+        let t62 = t53 + t55;
+        let t63 = t53 - t55;
+        let t64 = t56 + t60;
+        let t65 = t56 - t60;
+        let t66 = t58 + t62;
+        let t67 = t58 - t62;
+        let t68 = t57 + t61;
+        let t69 = t57 - t61;
+        let t70 = t59 + t63;
+        let t71 = t59 - t63;
+        let t72 = m[0][3][0] + m[0][7][4];
+        let t73 = m[0][3][0] - m[0][7][4];
+        let t74 = m[0][6][5] + m[0][2][1];
+        let t75 = m[0][2][1] - m[0][6][5];
+        let t76 = m[0][5][6] + m[0][1][2];
+        let t77 = m[0][5][6] - m[0][1][2];
+        let t78 = m[0][0][3] + m[0][4][7];
+        let t79 = m[0][4][7] - m[0][0][3];
+        let t80 = t72 - t74;
+        let t81 = t72 + t74;
+        let t82 = t73 + t75;
+        let t83 = t73 - t75;
+        let t84 = t76 - t78;
+        let t85 = t76 + t78;
+        let t86 = t77 + t79;
+        let t87 = t77 - t79;
+        let t88 = t80 + t84;
+        let t89 = t80 - t84;
+        let t90 = t82 + t86;
+        let t91 = t82 - t86;
+        let t92 = t81 + t85;
+        let t93 = t81 - t85;
+        let t94 = t83 + t87;
+        let t95 = t83 - t87;
+        let t96 = m[0][4][0] + m[0][0][4];
+        let t97 = m[0][4][0] - m[0][0][4];
+        let t98 = m[0][1][5] + m[0][5][1];
+        let t99 = m[0][5][1] - m[0][1][5];
+        let t100 = m[0][2][6] + m[0][6][2];
+        let t101 = m[0][6][2] - m[0][2][6];
+        let t102 = m[0][7][3] + m[0][3][7];
+        let t103 = m[0][7][3] - m[0][3][7];
+        let t104 = t96 - t98;
+        let t105 = t96 + t98;
+        let t106 = t97 + t99;
+        let t107 = t97 - t99;
+        let t108 = t102 - t100;
+        let t109 = t100 + t102;
+        let t110 = t101 + t103;
+        let t111 = t101 - t103;
+        let t112 = t104 + t108;
+        let t113 = t104 - t108;
+        let t114 = t106 + t110;
+        let t115 = t106 - t110;
+        let t116 = t105 - t109;
+        let t117 = t105 + t109;
+        let t118 = t107 + t111;
+        let t119 = t107 - t111;
+        let t120 = m[0][5][0] + m[0][1][4];
+        let t121 = m[0][5][0] - m[0][1][4];
+        let t122 = m[0][0][5] + m[0][4][1];
+        let t123 = m[0][4][1] - m[0][0][5];
+        let t124 = m[0][3][6] + m[0][7][2];
+        let t125 = m[0][7][2] - m[0][3][6];
+        let t126 = m[0][6][3] + m[0][2][7];
+        let t127 = m[0][6][3] - m[0][2][7];
+        let t128 = t120 - t122;
+        let t129 = t120 + t122;
+        let t130 = t121 + t123;
+        let t131 = t121 - t123;
+        let t132 = t126 - t124;
+        let t133 = t124 + t126;
+        let t134 = t125 + t127;
+        let t135 = t125 - t127;
+        let t136 = t128 + t132;
+        let t137 = t128 - t132;
+        let t138 = t130 + t134;
+        let t139 = t130 - t134;
+        let t140 = t129 - t133;
+        let t141 = t129 + t133;
+        let t142 = t131 + t135;
+        let t143 = t131 - t135;
+        let t144 = m[0][6][0] + m[0][2][4];
+        let t145 = m[0][6][0] - m[0][2][4];
+        let t146 = m[0][3][5] + m[0][7][1];
+        let t147 = m[0][3][5] - m[0][7][1];
+        let t148 = m[0][0][6] + m[0][4][2];
+        let t149 = m[0][4][2] - m[0][0][6];
+        let t150 = m[0][5][3] + m[0][1][7];
+        let t151 = m[0][1][7] - m[0][5][3];
+        let t152 = t144 + t146;
+        let t153 = t144 - t146;
+        let t154 = t145 + t147;
+        let t155 = t145 - t147;
+        let t156 = t148 + t150;
+        let t157 = t150 - t148;
+        let t158 = t149 + t151;
+        let t159 = t149 - t151;
+        let t160 = t152 - t156;
+        let t161 = t152 + t156;
+        let t162 = t154 + t158;
+        let t163 = t154 - t158;
+        let t164 = t153 + t157;
+        let t165 = t153 - t157;
+        let t166 = t155 + t159;
+        let t167 = t155 - t159;
+        let t168 = m[0][7][0] + m[0][3][4];
+        let t169 = m[0][7][0] - m[0][3][4];
+        let t170 = m[0][2][5] + m[0][6][1];
+        let t171 = m[0][2][5] - m[0][6][1];
+        let t172 = m[0][1][6] + m[0][5][2];
+        let t173 = m[0][5][2] - m[0][1][6];
+        let t174 = m[0][4][3] + m[0][0][7];
+        let t175 = m[0][0][7] - m[0][4][3];
+        let t176 = t168 + t170;
+        let t177 = t168 - t170;
+        let t178 = t169 + t171;
+        let t179 = t169 - t171;
+        let t180 = t172 + t174;
+        let t181 = t174 - t172;
+        let t182 = t173 + t175;
+        let t183 = t173 - t175;
+        let t184 = t176 - t180;
+        let t185 = t176 + t180;
+        let t186 = t178 + t182;
+        let t187 = t178 - t182;
+        let t188 = t177 + t181;
+        let t189 = t177 - t181;
+        let t190 = t179 + t183;
+        let t191 = t179 - t183;
+        let t192 = t112 + t65;
+        let t193 = t112 - t65;
+        let t194 = t114 + t67;
+        let t195 = t67 - t114;
+        let t196 = t136 + t89;
+        let t197 = t136 - t89;
+        let t198 = t138 + t91;
+        let t199 = t138 - t91;
+        let t200 = t160 + t17;
+        let t201 = t160 - t17;
+        let t202 = t162 + t19;
+        let t203 = t162 - t19;
+        let t204 = t184 + t41;
+        let t205 = t184 - t41;
+        let t206 = t186 + t43;
+        let t207 = t43 - t186;
+        let t208 = t140 + t93;
+        let t209 = t140 - t93;
+        let t210 = t142 + t95;
+        let t211 = t142 - t95;
+        let t212 = t116 + t69;
+        let t213 = t116 - t69;
+        let t214 = t118 + t71;
+        let t215 = t71 - t118;
+        let t216 = t188 + t45;
+        let t217 = t45 - t188;
+        let t218 = t190 + t47;
+        let t219 = t190 - t47;
+        let t220 = t164 + t21;
+        let t221 = t21 - t164;
+        let t222 = t166 + t23;
+        let t223 = t23 - t166;
+        [
+            t16 * T::from_ratio(1, 8),
+            t18 * T::from_ratio(1, 8),
+            t40 * T::from_ratio(1, 8),
+            t64 * T::from_ratio(1, 8),
+            t44 * T::from_ratio(1, 8),
+            t192 * T::from_ratio(1, 8),
+            t193 * T::from_ratio(-1, 16),
+            t88 * T::from_ratio(1, 8),
+            t66 * T::from_ratio(1, 8),
+            t42 * T::from_ratio(-1, 8),
+            t46 * T::from_ratio(1, 8),
+            t20 * T::from_ratio(-1, 8),
+            t92 * T::from_ratio(1, 8),
+            t194 * T::from_ratio(-1, 8),
+            t196 * T::from_ratio(1, 8),
+            t200 * T::from_ratio(1, 8),
+            t208 * T::from_ratio(1, 8),
+            t195 * T::from_ratio(-1, 16),
+            t197 * T::from_ratio(-1, 16),
+            t201 * T::from_ratio(-1, 16),
+            t209 * T::from_ratio(-1, 16),
+            t161 * T::from_ratio(-1, 8),
+            t68 * T::from_ratio(-1, 8),
+            t94 * T::from_ratio(1, 8),
+            t22 * T::from_ratio(1, 8),
+            t90 * T::from_ratio(1, 8),
+            t204 * T::from_ratio(1, 8),
+            t202 * T::from_ratio(-1, 8),
+            t198 * T::from_ratio(1, 8),
+            t210 * T::from_ratio(-1, 8),
+            t212 * T::from_ratio(-1, 8),
+            t216 * T::from_ratio(1, 8),
+            t205 * T::from_ratio(-1, 16),
+            t203 * T::from_ratio(1, 16),
+            t199 * T::from_ratio(-1, 16),
+            t211 * T::from_ratio(1, 16),
+            t213 * T::from_ratio(1, 16),
+            t217 * T::from_ratio(1, 16),
+            t163 * T::from_ratio(-1, 8),
+            t185 * T::from_ratio(-1, 8),
+            t113 * T::from_ratio(-1, 8),
+            t189 * T::from_ratio(-1, 8),
+            t70 * T::from_ratio(1, 8),
+            t220 * T::from_ratio(-1, 8),
+            t218 * T::from_ratio(-1, 8),
+            t214 * T::from_ratio(-1, 8),
+            t206 * T::from_ratio(-1, 8),
+            t221 * T::from_ratio(-1, 16),
+            t219 * T::from_ratio(1, 16),
+            t215 * T::from_ratio(-1, 16),
+            t207 * T::from_ratio(-1, 16),
+            t137 * T::from_ratio(-1, 8),
+            t115 * T::from_ratio(-1, 8),
+            t187 * T::from_ratio(1, 8),
+            t191 * T::from_ratio(-1, 8),
+            t165 * T::from_ratio(1, 8),
+            t141 * T::from_ratio(-1, 8),
+            t117 * T::from_ratio(1, 8),
+            t143 * T::from_ratio(-1, 8),
+            t167 * T::from_ratio(-1, 8),
+            t139 * T::from_ratio(-1, 8),
+            t222 * T::from_ratio(-1, 8),
+            t223 * T::from_ratio(-1, 16),
+            t119 * T::from_ratio(-1, 8),
+        ]
+        })
+    }
+
+    /// The inverse under the geometric product, by LU factorization in the matrix representation
+    /// of `Multivector` (no closed form for `Multivector` here): `Multivector` is the algebra of the 8 Ã 8 real matrices, the
+    /// change to matrices and back is exact (sums and powers of two), and the factorization pivots
+    /// by rows (docs/design.md, ADR-061). Not finite where `x` has no inverse.
+    #[inline]
+    pub fn inverse(self) -> Multivector<(), T, O> {
+        T::vectorize(#[inline(always)] move || {
+        let m = Self::matrix_form(&self.c);
+        let w = [gx::__private::division::inverse(&m[0])];
+        let mut y = Multivector::<(), T>::zero();
+        y.c = Self::of_matrix_form(&w);
+        y.with_orientation()
         })
     }
 
     /// [`inverse`](Self::inverse), or `None` where it fails: where a coefficient of the
     /// residual `x xâ»Â¹ â 1` is above `âÎµ`, in any lane, or the inverse is not finite. (The
-    /// general inverse has no Study number `x ~x` to test against `âxâÂ²`, as the closed forms'
-    /// `try_inverse` does; the residual is the test of the iterative solvers.)
+    /// residual is that of the matrices, `Ï(x) Ï(x)â»Â¹ â 1`, taken back to `Multivector`: the test of
+    /// the iterative solvers, as for Shirokov's inverse.)
     #[inline]
     pub fn try_inverse(self) -> Option<Multivector<(), T, O>> {
-        let y = self.inverse();
-        let mut x = Multivector::<(), T>::zero();
-        x.c[0] = self.c[0];
-        x.c[1] = self.c[1];
-        x.c[2] = self.c[2];
-        x.c[3] = self.c[3];
-        x.c[4] = self.c[4];
-        x.c[5] = self.c[5];
-        x.c[6] = self.c[6];
-        x.c[7] = self.c[7];
-        x.c[8] = self.c[8];
-        x.c[9] = self.c[9];
-        x.c[10] = self.c[10];
-        x.c[11] = self.c[11];
-        x.c[12] = self.c[12];
-        x.c[13] = self.c[13];
-        x.c[14] = self.c[14];
-        x.c[15] = self.c[15];
-        x.c[16] = self.c[16];
-        x.c[17] = self.c[17];
-        x.c[18] = self.c[18];
-        x.c[19] = self.c[19];
-        x.c[20] = self.c[20];
-        x.c[21] = self.c[21];
-        x.c[22] = self.c[22];
-        x.c[23] = self.c[23];
-        x.c[24] = self.c[24];
-        x.c[25] = self.c[25];
-        x.c[26] = self.c[26];
-        x.c[27] = self.c[27];
-        x.c[28] = self.c[28];
-        x.c[29] = self.c[29];
-        x.c[30] = self.c[30];
-        x.c[31] = self.c[31];
-        x.c[32] = self.c[32];
-        x.c[33] = self.c[33];
-        x.c[34] = self.c[34];
-        x.c[35] = self.c[35];
-        x.c[36] = self.c[36];
-        x.c[37] = self.c[37];
-        x.c[38] = self.c[38];
-        x.c[39] = self.c[39];
-        x.c[40] = self.c[40];
-        x.c[41] = self.c[41];
-        x.c[42] = self.c[42];
-        x.c[43] = self.c[43];
-        x.c[44] = self.c[44];
-        x.c[45] = self.c[45];
-        x.c[46] = self.c[46];
-        x.c[47] = self.c[47];
-        x.c[48] = self.c[48];
-        x.c[49] = self.c[49];
-        x.c[50] = self.c[50];
-        x.c[51] = self.c[51];
-        x.c[52] = self.c[52];
-        x.c[53] = self.c[53];
-        x.c[54] = self.c[54];
-        x.c[55] = self.c[55];
-        x.c[56] = self.c[56];
-        x.c[57] = self.c[57];
-        x.c[58] = self.c[58];
-        x.c[59] = self.c[59];
-        x.c[60] = self.c[60];
-        x.c[61] = self.c[61];
-        x.c[62] = self.c[62];
-        x.c[63] = self.c[63];
-        let y0: Multivector<(), T> = y.with_orientation();
-        let mut r = (x * y0).c;
-        r[0] = r[0] - T::one();
+        let (c, r) = T::vectorize(#[inline(always)] move || {
+            let m = Self::matrix_form(&self.c);
+            let w = [gx::__private::division::inverse(&m[0])];
+            let r = [gx::__private::division::residual(&m[0], &w[0])];
+            (Self::of_matrix_form(&w), Self::of_matrix_form(&r))
+        });
         let tol = T::epsilon().sqrt();
         if r.iter().all(|&c| T::all_lt(c.abs(), tol)) {
+            let mut y = Multivector::<(), T>::zero();
+            y.c = c;
+            let y: Multivector<(), T, O> = y.with_orientation();
             Some(y).filter(gx::Extensor::is_finite)
         } else {
             None

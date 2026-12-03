@@ -22,3 +22,7 @@ alias Sphere = Vector;
 // The roles every standard algebra names (ADR-052): Twist (the rate of a motion), Forque
 // (its dual), Even and Odd (the versors).
 alias Forque = Trivector intrinsic;
+
+// The inverse without a closed form, a multivector's, goes by LU through the algebra's matrix
+// representation, the 4 x 4 complex matrices (ADR-061).
+matrix inverse;

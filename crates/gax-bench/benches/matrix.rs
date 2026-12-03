@@ -4,9 +4,9 @@
 //! (8 × 8 real); and for the even parts of R(7,0) (8 × 8 real) and R(8,0) (two 8 × 8 real
 //! matrices), the dense kinds above 6D.
 //!
-//! The old inverse is the standard algebras'; the new one is that of copies declared here with
-//! `matrix inverse;` and the same kinds (same blades in the same order), so both run in one
-//! binary, in turn.
+//! The new inverse is the standard algebras', which declare `matrix inverse;`; the old one is
+//! that of copies declared here without the statement, with the same kinds (same blades in the
+//! same order), so both run in one binary, in turn.
 //!
 //! Timings: `RUSTFLAGS="-C target-cpu=native" cargo bench -p gax-bench --bench matrix`.
 //! Accuracy (no timing): the same with `GAX_ACCURACY=1` set, which prints the forward error of
@@ -17,18 +17,17 @@ use criterion::{Criterion, criterion_group};
 use std::hint::black_box;
 
 gax::algebra! {
-    algebra cga3d_lu "CGA3D as `gax::cga3d` declares it, its scalars and multivectors only: the inverse by LU.";
+    algebra cga3d_shirokov "CGA3D as `gax::cga3d` declares it, its scalars and multivectors only, without `matrix inverse;`: Shirokov's inverse.";
     basis e1 = 1, e2 = 1, e3 = 1, eo = 0, ei = 0;
     metric eo ei = -1;
     kind Scalar = [1];
     kind Multivector = [1, e1, e2, e3, eo, ei, e23, e31, e12, e1o, e2o, e3o, e1i, e2i, e3i, eoi,
         e23o, e31o, e12o, e23i, e31i, e12i, e1oi, e2oi, e3oi, e123, e23oi, e31oi, e12oi, e123o,
         e123i, e123oi];
-    matrix inverse;
 }
 
 gax::algebra! {
-    algebra csta_lu "CSTA as `gax::csta` declares it, scalars, even part and multivectors: the inverse by LU.";
+    algebra csta_shirokov "CSTA as `gax::csta` declares it, scalars, even part and multivectors, without `matrix inverse;`: Shirokov's inverse.";
     basis e1 = 1, e2 = 1, e3 = 1, e4 = -1, eo = 0, ei = 0;
     metric eo ei = -1;
     kind Scalar = [1];
@@ -40,11 +39,10 @@ gax::algebra! {
         e43o, e23i, e31i, e12i, e41i, e42i, e43i, e1oi, e2oi, e3oi, e4oi, e1234, e234o, e314o,
         e124o, e123o, e234i, e314i, e124i, e123i, e23oi, e31oi, e12oi, e41oi, e42oi, e43oi,
         e234oi, e314oi, e124oi, e123oi, e1234o, e1234i, e1234oi];
-    matrix inverse;
 }
 
-/// An algebra twice, for the kinds no standard algebra holds: `$plain` with Shirokov's inverse and
-/// `$matrix` with the inverse by LU.
+/// An algebra twice, for the kinds no standard algebra holds: `$plain` with Shirokov's inverse
+/// and `$matrix` with the inverse by LU.
 macro_rules! both {
     ($plain:ident, $matrix:ident; $($body:tt)*) => {
         gax::algebra! {
@@ -123,22 +121,22 @@ fn inverse(c: &mut Criterion) {
         g,
         "CGA3D Multivector",
         f64,
-        gax::cga3d::Multivector<(), f64>,
-        cga3d_lu::Multivector<(), f64>
+        cga3d_shirokov::Multivector<(), f64>,
+        gax::cga3d::Multivector<(), f64>
     );
     pair!(
         g,
         "CSTA Even",
         f64,
-        gax::csta::Even<(), f64>,
-        csta_lu::Even<(), f64>
+        csta_shirokov::Even<(), f64>,
+        gax::csta::Even<(), f64>
     );
     pair!(
         g,
         "CSTA Multivector",
         f64,
-        gax::csta::Multivector<(), f64>,
-        csta_lu::Multivector<(), f64>
+        csta_shirokov::Multivector<(), f64>,
+        gax::csta::Multivector<(), f64>
     );
     g.finish();
     let mut g = c.benchmark_group("matrix: general inverse (f32)");
@@ -146,22 +144,22 @@ fn inverse(c: &mut Criterion) {
         g,
         "CGA3D Multivector",
         f32,
-        gax::cga3d::Multivector<(), f32>,
-        cga3d_lu::Multivector<(), f32>
+        cga3d_shirokov::Multivector<(), f32>,
+        gax::cga3d::Multivector<(), f32>
     );
     pair!(
         g,
         "CSTA Even",
         f32,
-        gax::csta::Even<(), f32>,
-        csta_lu::Even<(), f32>
+        csta_shirokov::Even<(), f32>,
+        gax::csta::Even<(), f32>
     );
     pair!(
         g,
         "CSTA Multivector",
         f32,
-        gax::csta::Multivector<(), f32>,
-        csta_lu::Multivector<(), f32>
+        csta_shirokov::Multivector<(), f32>,
+        gax::csta::Multivector<(), f32>
     );
     g.finish();
     let mut g = c.benchmark_group("matrix: general inverse above 6D (f64)");
@@ -205,7 +203,7 @@ fn summary(mut errors: Vec<f64>) -> (f64, f64) {
 }
 
 /// The accuracy of both inverses of one kind: `$kind` of the standard algebra `gax::$algebra`
-/// (Shirokov's) and of its copy `$copy` (LU). Values are built in the standard algebra's
+/// (LU) and of its copy `$copy` (Shirokov's). Values are built in the standard algebra's
 /// multivectors, from products of `$factors` vectors; `$blade` is the coefficient there of a
 /// blade `b` of square `+1` that the kind holds.
 ///
@@ -215,8 +213,8 @@ fn summary(mut errors: Vec<f64>) -> (f64, f64) {
 macro_rules! accuracy {
     ($name:literal, $algebra:ident, $copy:ident, $kind:ident, $blade:expr, $factors:expr) => {{
         type W = gax::$algebra::Multivector<(), f64>;
-        type Old<T> = gax::$algebra::$kind<(), T>;
-        type New<T> = $copy::$kind<(), T>;
+        type Old<T> = $copy::$kind<(), T>;
+        type New<T> = gax::$algebra::$kind<(), T>;
         let mut rng = Rng(0x00ac_c07a_c1e5);
         let one = {
             let mut one = W::zero();
@@ -268,12 +266,12 @@ macro_rules! accuracy {
             let mut rejected = [0usize; 4];
             for _ in 0..200 {
                 let ((r, ri), (s, si)) = (versor(&mut rng), versor(&mut rng));
-                let x: Old<f64> = (r * (one + blade) * s).cast::<gax::$algebra::$kind>();
-                let reference: Old<f64> = (si * (one - blade) * ri)
+                let lu: New<f64> = (r * (one + blade) * s).cast::<gax::$algebra::$kind>();
+                let reference: New<f64> = (si * (one - blade) * ri)
                     .gp((1.0 - a * a).recip())
                     .cast::<gax::$algebra::$kind>();
-                conds.push(largest(&x.c) * largest(&reference.c));
-                let lu = New::<f64>::from_coeffs(x.c);
+                conds.push(largest(&lu.c) * largest(&reference.c));
+                let x = Old::<f64>::from_coeffs(lu.c);
                 s64.push(error(&x.inverse().c, &reference.c));
                 l64.push(error(&lu.inverse().c, &reference.c));
                 rejected[0] += usize::from(x.try_inverse().is_none());
@@ -325,10 +323,17 @@ macro_rules! accuracy {
 }
 
 fn accuracy() {
-    accuracy!("CGA3D Multivector", cga3d, cga3d_lu, Multivector, 1, 3);
+    accuracy!(
+        "CGA3D Multivector",
+        cga3d,
+        cga3d_shirokov,
+        Multivector,
+        1,
+        3
+    );
     // e41, of square +1, is the coefficient 10 of CSTA's multivector.
-    accuracy!("CSTA Even", csta, csta_lu, Even, 10, 2);
-    accuracy!("CSTA Multivector", csta, csta_lu, Multivector, 1, 3);
+    accuracy!("CSTA Even", csta, csta_shirokov, Even, 10, 2);
+    accuracy!("CSTA Multivector", csta, csta_shirokov, Multivector, 1, 3);
 }
 
 criterion_group!(benches, inverse);

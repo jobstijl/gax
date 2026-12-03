@@ -264,14 +264,15 @@ repeat in Jordan blocks (every digit, for some values, with a null direction). T
 avoided by running the recursion on the part of `x` free of null directions and adding the
 nilpotent rest by a finite series; the first is repaired by Newton–Schulz steps. Random values
 come back within `10⁻⁹` times the condition `‖x‖ ‖x⁻¹‖` in the standard algebras (law N) and
-within `4·10⁻¹¹` in 7D to 9D. Kinds with a closed form keep it. The repair has a limit: a
+within `4·10⁻¹¹` in 7D to 9D. Kinds with a closed form keep it, and CGA3D and CSTA take the
+inverse in matrices of the next paragraph instead. The repair has a limit: a
 Newton–Schulz step converges only from a residual below one, and on values of growing
 condition (`r (1 + a b) s` with `b² = 1` and `a → 1`, whose inverse is known) the recursion
 passes that at a condition of `10³` to `10⁴` in `f64` and near 10 in `f32`: the error is then
 of order one, and `try_inverse` returns `None` (performance.md, "The inverse in matrices").
 
-**The inverse in matrices** (`matrix inverse;`, ADR-061) is LU with partial pivoting on the
-kind's matrix representation, `N ≤ 16`. The change to matrices and back is exact but for
+**The inverse in matrices** (`matrix inverse;`, ADR-061; CGA3D and CSTA declare it) is LU
+with partial pivoting on the kind's matrix representation, `N ≤ 16`. The change to matrices and back is exact but for
 rounding in its sums: every matrix entry is a sum of `2ᵏ` coefficients with signs (and halves
 on a null basis), `k ≤ 5`, so it adds at most `2ᵏ ε` relative to the largest coefficient. The
 factorization is the solvers' above, with the same lane contract (each lane has the scalar's

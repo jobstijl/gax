@@ -630,10 +630,12 @@ Each test file passes on a thread of 1 MiB, half a test thread's stack; a debug 
 
 ## The inverse in matrices (Phase 14, ADR-061)
 
-`benches/matrix.rs`: the general inverse of the standard algebras (Shirokov's method with a
-Newton–Schulz step, ADR-037) against that of copies declared with `matrix inverse;` (the same
-kinds, the same blades in the same order), in one binary, each pair in turn. Hypothesis H3
-(design.md).
+`benches/matrix.rs`: Shirokov's method with a Newton–Schulz step (ADR-037), the general inverse
+of CGA3D and CSTA until Phase 14's gate, against the inverse by LU that they have since
+(`matrix inverse;`). The tables were measured before the switch: the standard algebras
+against copies declared with the statement (the same kinds, the same blades in the same
+order), in one binary, each pair in turn. The bench now has it the other way round, the
+standard algebras against copies without the statement. Hypothesis H3 (design.md).
 
 Ryzen 7 5800X, rustc 1.99.0, `-C target-cpu=native`, one thread. Three repeats of the whole
 bench, each started with the 1-minute load below 1.5 (1.3 to 1.5 at the six readings before and
