@@ -59,6 +59,15 @@ impl Layout {
             .map(|i| (i, self.blades[i].1))
     }
 
+    /// Position and orientation of every blade, for many lookups ([`Layout::position`] scans).
+    pub fn index(&self) -> std::collections::HashMap<u32, (usize, i64)> {
+        self.blades
+            .iter()
+            .enumerate()
+            .map(|(i, &(m, s))| (m, (i, s)))
+            .collect()
+    }
+
     /// The grades of its blades.
     pub fn grades(&self) -> BTreeSet<u32> {
         self.blades.iter().map(|b| b.0.count_ones()).collect()

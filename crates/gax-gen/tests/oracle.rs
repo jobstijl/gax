@@ -316,3 +316,43 @@ proptest! {
         prop_assert_eq!(left, right);
     }
 }
+
+/// Above 9D no table of every pair of blades exists to compare with (ADR-059), and a null
+/// basis takes the remembered recursion, not the closed form: R(11,1) as ten Euclidean
+/// directions and the null pair `eo`, `ei`, on every pair of blades of grade up to two
+/// (vectors and bivectors, what such an algebra declares), against the same oracle.
+#[test]
+fn a_null_basis_in_12d_matches_the_oracle() {
+    let n = 12;
+    let mut g = vec![vec![0; n]; n];
+    for (i, row) in g.iter_mut().enumerate().take(n - 2) {
+        row[i] = 1;
+    }
+    g[n - 2][n - 1] = -1;
+    g[n - 1][n - 2] = -1;
+    let alg = Algebra::new("123456789aoi", g).unwrap();
+    assert!(!alg.is_diagonal());
+    assert_eq!(alg.signature(), (11, 1, 0));
+    let blades: Vec<u32> = (0..=2).flat_map(|g| alg.blades_of_grade(g)).collect();
+    assert_eq!(blades.len(), 1 + 12 + 66);
+    // The null pair's own blades with everything, and a sample of the rest.
+    let null = |m: u32| m >> 10 != 0;
+    let mut checked = 0;
+    for &a in &blades {
+        for &b in &blades {
+            if !(null(a) || null(b) || (a.wrapping_mul(31) ^ b) % 7 == 0) {
+                continue;
+            }
+            let got: BTreeMap<u32, i64> = alg.blade_product(a, b).iter().copied().collect();
+            assert_eq!(
+                got,
+                oracle_product(&alg, a, b),
+                "{} * {}",
+                alg.blade_name(a),
+                alg.blade_name(b)
+            );
+            checked += 1;
+        }
+    }
+    assert!(checked > 3000, "{checked}");
+}

@@ -15,6 +15,7 @@ pub mod emit_values;
 pub mod emit_wgsl;
 pub mod groebner;
 pub mod kernel;
+pub mod modp;
 pub mod par;
 pub mod poly;
 pub mod slp;

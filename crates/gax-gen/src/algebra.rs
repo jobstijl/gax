@@ -19,9 +19,12 @@ use std::sync::{Arc, RwLock};
 /// A sparse multivector with exact integer coefficients, keyed by blade mask.
 pub type Sparse = BTreeMap<u32, i64>;
 
-/// Maximum supported dimension of the generating vector space (512 blades; CSTA is 6). From 7D
-/// on the generator writes plain sandwiches and table-driven products (ADR-034).
-pub const MAX_DIM: usize = 9;
+/// Maximum dimension of the generating vector space: what a blade mask holds. The dimension
+/// itself costs nothing (blade products are computed on demand, ADR-059); what an algebra may
+/// declare is limited by what is generated for it (`emit::PAIRS_MAX`, ADR-060). Up to 9D the
+/// full kind is added implicitly; from 7D on the generator writes plain sandwiches and
+/// table-driven products (ADR-034).
+pub const MAX_DIM: usize = 32;
 
 /// Largest magnitude of a metric entry. Products of blades multiply metric entries, so a
 /// bound keeps every table coefficient far from `i64` overflow.
@@ -181,7 +184,7 @@ impl Algebra {
         let n = names.len();
         if n > MAX_DIM {
             return err(format!(
-                "dimension {n} exceeds the supported maximum {MAX_DIM}"
+                "dimension {n} exceeds the {MAX_DIM} that a blade mask holds"
             ));
         }
         if metric.len() != n || metric.iter().any(|row| row.len() != n) {
@@ -234,8 +237,13 @@ impl Algebra {
     }
 
     /// Number of basis blades, `2^dim`.
+    ///
+    /// # Panics
+    /// Where `usize` cannot hold it (32 dimensions on a 32-bit host).
     pub fn blade_count(&self) -> usize {
-        1 << self.dim()
+        1usize
+            .checked_shl(self.dim() as u32)
+            .expect("2^dim fits usize")
     }
 
     /// The metric matrix.
@@ -303,14 +311,30 @@ impl Algebra {
         self.squares.is_some()
     }
 
-    /// The blades of grade `g`, in mask order.
+    /// The blades of grade `g`, in mask order: each mask of `g` bits from the one before
+    /// (Gosper's step), so the cost is their number, not `2ⁿ`.
     pub fn blades_of_grade(&self, g: u32) -> impl Iterator<Item = u32> {
-        (0..self.blade_count() as u32).filter(move |m| m.count_ones() == g)
+        let n = self.dim() as u32;
+        // In 64 bits, so that the step past the last mask of a 32-bit space does not overflow.
+        let first = (g <= n).then(|| (1u64 << g) - 1);
+        std::iter::successors(first, move |&m| {
+            if m == 0 {
+                return None;
+            }
+            let low = m & m.wrapping_neg();
+            let ripple = m + low;
+            let next = ripple | (((m ^ ripple) >> 2) / low);
+            (next < (1u64 << n)).then_some(next)
+        })
+        .map(|m| m as u32)
     }
 
     /// Mask of the pseudoscalar.
     pub fn pseudoscalar(&self) -> u32 {
-        (1u32 << self.dim()) - 1
+        match self.dim() {
+            0 => 0,
+            n => u32::MAX >> (32 - n),
+        }
     }
 
     /// The one-character suffixes of the basis vector names.
@@ -619,6 +643,22 @@ mod tests {
         // A hyperbolic plane with a null direction beside it: R(1,1,1).
         let m = vec![vec![0, 1, 0], vec![1, 0, 0], vec![0, 0, 0]];
         assert_eq!(Algebra::new("abc", m).unwrap().signature(), (1, 1, 1));
+    }
+
+    /// The blades of a grade one after another are the masks of that many bits in order.
+    #[test]
+    fn blades_of_a_grade_are_the_masks_of_that_many_bits() {
+        for n in 0..=11usize {
+            let alg = Algebra::diagonal(&"0123456789a"[..n], &vec![1; n]).unwrap();
+            for g in 0..=n as u32 + 1 {
+                let want: Vec<u32> = (0..1u32 << n).filter(|m| m.count_ones() == g).collect();
+                assert_eq!(
+                    alg.blades_of_grade(g).collect::<Vec<_>>(),
+                    want,
+                    "{n}D, {g}"
+                );
+            }
+        }
     }
 
     #[test]

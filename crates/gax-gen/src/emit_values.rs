@@ -421,6 +421,12 @@ pub fn value_methods(spec: &AlgebraSpec, k: &KindSpec) -> (String, ValueMethods)
     };
     let alg = &spec.algebra;
     let n = k.layout.len();
+    // The value methods are read off the expansion of `x ~x`, `n²` products of coefficients:
+    // none for a kind over the budget of the product kernels (more than 512 coefficients;
+    // ADR-060). Such a kind keeps its products, casts and maps.
+    if n * n > crate::emit::TERMS_MAX {
+        return (String::new(), meta);
+    }
     let nv = n as Var;
     let name = &k.name;
     let x = symbolic::variables(&k.layout, 0);
@@ -736,7 +742,7 @@ fn emit_inverse_by(
 /// then restore the digits the recursion loses at high degree (ADR-037).
 fn emit_inverse_general(spec: &AlgebraSpec, k: &KindSpec, body: &mut String) -> Option<String> {
     let alg = &spec.algebra;
-    let closure = product_closure(alg, k);
+    let closure = product_closure(spec, k)?;
     let e = spec.kind_for_support(&closure)?.clone();
     let (p, q, r) = alg.signature();
     if !some_invertible(alg, k, 1u32 << ((p + q).div_ceil(2) + r)) {
@@ -1144,6 +1150,11 @@ fn general_four(alg: &Algebra, mv: &SymMv) -> Option<(SymMv, Poly)> {
     if q.is_empty() || q.keys().any(|m| m.count_ones() != 4) || q.len() < 2 {
         return None;
     }
+    // Above 5D a general 4-vector's square is not a scalar: refuted at a random point before
+    // the expansion, which takes minutes for the 1820 blades of 16D (ADR-060).
+    if !crate::modp::product_within(alg, &q, &q, |m| m == 0) {
+        return None;
+    }
     let qq = symbolic::binop(alg, BinOp::Gp, &q, &q);
     if symbolic::support(&qq).iter().any(|&m| m != 0) {
         return None;
@@ -1222,6 +1233,9 @@ fn emit_log_general(
     }
     let c4 = grade_part(x, 4);
     let p = grade_part(x, 2);
+    if !crate::modp::product_within(alg, &c4, &c4, |m| m == 0) {
+        return None;
+    }
     let cc = symbolic::binop(alg, BinOp::Gp, &c4, &c4);
     if symbolic::support(&cc).iter().any(|&m| m != 0) {
         return None;
@@ -2199,24 +2213,34 @@ fn embed_lines(embedding: &[(usize, bool)], scale: &str) -> String {
         })
 }
 
-/// The support closure of `{1}` and the kind's blades under the geometric product.
-fn product_closure(alg: &Algebra, k: &KindSpec) -> BTreeSet<u32> {
+/// The support closure of `{1}` and the kind's blades under the geometric product, where a
+/// declared kind holds it: `None` as soon as none does (the closure only grows, and the
+/// bivectors' is the whole even subalgebra, `2ⁿ⁻¹` blades, which a grade-limited algebra of
+/// ten dimensions or more neither declares nor can afford to enumerate; ADR-060). Each round
+/// multiplies only the blades found in the last one into the rest.
+fn product_closure(spec: &AlgebraSpec, k: &KindSpec) -> Option<BTreeSet<u32>> {
+    let alg = &spec.algebra;
     let mut closure = k.layout.support();
     closure.insert(0);
-    loop {
-        let mut next = closure.clone();
+    let mut frontier: Vec<u32> = closure.iter().copied().collect();
+    while !frontier.is_empty() {
+        spec.kind_for_support(&closure)?;
+        let mut found = BTreeSet::new();
         for &a in &closure {
-            for &b in &closure {
-                for &(m, _) in &alg.blade_product(a, b) {
-                    next.insert(m);
+            for &b in &frontier {
+                for (x, y) in [(a, b), (b, a)] {
+                    for &(m, _) in &alg.blade_product(x, y) {
+                        if !closure.contains(&m) {
+                            found.insert(m);
+                        }
+                    }
                 }
             }
         }
-        if next == closure {
-            return closure;
-        }
-        closure = next;
+        frontier = found.into_iter().collect();
+        closure.extend(&frontier);
     }
+    Some(closure)
 }
 
 /// The exponential by scaling and squaring, for bivector kinds without a closed form: in the
@@ -2224,8 +2248,7 @@ fn product_closure(alg: &Algebra, k: &KindSpec) -> BTreeSet<u32> {
 /// of degree 10, Newton steps, and `s` squarings. Works in any algebra (6D to 9D bivectors take
 /// the closed form instead, `emit_exp_closed`).
 fn emit_exp_fallback(spec: &AlgebraSpec, k: &KindSpec, body: &mut String) -> Option<String> {
-    let alg = &spec.algebra;
-    let closure = product_closure(alg, k);
+    let closure = product_closure(spec, k)?;
     let e = spec.kind_for_support(&closure)?.clone();
     let (en, name, eo) = (&e.name, &k.name, ext(&e));
     let embed = embed_lines(&k.layout.embed_in(&e.layout)?, "h");

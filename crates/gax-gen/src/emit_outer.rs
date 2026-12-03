@@ -24,15 +24,13 @@ pub const OUTER_MAX_TERMS: usize = 1 << 14;
 pub const CORRELATION_MAX_DIM: usize = 5;
 
 /// The terms of the outermorphism of a map on `n` (anti)vectors to the blades of `k` factors:
-/// `C(n, k)²` entries, each a minor of size `k` with `k!` terms.
+/// `C(n, k)²` entries, each a minor of size `k` with `k!` terms (saturating: `21!` is past 64
+/// bits, and the count is only compared with [`OUTER_MAX_TERMS`]).
 #[must_use]
 pub fn terms(n: u32, k: u32) -> usize {
-    if k > n {
-        return 0;
-    }
-    let blades = (0..k).fold(1, |c, i| c * (n - i) as usize / (i + 1) as usize);
-    let minor: usize = (1..=k as usize).product();
-    blades * blades * minor
+    let blades = choose(n as usize, k as usize);
+    let minor = (1..=k as usize).fold(1usize, usize::saturating_mul);
+    blades.saturating_mul(blades).saturating_mul(minor)
 }
 
 /// The grade of a kind whose blades are all of one grade.

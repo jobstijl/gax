@@ -1,11 +1,106 @@
 //! The products of pairs of kinds, the unary operations, and division.
 
 use super::{
-    Emitter, IMPL_ALL, INLINE_MAX, UNROLL_MAX, kind_literal, term_loop, term_table, zero_slots,
+    Emitter, IMPL_ALL, INLINE_MAX, TERMS_MAX, UNROLL_MAX, kind_literal, term_loop, term_table,
+    zero_slots,
 };
-use crate::spec::KindSpec;
-use crate::table::{BinOp, UnOp, binop_support, binop_table, unop_support, unop_table};
+use crate::algebra::AlgebraError;
+use crate::spec::{AlgebraSpec, KindSpec};
+use crate::table::{BinOp, Term2, UnOp, blade_binop, unop_support, unop_table};
+use std::collections::BTreeSet;
 use std::fmt::Write as _;
+
+/// The kernel of the product `op` of kinds `a` and `b`: the kind that takes the result and the
+/// table of its terms into that kind, `None` where the product is zero or no declared kind
+/// holds it (an algebra with `no Multivector`). The pairs of blades are multiplied once, and
+/// only while a kind holds the blades found: they only grow, so the first row that leaves
+/// every kind ends it (a 16D bivector times a bivector has 14 400 pairs and a result of grades
+/// 0, 2 and 4, which nothing holds after the first row).
+///
+/// # Errors
+/// Where the kernel has more than [`TERMS_MAX`] terms (found while a kind still holds the
+/// result): it is over the budget (ADR-060).
+pub(super) fn product_kernel(
+    spec: &AlgebraSpec,
+    op: BinOp,
+    a: &KindSpec,
+    b: &KindSpec,
+) -> Result<Option<(KindSpec, Vec<Term2>)>, AlgebraError> {
+    let alg = &spec.algebra;
+    let mut support = BTreeSet::new();
+    // `(left, right, blade, coefficient)`, the operands' stored signs applied.
+    let mut found: Vec<(usize, usize, u32, i64)> = Vec::new();
+    for (i, &(ma, sa)) in a.layout.blades.iter().enumerate() {
+        let before = support.len();
+        for (j, &(mb, sb)) in b.layout.blades.iter().enumerate() {
+            for (m, c) in blade_binop(alg, op, ma, mb) {
+                support.insert(m);
+                found.push((i, j, m, sa * sb * c));
+            }
+        }
+        if support.len() != before && spec.result_kind(&support, &[a, b]).is_none() {
+            return Ok(None);
+        }
+        if found.len() > TERMS_MAX {
+            return Err(over_budget(spec, op, a, b, found.len(), i + 1));
+        }
+    }
+    let Some(out) = spec.result_kind(&support, &[a, b]) else {
+        return Ok(None);
+    };
+    if support.is_empty() {
+        return Ok(None);
+    }
+    let index = out.layout.index();
+    let mut terms: Vec<Term2> = found
+        .into_iter()
+        .map(|(i, j, m, c)| {
+            // The output coefficient multiplies `so e_m`: the coefficient of `out[o]` is `c so`.
+            let (o, so) = index[&m];
+            Term2 {
+                o,
+                i,
+                j,
+                coef: c * so,
+            }
+        })
+        .collect();
+    terms.sort();
+    Ok(Some((out.clone(), terms)))
+}
+
+/// The error for a product kernel over [`TERMS_MAX`] (`terms` found in the first `rows`
+/// coefficients of `a`), naming the kinds and what to declare instead.
+fn over_budget(
+    spec: &AlgebraSpec,
+    op: BinOp,
+    a: &KindSpec,
+    b: &KindSpec,
+    terms: usize,
+    rows: usize,
+) -> AlgebraError {
+    let full = spec.algebra.blade_count();
+    let dense = |k: &KindSpec| k.layout.len() == full;
+    let advice = if dense(a) || dense(b) {
+        "declare `no Multivector;` and the kinds you compute with"
+    } else {
+        "declare smaller kinds, or a `slot` where a kind only fills slots of maps"
+    };
+    let so_far = if rows < a.layout.len() {
+        format!(" in the first {rows} of {}'s coefficients", a.name)
+    } else {
+        String::new()
+    };
+    AlgebraError(format!(
+        "the product `{} {} {}` ({} x {} coefficients) has {terms} terms{so_far}, over the \
+         budget of {TERMS_MAX} (the full product of a 9D algebra): {advice}",
+        a.name,
+        op.names().2,
+        b.name,
+        a.layout.len(),
+        b.layout.len()
+    ))
+}
 
 impl Emitter<'_> {
     /// `angle_between` on the vector kinds of an algebra whose metric is positive semidefinite
@@ -95,17 +190,17 @@ impl Emitter<'_> {
         self.w(&body);
     }
 
-    pub(super) fn binary(&mut self, op: BinOp, a: &KindSpec, b: &KindSpec) {
-        let alg = &self.spec.algebra;
-        let support = binop_support(alg, op, &a.layout, &b.layout);
-        if support.is_empty() {
-            return;
-        }
-        // No declared kind holds the result (an algebra with `no Multivector`): no impl.
-        let Some(out) = self.spec.result_kind(&support, &[a, b]).cloned() else {
-            return;
+    pub(super) fn binary(
+        &mut self,
+        op: BinOp,
+        a: &KindSpec,
+        b: &KindSpec,
+    ) -> Result<(), AlgebraError> {
+        // A zero product, or one no declared kind holds (an algebra with `no Multivector`):
+        // no impl.
+        let Some((out, table)) = product_kernel(self.spec, op, a, b)? else {
+            return Ok(());
         };
-        let table = binop_table(alg, op, &a.layout, &b.layout, &out.layout);
         let (tr, m, _) = op.names();
         let (an, bn, on) = (&a.name, &b.name, &out.name);
         // The result's orientation (ADR-051): the product of the factors' signs, flipped once
@@ -133,7 +228,7 @@ impl Emitter<'_> {
             self.stats
                 .products
                 .push((op, a.name.clone(), b.name.clone(), out.name.clone()));
-            return;
+            return Ok(());
         }
         let exprs: Vec<String> = (0..out.layout.len())
             .map(|o| {
@@ -189,6 +284,7 @@ impl Emitter<'_> {
         self.stats
             .products
             .push((op, a.name.clone(), b.name.clone(), out.name.clone()));
+        Ok(())
     }
 
     pub(super) fn unary(&mut self, op: UnOp, k: &KindSpec) {

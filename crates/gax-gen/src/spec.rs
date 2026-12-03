@@ -466,11 +466,32 @@ impl AlgebraSpec {
         // the declaration opts out (a large algebra whose products all close in its kinds):
         // then an operation whose result no declared kind holds is not generated.
         let full = algebra.blade_count();
+        // Coefficients are indexed in 16 bits in the tables of the large products.
+        if let Some(k) = kinds.iter().find(|k| k.layout.len() > 1 << 16) {
+            return Err(AlgebraError(format!(
+                "kind {} has {} coefficients, over the 65536 a kind can hold",
+                k.name,
+                k.layout.len()
+            )));
+        }
         if !no_multivector && !kinds.iter().any(|k| k.layout.len() == full) {
             if kinds.iter().any(|k| k.name == "Multivector") {
                 return Err(AlgebraError(
                     "a kind named `Multivector` must contain every blade".into(),
                 ));
+            }
+            // Nothing dense is added implicitly above 9D (ADR-060): the full kind's product
+            // with itself is over the budget of the product kernels.
+            if algebra.dim() > crate::emit::IMPLICIT_FULL_MAX_DIM {
+                return Err(AlgebraError(format!(
+                    "a {}D algebra's `Multivector` has {full} coefficients and a product of {} \
+                     pairs of them, over the budget of {} terms (the full product of a 9D \
+                     algebra), so none is added: declare `no Multivector;` and the kinds you \
+                     compute with (vectors, bivectors, and what their products close over)",
+                    algebra.dim(),
+                    full as u128 * full as u128,
+                    crate::emit::TERMS_MAX
+                )));
             }
             let mut masks: Vec<u32> = (0..full as u32).collect();
             masks.sort_by_key(|m| (m.count_ones(), *m));

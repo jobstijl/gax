@@ -162,9 +162,36 @@ pub const PLAIN_MAX_TERMS: usize = 1 << 16;
 /// multivector is not.
 pub const MAP_MAX: usize = 1 << 14;
 
+/// The most terms a generated product kernel may have: 512 x 512, the full product of a 9D
+/// algebra (of an orthogonal or null basis), the largest kernel generated before the dimension
+/// limit was lifted (ADR-060). A product over it is an error that names the kinds
+/// ([`try_emit`]); the value methods of a kind are left out where its `x ~x` multiplies more
+/// pairs of coefficients than this (a kind of over 512).
+pub const TERMS_MAX: usize = 1 << 18;
+
+/// The largest dimension in which a `Multivector` is added to a declaration without one (unless
+/// it says `no Multivector;`): its product is [`TERMS_MAX`] terms there. Above, the declaration
+/// must say `no Multivector;`, so that nothing dense is generated without being asked for.
+pub const IMPLICIT_FULL_MAX_DIM: usize = 9;
+
 /// Emit the module source for an algebra.
-#[allow(clippy::too_many_lines)]
+///
+/// # Panics
+/// Where [`try_emit`] returns an error: a product kernel over [`TERMS_MAX`].
 pub fn emit(spec: &AlgebraSpec, cfg: &Config) -> (String, Stats) {
+    try_emit(spec, cfg).unwrap_or_else(|e| panic!("{}: {e}", spec.name))
+}
+
+/// Emit the module source for an algebra.
+///
+/// # Errors
+/// Where a product of two declared kinds is over the budget [`TERMS_MAX`]: the error names
+/// the kinds and says what to declare instead (`algebra!` reports it as a compile error).
+#[allow(clippy::too_many_lines)]
+pub fn try_emit(
+    spec: &AlgebraSpec,
+    cfg: &Config,
+) -> Result<(String, Stats), crate::algebra::AlgebraError> {
     let mut e = Emitter {
         spec,
         cfg,
@@ -260,7 +287,7 @@ pub fn emit(spec: &AlgebraSpec, cfg: &Config) -> (String, Stats) {
         e.part(&format!("products_{}", format!("{op:?}").to_lowercase()));
         for a in spec.kinds.iter().filter(|k| k.operand) {
             for b in spec.kinds.iter().filter(|k| k.operand) {
-                e.binary(op, a, b);
+                e.binary(op, a, b)?;
             }
         }
     }
@@ -328,7 +355,7 @@ pub fn emit(spec: &AlgebraSpec, cfg: &Config) -> (String, Stats) {
         e.gpu_types(gate);
     }
     e.epilogue();
-    (qualify(&e.out), e.stats)
+    Ok((qualify(&e.out), e.stats))
 }
 
 /// Names of `gax-core` items that generated code refers to; a kind must not use them.

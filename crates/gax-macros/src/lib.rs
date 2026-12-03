@@ -35,7 +35,7 @@ pub fn algebra(input: TokenStream) -> TokenStream {
         Ok(s) => s,
         Err(e) => return compile_error(&format!("gax::algebra!: {e}")),
     };
-    let (mut code, stats) = gax_gen::emit::emit(
+    let emitted = gax_gen::emit::try_emit(
         &spec,
         &gax_gen::emit::Config {
             core: "::gax".into(),
@@ -46,6 +46,12 @@ pub fn algebra(input: TokenStream) -> TokenStream {
             gpu: cfg!(feature = "bytemuck").then(String::new),
         },
     );
+    // A product kernel over the generator's budget (a dense kind above 9D): the error names
+    // the kinds and what to declare instead.
+    let (mut code, stats) = match emitted {
+        Ok(module) => module,
+        Err(e) => return compile_error(&format!("gax::algebra!: {e}")),
+    };
     // The algebra's WGSL modules, for shaders and for its traced kernels, which name its kinds
     // `package::{name}::Kind` (enabled by gax's `wgsl` feature).
     if cfg!(feature = "wgsl") {
