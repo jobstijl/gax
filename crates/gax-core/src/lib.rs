@@ -46,6 +46,7 @@ pub mod coef;
 pub mod complex;
 #[cfg(feature = "std")]
 pub mod dec;
+mod division;
 pub mod extensor;
 #[cfg(feature = "std")]
 pub mod field;
@@ -116,6 +117,11 @@ pub mod __private {
     /// The dense kernels: LU, Jacobi eigen and singular value decompositions, QR iteration.
     pub mod linalg {
         pub use crate::linalg::*;
+    }
+
+    /// Matrices over ℝ, ℂ and ℍ, behind the inverse in a matrix representation (ADR-061).
+    pub mod division {
+        pub use crate::division::*;
     }
 
     /// Functions of Study numbers, behind exp, log, normalization and inverses.

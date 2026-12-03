@@ -112,6 +112,124 @@ fn check_lu<const N: usize>(v: &[f64], deltas: [f64; 4]) {
     }
 }
 
+/// The largest entry of a matrix over ℝ, ℂ or ℍ.
+fn largest_entry<D, const N: usize>(m: &[[D; N]; N]) -> f64
+where
+    D: gax_core::__private::division::Division<f64>,
+{
+    m.iter().flatten().fold(0.0, |s, e| s.max(e.size()))
+}
+
+/// The inverse is accurate to the condition: the residual `a a⁻¹ − 1`.
+fn accurate_inverse<D, const N: usize>(a: &[[D; N]; N], inv: &[[D; N]; N])
+where
+    D: gax_core::__private::division::Division<f64>,
+{
+    let kappa = largest_entry(a) * largest_entry(inv);
+    if kappa.is_finite() && kappa < 1e15 {
+        let r = largest_entry(&gax_core::__private::division::residual(a, inv));
+        assert!(
+            r <= 64.0 * (N * N) as f64 * EPS * kappa,
+            "n={N} κ={kappa:e}: residual {r:e}"
+        );
+    }
+}
+
+/// The inverse over ℝ, ℂ and ℍ of the `division` module (the matrix representation's, ADR-061):
+/// each lane has the bits of the scalar path, on nearly singular matrices that need their rows
+/// swapped; and the scalar path is accurate to the condition. The complex and quaternion
+/// matrices are a nearly singular real one times an entry, so as ill-conditioned.
+fn check_division<const N: usize>(v: &[f64], deltas: [f64; 4]) {
+    use gax_core::__private::division::{self, Quaternion};
+    use gax_core::Complex;
+    let mats: [[[f64; N]; N]; 4] =
+        core::array::from_fn(|l| near_singular(&v[l..], deltas[l], l % 2 == 1));
+    // ℝ.
+    let inv = division::inverse(&lanes(&mats));
+    for l in 0..4 {
+        let si = division::inverse(&mats[l]);
+        accurate_inverse(&mats[l], &si);
+        for i in 0..N {
+            for j in 0..N {
+                assert!(same_bits(inv[i][j].v[l], si[i][j]), "real inverse lane {l}");
+            }
+        }
+    }
+    // ℂ: the real matrices times `z`.
+    let z = [v[66], v[67]];
+    let complex = |l: usize| -> [[Complex<f64>; N]; N] {
+        core::array::from_fn(|i| {
+            core::array::from_fn(|j| Complex {
+                re: mats[l][i][j] * z[0],
+                im: mats[l][i][j] * z[1],
+            })
+        })
+    };
+    let a: [[Complex<L>; N]; N] = core::array::from_fn(|i| {
+        core::array::from_fn(|j| Complex {
+            re: L::new(core::array::from_fn(|l| complex(l)[i][j].re)),
+            im: L::new(core::array::from_fn(|l| complex(l)[i][j].im)),
+        })
+    });
+    let inv = division::inverse(&a);
+    for l in 0..4 {
+        let si = division::inverse(&complex(l));
+        accurate_inverse(&complex(l), &si);
+        for i in 0..N {
+            for j in 0..N {
+                assert!(
+                    same_bits(inv[i][j].re.v[l], si[i][j].re)
+                        && same_bits(inv[i][j].im.v[l], si[i][j].im),
+                    "complex inverse lane {l}"
+                );
+            }
+        }
+    }
+    // ℍ: the real matrices times `q`.
+    let q = [v[68], v[69], v[70], v[71]];
+    let quaternion = |l: usize| -> [[Quaternion<f64>; N]; N] {
+        core::array::from_fn(|i| {
+            core::array::from_fn(|j| {
+                let x = mats[l][i][j];
+                Quaternion {
+                    w: x * q[0],
+                    x: x * q[1],
+                    y: x * q[2],
+                    z: x * q[3],
+                }
+            })
+        })
+    };
+    let part = |i: usize, j: usize, f: &dyn Fn(Quaternion<f64>) -> f64| {
+        L::new(core::array::from_fn(|l| f(quaternion(l)[i][j])))
+    };
+    let a: [[Quaternion<L>; N]; N] = core::array::from_fn(|i| {
+        core::array::from_fn(|j| Quaternion {
+            w: part(i, j, &|e| e.w),
+            x: part(i, j, &|e| e.x),
+            y: part(i, j, &|e| e.y),
+            z: part(i, j, &|e| e.z),
+        })
+    });
+    let inv = division::inverse(&a);
+    for l in 0..4 {
+        let si = division::inverse(&quaternion(l));
+        accurate_inverse(&quaternion(l), &si);
+        for i in 0..N {
+            for j in 0..N {
+                let (x, y) = (inv[i][j], si[i][j]);
+                assert!(
+                    same_bits(x.w.v[l], y.w)
+                        && same_bits(x.x.v[l], y.x)
+                        && same_bits(x.y.v[l], y.y)
+                        && same_bits(x.z.v[l], y.z),
+                    "quaternion inverse lane {l}"
+                );
+            }
+        }
+    }
+}
+
 fn check_eigh<const N: usize>(v: &[f64], gaps: [f64; 4]) {
     let mats: [[[f64; N]; N]; 4] = core::array::from_fn(|l| clustered(&v[l..], gaps[l]));
     let (vals, vecs) = eigh(&lanes(&mats), 12);
@@ -257,6 +375,14 @@ proptest! {
     ) {
         check_lu::<2>(&v, d); check_lu::<3>(&v, d); check_lu::<4>(&v, d);
         check_lu::<5>(&v, d); check_lu::<8>(&v, d);
+    }
+
+    #[test]
+    fn the_inverse_over_division_algebras_is_bit_identical(
+        v in prop::collection::vec(-1.0f64..1.0, 72), d in exps(),
+    ) {
+        check_division::<2>(&v, d); check_division::<3>(&v, d); check_division::<4>(&v, d);
+        check_division::<8>(&v, d);
     }
 
     #[test]
