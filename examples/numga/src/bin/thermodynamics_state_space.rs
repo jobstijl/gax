@@ -313,10 +313,10 @@ fn draw(c: &mut Canvas, sc: &Scene, t: f32) {
     let panels = charts::row(c, &[0.9, 1.0, 1.0, 1.0]);
     // The cylinders, latched then loaded, side by side.
     let maximum = (VOLUME_RANGE[1] * HEIGHT_PER_VOLUME) as f32;
-    for k in 0..2 {
+    for (k, &state) in stage.states.iter().enumerate() {
         let half = panels[0].part(0.5 * k as f32, 0.2, 0.5 * (k + 1) as f32, 0.8);
-        let height = (volume().of(stage.states[k]).s() * HEIGHT_PER_VOLUME) as f32;
-        let warmth = temperature_of(stage.states[k]) / TEMPERATURE_RANGE[1];
+        let height = (volume().of(state).s() * HEIGHT_PER_VOLUME) as f32;
+        let warmth = temperature_of(state) / TEMPERATURE_RANGE[1];
         charts::gas_cylinder(c, half, height, warmth, k == 0, maximum);
     }
     let lines = &sc.lines;

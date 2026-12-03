@@ -192,15 +192,14 @@ fn a_block_saddle_point_matches_its_flattened_map() {
     // The flattened map: every coefficient a site of numbers.
     let mut flat = Vec::new();
     for (r, c, cell) in stiffness.couplings() {
-        for o in 0..3 {
-            for i in 0..3 {
-                flat.push((3 * r + o, 3 * c + i, S::new(cell.c[o][i]) * S::slot()));
+        for (o, row) in cell.c.iter().enumerate() {
+            for (i, &v) in row.iter().enumerate() {
+                flat.push((3 * r + o, 3 * c + i, S::new(v) * S::slot()));
             }
         }
     }
     for (k, i, cell) in constraint.couplings() {
-        for o in 0..3 {
-            let v = cell.c[0][o];
+        for (o, &v) in cell.c[0].iter().enumerate() {
             flat.push((3 * n + k, 3 * i + o, S::new(v) * S::slot()));
             flat.push((3 * i + o, 3 * n + k, S::new(v) * S::slot()));
         }

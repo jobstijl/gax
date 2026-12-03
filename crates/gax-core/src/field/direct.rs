@@ -572,8 +572,7 @@ impl Reach {
         pattern: &mut Vec<usize>,
     ) {
         pattern.clear();
-        for p in a.p[col]..a.p[col + 1] {
-            let start = a.i[p];
+        for &start in &a.i[a.p[col]..a.p[col + 1]] {
             if self.marked[start] {
                 continue;
             }

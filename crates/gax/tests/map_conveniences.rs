@@ -161,9 +161,9 @@ fn a_semidefinite_metric_s_finite_modes() {
     let mut misfit = Scalar::<(Point, Point), f64>::zero();
     for p in &pts {
         let l = *p & Point::slot();
-        for k in 0..3 {
-            // The k-th coefficient of the join as a form on X, squared.
-            let row = Point::<(), f64>::from_coeffs(core::array::from_fn(|i| l.c[k][i]));
+        for form in l.c.iter().take(3) {
+            // A coefficient of the join's Euclidean part as a form on X, squared.
+            let row = Point::<(), f64>::from_coeffs(*form);
             misfit += Scalar::from_coeffs([core::array::from_fn(|i| {
                 core::array::from_fn(|j| row.c[i] * row.c[j])
             })]);
