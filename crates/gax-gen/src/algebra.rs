@@ -5,9 +5,16 @@
 //! Basis blades are the wedge products of basis vectors in increasing index order and are
 //! identified by a bit mask. All products of basis blades have integer coefficients in this
 //! basis, whatever the metric, so every table the generator builds is exact.
+//!
+//! Blade products are computed on demand (ADR-059): in closed form where the metric is
+//! diagonal, and by the Chevalley recursion, remembered per pair asked for, where it is not.
+//! Nothing here costs `2ⁿ`, so the dimension is limited by what is generated, not by a table
+//! of every pair of blades.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+use std::ops::Deref;
+use std::sync::{Arc, RwLock};
 
 /// A sparse multivector with exact integer coefficients, keyed by blade mask.
 pub type Sparse = BTreeMap<u32, i64>;
@@ -36,18 +43,99 @@ fn err<T>(msg: impl Into<String>) -> Result<T, AlgebraError> {
     Err(AlgebraError(msg.into()))
 }
 
+/// The terms `(blade, coefficient)` of a product of two basis blades, in blade order: a slice
+/// (through `Deref`) that owns its storage, since a product in closed form has no table to
+/// borrow from. Empty for a zero product.
+#[derive(Clone, Debug)]
+pub struct Terms(Repr);
+
+#[derive(Clone, Debug)]
+enum Repr {
+    /// No term or one: every product of an orthogonal basis.
+    Few { len: u8, term: [(u32, i64); 1] },
+    /// A remembered product of a general metric.
+    Many(Remembered),
+}
+
+/// A product of a general metric as remembered: shared, never changed.
+type Remembered = Arc<[(u32, i64)]>;
+
+impl Terms {
+    fn none() -> Terms {
+        Terms(Repr::Few {
+            len: 0,
+            term: [(0, 0)],
+        })
+    }
+
+    fn one(blade: u32, coefficient: i64) -> Terms {
+        Terms(Repr::Few {
+            len: 1,
+            term: [(blade, coefficient)],
+        })
+    }
+}
+
+impl Deref for Terms {
+    type Target = [(u32, i64)];
+    fn deref(&self) -> &[(u32, i64)] {
+        match &self.0 {
+            Repr::Few { len, term } => &term[..usize::from(*len)],
+            Repr::Many(terms) => terms,
+        }
+    }
+}
+
+impl PartialEq for Terms {
+    fn eq(&self, other: &Terms) -> bool {
+        **self == **other
+    }
+}
+
+impl Eq for Terms {}
+
+impl<'a> IntoIterator for &'a Terms {
+    type Item = &'a (u32, i64);
+    type IntoIter = std::slice::Iter<'a, (u32, i64)>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
 /// The generating vector space of a geometric algebra: named basis vectors and their metric.
 ///
 /// Basis vector names have the form `e` followed by one character (`e0`, `e1`, `eo`, `ei`),
 /// so a blade is written as `e` followed by the characters of its factors, in any order:
 /// `e032` is `e0 ^ e3 ^ e2`.
-#[derive(Clone, PartialEq, Eq)]
 pub struct Algebra {
     names: Vec<char>,
     metric: Vec<Vec<i64>>,
-    /// Cached product table: `table[a * 2^n + b]` is the product of blades `a` and `b`.
-    table: Vec<Vec<(u32, i64)>>,
+    /// The squares of the basis vectors where the metric is diagonal: its products have a
+    /// closed form.
+    squares: Option<Vec<i64>>,
+    /// The products of a non-diagonal metric computed so far, by `(a, b)`.
+    memo: RwLock<HashMap<(u32, u32), Remembered>>,
 }
+
+impl Clone for Algebra {
+    fn clone(&self) -> Algebra {
+        Algebra {
+            names: self.names.clone(),
+            metric: self.metric.clone(),
+            squares: self.squares.clone(),
+            memo: RwLock::new(self.memo.read().expect("no panic while held").clone()),
+        }
+    }
+}
+
+/// Algebras are equal when their bases and metrics are: what is remembered is derived.
+impl PartialEq for Algebra {
+    fn eq(&self, other: &Algebra) -> bool {
+        self.names == other.names && self.metric == other.metric
+    }
+}
+
+impl Eq for Algebra {}
 
 impl fmt::Debug for Algebra {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -121,13 +209,23 @@ impl Algebra {
                 return err(format!("duplicate basis name e{c}"));
             }
         }
-        let mut alg = Algebra {
+        let diagonal = (0..n).all(|i| (0..n).all(|j| i == j || metric[i][j] == 0));
+        let squares = diagonal.then(|| (0..n).map(|i| metric[i][i]).collect::<Vec<i64>>());
+        // A product's coefficient is at most the product of the squares' magnitudes.
+        if let Some(squares) = &squares
+            && squares
+                .iter()
+                .try_fold(1i64, |c, &s| c.checked_mul(s.abs().max(1)))
+                .is_none()
+        {
+            return err("the product of the basis vectors' squares overflows 64 bits");
+        }
+        Ok(Algebra {
             names,
             metric,
-            table: Vec::new(),
-        };
-        alg.table = alg.build_table();
-        Ok(alg)
+            squares,
+            memo: RwLock::default(),
+        })
     }
 
     /// Dimension of the generating vector space.
@@ -202,7 +300,7 @@ impl Algebra {
 
     /// Whether the metric is diagonal.
     pub fn is_diagonal(&self) -> bool {
-        (0..self.dim()).all(|i| (0..self.dim()).all(|j| i == j || self.metric[i][j] == 0))
+        self.squares.is_some()
     }
 
     /// The blades of grade `g`, in mask order.
@@ -346,19 +444,20 @@ impl Algebra {
     }
 
     /// Geometric product of two basis blades, computed by the Chevalley recursion
-    /// `(e_i ^ A') X = e_i (A' X) - (e_i ⌋ A') X`, valid for any symmetric metric.
-    fn blade_product_uncached(&self, a: u32, b: u32) -> Sparse {
+    /// `(e_i ^ A') X = e_i (A' X) - (e_i ⌋ A') X`, valid for any symmetric metric; `product`
+    /// gives the products of smaller blades it needs.
+    fn chevalley(&self, a: u32, b: u32, product: &dyn Fn(u32, u32) -> Sparse) -> Sparse {
         if a == 0 {
             return Sparse::from([(b, 1)]);
         }
         let i = a.trailing_zeros() as usize;
         let rest = a & !(1 << i);
         // e_a = e_i ^ e_rest  (i is the lowest factor, so no reordering sign)
-        let rest_times_b = self.blade_product_uncached(rest, b);
+        let rest_times_b = product(rest, b);
         let mut out = self.vector_times(i, &rest_times_b);
         let contraction = self.vector_lc(i, &Sparse::from([(rest, 1)]));
         for (&m, &c) in &contraction {
-            for (mm, v) in self.blade_product_uncached(m, b) {
+            for (mm, v) in product(m, b) {
                 *out.entry(mm).or_default() -= c * v;
             }
         }
@@ -366,7 +465,16 @@ impl Algebra {
         out
     }
 
-    fn build_table(&self) -> Vec<Vec<(u32, i64)>> {
+    /// The recursion with nothing remembered: the oracle of [`Algebra::eager_table`].
+    fn blade_product_uncached(&self, a: u32, b: u32) -> Sparse {
+        self.chevalley(a, b, &|x, y| self.blade_product_uncached(x, y))
+    }
+
+    /// The product of every pair of blades by the recursion alone, `table[a * 2ⁿ + b]`: what
+    /// the generator built for every algebra before ADR-059, kept as the oracle that the
+    /// products on demand are tested against (`2ⁿ × 2ⁿ` lists; for tests, up to 9D).
+    #[doc(hidden)]
+    pub fn eager_table(&self) -> Vec<Vec<(u32, i64)>> {
         let n = self.blade_count() as u32;
         (0..n)
             .flat_map(|a| (0..n).map(move |b| (a, b)))
@@ -374,9 +482,59 @@ impl Algebra {
             .collect()
     }
 
-    /// Geometric product of two basis blades as a list of `(blade, coefficient)`.
-    pub fn blade_product(&self, a: u32, b: u32) -> &[(u32, i64)] {
-        &self.table[(a as usize) * self.blade_count() + b as usize]
+    /// The product of two blades of an orthogonal basis, in closed form: the blade `a ^ b`
+    /// (the factors they share square away), with the sign of sorting the factors of `a b`
+    /// times the squares of the shared ones; `None` where a shared factor squares to zero.
+    fn diagonal_product(squares: &[i64], a: u32, b: u32) -> Option<(u32, i64)> {
+        // One swap per pair (i in a, j in b) with i > j, as in `wedge_sign`.
+        let mut swaps = 0;
+        let mut x = a >> 1;
+        while x != 0 {
+            swaps += (x & b).count_ones();
+            x >>= 1;
+        }
+        let mut coefficient = if swaps % 2 == 0 { 1 } else { -1 };
+        let mut shared = a & b;
+        while shared != 0 {
+            coefficient *= squares[shared.trailing_zeros() as usize];
+            if coefficient == 0 {
+                return None;
+            }
+            shared &= shared - 1;
+        }
+        Some((a ^ b, coefficient))
+    }
+
+    /// The product of two blades of a general metric: the recursion, with every product it
+    /// meets remembered.
+    fn remembered_product(&self, a: u32, b: u32) -> Remembered {
+        if let Some(terms) = self.memo.read().expect("no panic while held").get(&(a, b)) {
+            return terms.clone();
+        }
+        // Computed with no lock held: the recursion looks up smaller products. Two threads
+        // may both compute a product; they store the same terms.
+        let terms: Remembered = self
+            .chevalley(a, b, &|x, y| {
+                self.remembered_product(x, y).iter().copied().collect()
+            })
+            .into_iter()
+            .collect();
+        self.memo
+            .write()
+            .expect("no panic while held")
+            .entry((a, b))
+            .or_insert(terms)
+            .clone()
+    }
+
+    /// Geometric product of two basis blades as a list of `(blade, coefficient)`, in blade
+    /// order: computed on demand, in `O(n)` for a diagonal metric.
+    pub fn blade_product(&self, a: u32, b: u32) -> Terms {
+        match &self.squares {
+            Some(squares) => Self::diagonal_product(squares, a, b)
+                .map_or_else(Terms::none, |(m, c)| Terms::one(m, c)),
+            None => Terms(Repr::Many(self.remembered_product(a, b))),
+        }
     }
 
     /// Geometric product of two sparse multivectors.
@@ -384,7 +542,7 @@ impl Algebra {
         let mut out = Sparse::new();
         for (&a, &ca) in x {
             for (&b, &cb) in y {
-                for &(m, v) in self.blade_product(a, b) {
+                for &(m, v) in &self.blade_product(a, b) {
                     *out.entry(m).or_default() += ca * cb * v;
                 }
             }
@@ -467,10 +625,10 @@ mod tests {
     fn diagonal_products() {
         let a = pga3d();
         let e = |s: &str| a.parse_blade(s).unwrap().0;
-        assert_eq!(a.blade_product(e("e1"), e("e1")), &[(0, 1)]);
-        assert_eq!(a.blade_product(e("e0"), e("e0")), []);
-        assert_eq!(a.blade_product(e("e2"), e("e1")), &[(e("e12"), -1)]);
-        assert_eq!(a.blade_product(e("e12"), e("e12")), &[(0, -1)]);
+        assert_eq!(*a.blade_product(e("e1"), e("e1")), [(0, 1)]);
+        assert_eq!(*a.blade_product(e("e0"), e("e0")), []);
+        assert_eq!(*a.blade_product(e("e2"), e("e1")), [(e("e12"), -1)]);
+        assert_eq!(*a.blade_product(e("e12"), e("e12")), [(0, -1)]);
     }
 
     #[test]
@@ -479,10 +637,10 @@ mod tests {
         let a = Algebra::new("oi", vec![vec![0, -1], vec![-1, 0]]).unwrap();
         let (o, i) = (1u32, 2u32);
         // eo ei = eo.ei + eo^ei = -1 + eoi
-        assert_eq!(a.blade_product(o, i), &[(0, -1), (3, 1)]);
+        assert_eq!(*a.blade_product(o, i), [(0, -1), (3, 1)]);
         // ei eo = -1 - eoi
-        assert_eq!(a.blade_product(i, o), &[(0, -1), (3, -1)]);
+        assert_eq!(*a.blade_product(i, o), [(0, -1), (3, -1)]);
         // (eo^ei)^2 = 1
-        assert_eq!(a.blade_product(3, 3), &[(0, 1)]);
+        assert_eq!(*a.blade_product(3, 3), [(0, 1)]);
     }
 }

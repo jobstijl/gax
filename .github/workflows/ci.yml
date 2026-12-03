@@ -1,8 +1,10 @@
 name: CI
 
+# Phase branches run CI too: work pushed for review before it merges (there is no `gh` for a
+# pull request on the owner's machine).
 on:
   push:
-    branches: [main]
+    branches: [main, "phase-*"]
   pull_request:
 
 # Linux jobs run on a named image (ubuntu-latest moves to Ubuntu 26 from 2026-10-19): the

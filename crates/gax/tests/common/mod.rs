@@ -150,7 +150,7 @@ impl Oracle {
             [] => s[0] = a.powf(-0.5),
             [b] => {
                 let sq = self.alg.blade_product(*b as u32, *b as u32);
-                let isq = match sq {
+                let isq = match &*sq {
                     [] => 0,
                     [(0, c)] if c.abs() == 1 => *c as i8,
                     _ => return None,

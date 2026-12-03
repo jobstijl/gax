@@ -229,7 +229,7 @@ pub fn blade_binop(alg: &Algebra, op: BinOp, a: u32, b: u32) -> Sparse {
         BinOp::Commutator | BinOp::Anticommutator => {
             let sign = if op == BinOp::Commutator { -1 } else { 1 };
             let mut out = gp();
-            for &(m, c) in alg.blade_product(b, a) {
+            for &(m, c) in &alg.blade_product(b, a) {
                 *out.entry(m).or_default() += sign * c;
             }
             out.retain(|_, v| *v != 0);

@@ -839,7 +839,7 @@ fn some_invertible(alg: &Algebra, k: &KindSpec, degree: u32) -> bool {
         let mut out: BTreeMap<u32, u128> = BTreeMap::new();
         for (&a, &ca) in x {
             for (&b, &cb) in y {
-                for &(m, v) in alg.blade_product(a, b) {
+                for &(m, v) in &alg.blade_product(a, b) {
                     let t = ca * cb % P * modp(i128::from(v)) % P;
                     let e = out.entry(m).or_default();
                     *e = (*e + t) % P;
@@ -2207,7 +2207,7 @@ fn product_closure(alg: &Algebra, k: &KindSpec) -> BTreeSet<u32> {
         let mut next = closure.clone();
         for &a in &closure {
             for &b in &closure {
-                for &(m, _) in alg.blade_product(a, b) {
+                for &(m, _) in &alg.blade_product(a, b) {
                     next.insert(m);
                 }
             }

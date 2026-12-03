@@ -144,7 +144,7 @@ pub fn grade_part(mv: &SymMv, g: u32) -> SymMv {
 
 /// The square of a basis blade when it is `0` or `±1` (the Study structures), else `None`.
 pub fn blade_square(alg: &Algebra, b: u32) -> Option<i8> {
-    match alg.blade_product(b, b) {
+    match &*alg.blade_product(b, b) {
         [] => Some(0),
         [(0, c)] if c.abs() == 1 => Some(*c as i8),
         _ => None,
