@@ -38,5 +38,9 @@ harness = false
 name = "dec"
 harness = false
 
+[[bench]]
+name = "matrix"
+harness = false
+
 [lints]
 workspace = true
