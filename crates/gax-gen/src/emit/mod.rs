@@ -85,9 +85,9 @@ pub const WGSL_MAX: usize = 64;
 /// 64 x 64); from 7D on, the full kinds' are not.
 pub const UNROLL_MAX: usize = 4096;
 
-/// Unrolled products and plain sandwich kernels with more terms than this are `#[inline]`
-/// rather than `#[inline(always)]` (among the standard algebras only CSTA's multivector
-/// product).
+/// Unrolled products and plain sandwich kernels with more terms than this, and sandwiches
+/// whose map has more entries, are `#[inline]` rather than `#[inline(always)]` (among the
+/// standard algebras only CSTA's multivector product).
 pub const INLINE_MAX: usize = 1024;
 
 /// `static` tables of `(output, left, right, coefficient)` terms, grouped by output, as the

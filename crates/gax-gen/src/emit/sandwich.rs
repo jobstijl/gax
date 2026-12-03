@@ -495,6 +495,19 @@ impl<'a> MapEntries<'a> {
             .collect()
     }
 
+    /// How a kernel that applies the map is inlined: forced, except over `INLINE_MAX` entries
+    /// (a 6D sandwich on a full multivector has at most 924, a reflection of 11D bivectors
+    /// 1045). A debug build inlines the forced ones too, and every inlined copy keeps its own
+    /// stack slots, some 110 bytes per entry: a test with seven reflections of 16D bivectors
+    /// (3480 entries each) had a frame of 3 MB (ADR-060).
+    fn inline(&self) -> &'static str {
+        if self.entries.len() > INLINE_MAX {
+            "#[inline]"
+        } else {
+            "#[inline(always)]"
+        }
+    }
+
     /// The prepared action's stored entry for a value, or the constant.
     fn prepared(&self, v: &Result<Rational, String>) -> String {
         match v {
@@ -700,7 +713,8 @@ fn sandwich_transforms(sw: &Sandwich, check: &str, value: &str, m: &MapEntries, 
     let (xn, on, self_ty_any, vexpr, nxv) = (sw.xn, sw.on, &sw.self_ty_any, sw.vexpr, sw.nxv);
     let _ = write!(
         s,
-        "impl<S: Slots, T: Coef, O: gx::Orientation, OV: gx::Orientation> Transform<{xn}<S, T, O>> for {self_ty_any} {{\n    type Output = {on}<S, T, O>;\n    #[inline(always)]\n    fn transform(self, x: {xn}<S, T, O>) -> {on}<S, T, O> {{\n        let v = {vexpr};\n{check}        if let Some(xv) = gx::slots::values::<S, T, {nxv}>(&x.c) {{\n{value}        }}\n"
+        "impl<S: Slots, T: Coef, O: gx::Orientation, OV: gx::Orientation> Transform<{xn}<S, T, O>> for {self_ty_any} {{\n    type Output = {on}<S, T, O>;\n    {inline}\n    fn transform(self, x: {xn}<S, T, O>) -> {on}<S, T, O> {{\n        let v = {vexpr};\n{check}        if let Some(xv) = gx::slots::values::<S, T, {nxv}>(&x.c) {{\n{value}        }}\n",
+        inline = m.inline()
     );
     s.push_str(&m.lets);
     let _ = writeln!(s, "        let x = x.c.map(SlotArr::<S, T>);");
@@ -740,8 +754,9 @@ fn sandwich_prepared(sw: &Sandwich, check: &str, m: &MapEntries, s: &mut String)
     let cols = m.apply(|v| m.prepared(v));
     let _ = write!(
         s,
-        "{IMPL_ALL} Transform<{xn}<S, T, O>> for {prep_ty} {{\n    type Output = {on}<S, T, O>;\n    #[inline(always)]\n    fn transform(self, x: {xn}<S, T, O>) -> {on}<S, T, O> {{\n        let m = self.m;\n        let x = x.c.map(SlotArr::<S, T>);\n        {}\n    }}\n}}\n\n",
-        sw.result("S", &format!("[{}]", cols.join(", ")))
+        "{IMPL_ALL} Transform<{xn}<S, T, O>> for {prep_ty} {{\n    type Output = {on}<S, T, O>;\n    {inline}\n    fn transform(self, x: {xn}<S, T, O>) -> {on}<S, T, O> {{\n        let m = self.m;\n        let x = x.c.map(SlotArr::<S, T>);\n        {}\n    }}\n}}\n\n",
+        sw.result("S", &format!("[{}]", cols.join(", "))),
+        inline = m.inline()
     );
     let _ = write!(
         s,

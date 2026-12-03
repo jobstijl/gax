@@ -5,7 +5,9 @@
 //! form for a diagonal metric, by the same recursion with its results remembered otherwise.
 //! The eager builder is kept as the oracle ([`Algebra::eager_table`]), and this test checks
 //! every pair of blades of every algebra the repository declares (the standard algebras, the
-//! test specs, and every `algebra!` in the tests, benches and examples, up to 9D) against it.
+//! test specs, and every `algebra!` in the tests, benches and examples) against it up to 9D,
+//! and above 9D the pairs of blades those algebras compute with: a blade of up to three
+//! factors times one of up to two factors or of all but up to two.
 
 use gax_gen::algebra::Algebra;
 use gax_gen::spec::AlgebraSpec;
@@ -108,8 +110,35 @@ fn products_on_demand_match_the_eager_table() {
     let non_diagonal = algebras.iter().filter(|(_, a)| !a.is_diagonal()).count();
     assert!(non_diagonal >= 4, "found only {non_diagonal} non-diagonal");
     assert!(algebras.iter().any(|(_, a)| a.dim() == 9));
+    assert!(algebras.iter().any(|(_, a)| a.dim() == 16));
+    assert!(
+        algebras
+            .iter()
+            .any(|(_, a)| a.dim() > 9 && !a.is_diagonal())
+    );
     for (place, alg) in &algebras {
-        assert!(alg.dim() <= 9, "{place}: the oracle is 2ⁿ × 2ⁿ");
+        if alg.dim() > 9 {
+            // The table is 2ⁿ × 2ⁿ: the recursion alone, on the blades of few factors (its
+            // cost grows with the factorial of the left blade's grade) and their complements.
+            let dim = alg.dim() as u32;
+            let left: Vec<u32> = (0..=3).flat_map(|g| alg.blades_of_grade(g)).collect();
+            let right: Vec<u32> = [0, 1, 2, dim - 2, dim - 1, dim]
+                .into_iter()
+                .flat_map(|g| alg.blades_of_grade(g))
+                .collect();
+            for &a in &left {
+                for &b in &right {
+                    assert_eq!(
+                        *alg.blade_product(a, b),
+                        alg.recursive_product(a, b)[..],
+                        "{place}: {} * {}",
+                        alg.blade_name(a),
+                        alg.blade_name(b)
+                    );
+                }
+            }
+            continue;
+        }
         let n = alg.blade_count();
         let table = alg.eager_table();
         for a in 0..n {
@@ -148,4 +177,53 @@ fn terms_are_stable() {
 fn overflowing_squares_are_refused() {
     assert!(Algebra::diagonal("1234567", &[1024; 7]).is_err());
     assert!(Algebra::diagonal("123456", &[1024; 6]).is_ok());
+}
+
+/// What one product costs on demand against the table (not a check):
+/// `cargo test --release -p gax-gen --test on_demand -- --ignored --nocapture`.
+#[test]
+#[ignore = "timings, for docs/performance.md"]
+fn timings() {
+    use std::hint::black_box;
+    use std::time::Instant;
+    let null = {
+        let mut metric = vec![vec![0i64; 6]; 6];
+        for (i, row) in metric.iter_mut().enumerate().take(4) {
+            row[i] = if i == 3 { -1 } else { 1 };
+        }
+        metric[4][5] = -1;
+        metric[5][4] = -1;
+        Algebra::new("1234oi", metric).unwrap()
+    };
+    let diagonal = Algebra::diagonal("123456", &[1, 1, 1, 1, -1, -1]).unwrap();
+    for (name, alg) in [("diagonal 6D", &diagonal), ("null basis 6D", &null)] {
+        let n = alg.blade_count() as u32;
+        let table = alg.eager_table();
+        let rounds = 200;
+        let mut sum = 0i64;
+        let t = Instant::now();
+        for _ in 0..rounds {
+            for a in 0..n {
+                for b in 0..n {
+                    for &(m, c) in &alg.blade_product(black_box(a), black_box(b)) {
+                        sum += i64::from(m) + c;
+                    }
+                }
+            }
+        }
+        let on_demand = t.elapsed().as_secs_f64() * 1e9 / f64::from(rounds * n * n);
+        let t = Instant::now();
+        for _ in 0..rounds {
+            for a in 0..n {
+                for b in 0..n {
+                    for &(m, c) in &table[black_box(a * n + b) as usize] {
+                        sum -= i64::from(m) + c;
+                    }
+                }
+            }
+        }
+        let eager = t.elapsed().as_secs_f64() * 1e9 / f64::from(rounds * n * n);
+        assert_eq!(sum, 0);
+        println!("timing {name}: {on_demand:.1} ns on demand, {eager:.1} ns from the table");
+    }
 }
