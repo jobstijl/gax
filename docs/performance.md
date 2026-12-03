@@ -130,7 +130,7 @@ kernels (struct of arrays) are where gax is faster instead.
 | CSTA `Unit<Even>::log` (f64): closed form (log6d.md) / near a half turn (turned) / inverse scaling and squaring (before, not measured again) | **2.7 µs** / 6.6 µs / 50.7 µs | — |
 | 7D / 8D / 9D `Unit<Even>::log` (f64, `R(4,3)`, `R(4,4)`, `R(5,4)` declared with `algebra!`): closed form / turned | 2.9 / 3.0 / 4.0 µs; 8.0 / 10 / 27 µs | — |
 | CSTA `Bivector::exp` (f64): closed form (log6d.md §12) / beyond a quarter turn (turned) / scaling and squaring (before) | **3.4 µs** / 4.2 µs / 4.1 µs | — |
-| general `inverse` (Shirokov, ADR-037; CGA3D `Even` in closed form): PGA3D `Multivector` / CGA3D `Even` / CGA3D `Multivector` / CSTA `Even` / CSTA `Multivector` | 0.26 / **0.061** / 2.2 / 2.7 / 15 µs | — |
+| general `inverse`: PGA3D `Multivector` (Shirokov, ADR-037) / CGA3D `Even` (closed form) / CGA3D `Multivector` / CSTA `Even` / CSTA `Multivector` (these three by LU in matrices since Phase 14, ADR-061, from `benches/matrix.rs`; 2.2 / 2.7 / 15 µs by Shirokov's before) | 0.26 / **0.061** / **0.13 / 0.13 / 0.27** µs | — |
 | `pinv` of a 6 × 4 map (one-sided Jacobi, ADR-038) / `lstsq` against a value / LU `inverse` of a 6 × 6 map for scale | 1.01 / 1.01 / 0.13 µs | — |
 | `Unit<Motor> >> Point` and `Line::exp`, `f64` / with six derivatives (`Dual<f64, 6>`, ADR-039) | 4.5 / 40 ns; 18 / 47 ns | — |
 | typed derivatives (ADR-043): `jacobian` of `Line::exp` (a `Motor <- Line`) / `hessian` of a coordinate of `exp(B) >> p` (`Scalar <- (Line, Line)`, jets of jets) | 44 ns / 1.9 µs | — |
@@ -676,6 +676,16 @@ are met four times over. `try_inverse` costs up to twice `inverse`: its test is 
 `φ(x) φ(x)⁻¹ − 1`, one more product of the matrices and one more change back. Where the time
 goes, for CSTA's `Multivector` (8 × 8 real): the two changes of basis are 3 × 64 sums each, the
 factorization and the two triangular solves about 2 × 8³ multiply-adds.
+
+Measured again after the gate, with the bench the other way round (three repeats, the
+1-minute load 1.0 to 1.1 at every reading): the standard algebras' own `inverse` in `f64`
+takes 134 ns (133 to 135) for CGA3D's `Multivector`, 127 ns (127 to 128) for CSTA's `Even` and
+267 ns (265 to 267) for CSTA's `Multivector`, against 2.29, 2.70 and 14.5 µs for the copies
+with Shirokov's: 17.1, 21.2 and 54.4 times. `try_inverse`: 215, 201 and 565 ns (10.4, 15.2
+and 28.5 times). In `f32`: 115, 106 and 216 ns (19.0, 24.2 and 60.9 times), and 184, 184 and
+417 ns for `try_inverse` (14.9, 16.0 and 35.1 times). The tables above stand within a few
+percent, but for Shirokov's `try_inverse` of CGA3D's `Multivector` in `f64`, 2.24 µs in the
+copy (2.16 to 2.31) where the standard algebra's took 2.73.
 
 **Accuracy against the condition number.** Values of known inverse: `x = r (1 + a b) s` with
 `r` and `s` products of random vectors, `b` a blade of square `+1` and `a = 1 − 2⁻ʲ`, so that

@@ -582,16 +582,16 @@ Values have closed-form methods where their type allows them:
   kind the number's square root (NaN below zero).
 
 A method is generated only for the kinds with the structure it needs. `inverse` has a general
-form for the other kinds (CSTA's `Even`, every `Multivector`): Shirokov's method, the
-inverse as a polynomial in `x` from the scalar parts of its powers, refined by a Newton step
-(up to 9 products in the kind's product closure in the standard algebras; ADR-037). A kind none of whose values is
-invertible, such as a degenerate pseudoscalar, has no `inverse()`. An algebra of your own can
-take that inverse through matrices instead: with the statement `matrix inverse;` in its
-declaration, the kinds without a closed form invert by LU in the algebra's matrix
-representation (CSTA is the 8 × 8 real matrices, CGA3D the 4 × 4 complex ones), twelve to
-sixty times faster there and accurate to the condition of the value (ADR-061). It needs a metric with no
-null direction other than null pairs (`eo · ei = ±1`) and basis vectors of square `±1`;
-elsewhere the statement changes nothing.
+form for the other kinds (CSTA's `Even`, every `Multivector`). In CGA3D and CSTA it is LU in
+the algebra's matrix representation (CSTA is the 8 × 8 real matrices, CGA3D the 4 × 4 complex
+ones), accurate to the condition of the value (ADR-061). In the other standard algebras it is
+Shirokov's method, the inverse as a polynomial in `x` from the scalar parts of its powers,
+refined by a Newton step (ADR-037). A kind none of whose values is invertible, such as a
+degenerate pseudoscalar, has no `inverse()`. An algebra of your own takes the matrices with
+the statement `matrix inverse;` in its declaration: the kinds without a closed form then
+invert by LU, ten to sixty times faster in CGA3D and CSTA than by Shirokov's method. It needs
+a metric with no null direction other than null pairs (`eo · ei = ±1`) and basis vectors of
+square `±1`; elsewhere the statement changes nothing.
 
 A value's `inverse()` does not check either, and its twin `try_inverse()` (also a method of
 `gax::Inverse`) returns `None` where there is none to working precision. The closed form
