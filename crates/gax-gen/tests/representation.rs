@@ -152,6 +152,89 @@ fn check_over_fp(alg: &Algebra, r: &Representation, from: &Layout, whole: &Layou
     }
 }
 
+/// `φ⁻¹` onto a part of the blades gives the products that have only those: values of the
+/// kinds `a` and `b` multiplied through the matrices and read back with the program for the
+/// blades their product has (every second one with the other orientation), at random points
+/// of `Fp`. Returns that program's number of steps and of coefficients.
+fn check_part_over_fp(
+    alg: &Algebra,
+    r: &Representation,
+    a: &Layout,
+    b: &Layout,
+    seed: u64,
+) -> (usize, usize) {
+    let (forward_a, forward_b) = (r.forward(a), r.forward(b));
+    let mut sampler = Sampler(seed);
+    let mut draw =
+        |kind: &Layout| -> Vec<Fp> { (0..kind.len()).map(|_| sampler.sample()).collect() };
+    let mv = |kind: &Layout, c: &[Fp]| -> FpMv {
+        let mut out = FpMv::new();
+        for (&(mask, s), &x) in kind.blades.iter().zip(c) {
+            out.insert(mask, if s < 0 { -x } else { x });
+        }
+        out
+    };
+    // The blades of the product, from one of generic values.
+    let (x, y) = (draw(a), draw(b));
+    let generic = modp::product(alg, &mv(a, &x), &mv(b, &y));
+    let part = Layout {
+        blades: generic
+            .iter()
+            .filter(|(_, c)| **c != Fp::zero())
+            .enumerate()
+            .map(|(i, (&mask, _))| (mask, if i % 2 == 0 { 1 } else { -1 }))
+            .collect(),
+    };
+    let backward = r.backward(&part);
+    for _ in 0..3 {
+        let (x, y) = (draw(a), draw(b));
+        let ab = modp::product(alg, &mv(a, &x), &mv(b, &y));
+        let want: Vec<Fp> = part
+            .blades
+            .iter()
+            .map(|&(mask, s)| {
+                let c = ab.get(&mask).copied().unwrap_or(Fp::zero());
+                if s < 0 { -c } else { c }
+            })
+            .collect();
+        let product = matrix_product(r, &run(&forward_a, &x), &run(&forward_b, &y));
+        assert!(run(&backward, &product) == want, "φ⁻¹ onto a part of a b");
+    }
+    (backward.steps.len(), part.len())
+}
+
+/// Products whose result is a part of what is represented (ADR-062): vectors times vectors in
+/// the whole algebra (the scalar and the bivectors), bivectors times bivectors in the even
+/// part (grades 0, 2 and 4); the program for the part is shorter than the whole one.
+#[test]
+fn a_part_of_the_result() {
+    for (p, q) in [(3, 0), (2, 1), (4, 0), (1, 3), (5, 0), (4, 2), (7, 0)] {
+        let alg = diagonal(p, q, false);
+        let n = p + q;
+        let grade = |g: u32| Layout {
+            blades: (0..1u32 << n)
+                .filter(|m| m.count_ones() == g)
+                .map(|m| (m, 1))
+                .collect(),
+        };
+        let whole = Representation::new(&alg, Part::Whole).unwrap();
+        let all = whole.backward(&layout(&alg, Part::Whole)).steps.len();
+        let (steps, len) = check_part_over_fp(&alg, &whole, &grade(1), &grade(1), 0x9a27);
+        assert_eq!(len, 1 + n * (n - 1) / 2, "Cl({p}, {q})");
+        assert!(
+            steps < all,
+            "Cl({p}, {q}): {steps} steps for {len} coefficients, {all} for all"
+        );
+        let even = Representation::new(&alg, Part::Even).unwrap();
+        let all = even.backward(&layout(&alg, Part::Even)).steps.len();
+        let (steps, len) = check_part_over_fp(&alg, &even, &grade(2), &grade(2), 0x9a28);
+        assert!(
+            steps <= all && len <= 1 << (n - 1),
+            "Cl({p}, {q}), even: {steps} steps for {len} coefficients, {all} for all"
+        );
+    }
+}
+
 /// Every `Cl(p, q)` of `n` dimensions, in both orders of the basis: the classification, the
 /// programs (proved as they are built) and their cost, `k 2ⁿ` sums for `φ` and for `φ⁻¹`.
 fn signatures(n: usize) {
@@ -316,6 +399,15 @@ fn the_standard_conformal_algebras() {
                 check_over_fp(alg, &r_even, &k.layout, kind("Even"), 0xc0de);
             }
         }
+        // Products of sparse kinds, read back onto the blades they have.
+        for (a, b) in [
+            ("Vector", "Vector"),
+            ("Bivector", "Vector"),
+            ("Bivector", "Bivector"),
+        ] {
+            check_part_over_fp(alg, &r, kind(a), kind(b), 0xfade);
+        }
+        check_part_over_fp(alg, &r_even, kind("Bivector"), kind("Bivector"), 0xfade);
         // A sparse kind costs fewer sums than the whole algebra's k 2ⁿ.
         let (full, _) = r.forward(kind("Multivector")).cost();
         let (vector, _) = r.forward(kind("Vector")).cost();

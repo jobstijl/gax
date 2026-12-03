@@ -201,6 +201,20 @@ impl Emitter<'_> {
         let Some((out, table)) = product_kernel(self.spec, op, a, b)? else {
             return Ok(());
         };
+        // `matrix products;`: the geometric product through the matrix representation.
+        if op == BinOp::Gp
+            && let Some(code) =
+                crate::emit_matrix::product(self.spec, a, b, &out, table.len(), &mut self.helpers)
+        {
+            self.w(&code);
+            self.stats
+                .products
+                .push((op, a.name.clone(), b.name.clone(), out.name.clone()));
+            self.stats
+                .matrix_products
+                .push((a.name.clone(), b.name.clone()));
+            return Ok(());
+        }
         let (tr, m, _) = op.names();
         let (an, bn, on) = (&a.name, &b.name, &out.name);
         // The result's orientation (ADR-051): the product of the factors' signs, flipped once

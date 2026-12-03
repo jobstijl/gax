@@ -42,6 +42,9 @@ pub struct Config {
 pub struct Stats {
     /// Every generated binary impl with its output kind: `(op, left, right, output)`.
     pub products: Vec<(BinOp, String, String, String)>,
+    /// The geometric products that go through the matrix representation (`matrix products;`,
+    /// ADR-062): `(left, right)`.
+    pub matrix_products: Vec<(String, String)>,
     /// Every generated unary impl: `(op, kind, output)`.
     pub unary: Vec<(UnOp, String, String)>,
     /// Every sandwich kernel.
@@ -455,7 +458,8 @@ struct Emitter<'a> {
     cfg: &'a Config,
     out: String,
     stats: Stats,
-    /// The plain sandwich kernels emitted so far, by name.
+    /// The plain sandwich kernels and the functions of the matrix products emitted so far, by
+    /// name.
     helpers: BTreeSet<String>,
     /// The versor kinds whose plain values have `Transform` and `Prepare` impls.
     transforms: BTreeSet<String>,

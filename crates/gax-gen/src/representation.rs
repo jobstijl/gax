@@ -685,6 +685,68 @@ impl Linear {
         self.apply(&inputs)
     }
 
+    /// The program without the steps that no output needs.
+    fn pruned(self) -> Linear {
+        let mut live = vec![false; self.steps.len()];
+        let mark = |live: &mut [bool], s: Src| {
+            if let Src::Tmp(k) = s {
+                live[k] = true;
+            }
+        };
+        for v in &self.outputs {
+            if let Val::Term { src, .. } = *v {
+                mark(&mut live, src);
+            }
+        }
+        for k in (0..self.steps.len()).rev() {
+            if live[k] {
+                match self.steps[k] {
+                    Step::Add(a, b) | Step::Sub(a, b) => {
+                        mark(&mut live, a);
+                        mark(&mut live, b);
+                    }
+                    Step::Scale(a, _) => mark(&mut live, a),
+                }
+            }
+        }
+        // The steps that stay, renumbered.
+        let mut index = vec![0; self.steps.len()];
+        let mut steps = Vec::new();
+        let at = |index: &[usize], s: Src| match s {
+            Src::Tmp(k) => Src::Tmp(index[k]),
+            input @ Src::In(_) => input,
+        };
+        for (k, step) in self.steps.iter().enumerate().filter(|(k, _)| live[*k]) {
+            index[k] = steps.len();
+            steps.push(match *step {
+                Step::Add(a, b) => Step::Add(at(&index, a), at(&index, b)),
+                Step::Sub(a, b) => Step::Sub(at(&index, a), at(&index, b)),
+                Step::Scale(a, e) => Step::Scale(at(&index, a), e),
+            });
+        }
+        let outputs = self
+            .outputs
+            .iter()
+            .map(|v| match *v {
+                Val::Term {
+                    src,
+                    negative,
+                    exponent,
+                } => Val::Term {
+                    src: at(&index, src),
+                    negative,
+                    exponent,
+                },
+                Val::Zero => Val::Zero,
+            })
+            .collect();
+        Linear {
+            inputs: self.inputs,
+            steps,
+            outputs,
+        }
+    }
+
     /// The number of additions and subtractions, and of scalings (those of the outputs
     /// included).
     pub fn cost(&self) -> (usize, usize) {
@@ -704,7 +766,8 @@ impl Linear {
 
     /// The program as Rust statements `let t<k> = …;`, one per line behind `indent`, and the
     /// expression of each output. `input(i)` is the expression of input `i`; a scaling is a
-    /// product with `T::from_f64` of the power of two, which is exact.
+    /// product with the power of two as `T::from_i64` or `T::from_ratio`, exact in every
+    /// coefficient type (a float's is the same constant, folded).
     pub fn emit(&self, indent: &str, input: &dyn Fn(usize) -> String) -> (String, Vec<String>) {
         let name = |s: Src| match s {
             Src::In(i) => input(i),
@@ -715,7 +778,7 @@ impl Linear {
             let value = match *step {
                 Step::Add(a, b) => format!("{} + {}", name(a), name(b)),
                 Step::Sub(a, b) => format!("{} - {}", name(a), name(b)),
-                Step::Scale(a, e) => format!("{} * T::from_f64({:?})", name(a), 2f64.powi(e)),
+                Step::Scale(a, e) => format!("{} * {}", name(a), power(e, false)),
             };
             let _ = writeln!(lets, "{indent}let t{k} = {value};");
         }
@@ -733,17 +796,20 @@ impl Linear {
                     src,
                     negative,
                     exponent,
-                } => {
-                    let by = 2f64.powi(exponent);
-                    format!(
-                        "{} * T::from_f64({:?})",
-                        name(src),
-                        if negative { -by } else { by }
-                    )
-                }
+                } => format!("{} * {}", name(src), power(exponent, negative)),
             })
             .collect();
         (lets, outputs)
+    }
+}
+
+/// `± 2ᵉ` as a constant of the coefficient type `T`.
+fn power(e: i32, negative: bool) -> String {
+    let sign = if negative { "-" } else { "" };
+    if e >= 0 {
+        format!("T::from_i64({sign}{})", 1i64 << e)
+    } else {
+        format!("T::from_ratio({sign}1, {})", 1i64 << -e)
     }
 }
 
@@ -1066,19 +1132,21 @@ impl Representation {
         }
     }
 
-    /// The program of `φ⁻¹`: from the matrix entries to the coefficients of `to`, which holds
-    /// every represented blade once. Verified: after [`forward`](Self::forward) it is the
-    /// identity.
+    /// The program of `φ⁻¹`: from the matrix entries to the coefficients of `to`, a kind of
+    /// represented blades: all of them (the kind of an inverse), or some (the kind of a
+    /// product that has no others; the steps the rest would need are left out). Verified
+    /// against [`definition`](Self::definition): of `φ` of a represented blade it gives one
+    /// at that blade's coefficient and zero at the others.
     ///
     /// # Panics
-    /// When `to` is not the whole part, or the program is wrong (a bug).
+    /// When `to` has a blade that is not represented, or the program is wrong (a bug).
     pub fn backward(&self, to: &Layout) -> Linear {
         let n = self.frame.n;
         let ideal = &self.ideal;
         let (size, d, k) = (ideal.size, ideal.field.dim(), ideal.generators.len());
         assert!(
-            to.len() == self.entries() && to.blades.iter().all(|&(m, _)| self.holds(m)),
-            "representation: φ⁻¹ onto a kind that is not the whole part"
+            to.blades.iter().all(|&(m, _)| self.holds(m)),
+            "representation: φ⁻¹ onto a blade outside the part"
         );
         let mut b = Builder::default();
         // The coefficients of the represented algebra, a coset at a time.
@@ -1146,14 +1214,26 @@ impl Representation {
                 .iter()
                 .map(|&(mask, s)| values[mask as usize].signed(s))
                 .collect(),
-        };
-        // φ⁻¹ ∘ φ is the identity on the kind's coefficients.
-        let round_trip = program.apply(&self.forward(to).forms());
-        let identity: Vec<Form> = (0..to.len())
-            .map(|i| Form::from([(i, Rational::ONE)]))
+        }
+        .pruned();
+        // φ⁻¹ ∘ φ: the matrices of every represented blade (`φ` is onto, so these are all the
+        // matrices), in forms of the blades, give each coefficient of `to` its own blade.
+        let mut images = vec![Form::new(); self.entries()];
+        for mask in (0..1u32 << n).filter(|&m| self.holds(m)) {
+            for (entry, c) in self.definition(mask) {
+                images[entry].insert(mask as usize, c);
+            }
+        }
+        let expected: Vec<Form> = to
+            .blades
+            .iter()
+            .map(|&(mask, s)| {
+                let one = if s < 0 { -Rational::ONE } else { Rational::ONE };
+                Form::from([(mask as usize, one)])
+            })
             .collect();
         assert!(
-            round_trip == identity,
+            program.apply(&images) == expected,
             "representation: the program of φ⁻¹ is not φ⁻¹"
         );
         program

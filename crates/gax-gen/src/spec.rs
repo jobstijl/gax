@@ -99,6 +99,23 @@ pub struct AlgebraSpec {
     /// `matrix inverse;`: the inverses without a closed form go by LU through the matrix
     /// representation where the algebra has one, instead of Shirokov's method (ADR-061).
     pub matrix_inverse: bool,
+    /// `matrix products;`: which geometric products go through the matrix representation
+    /// (ADR-062).
+    pub matrix_products: MatrixProducts,
+}
+
+/// Which geometric products of an algebra go through its matrix representation (ADR-062).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MatrixProducts {
+    /// None: every product is its table of terms.
+    #[default]
+    Off,
+    /// `matrix products;`: those whose table costs more than the matrices do, by the measured
+    /// rule of `emit_matrix`.
+    Measured,
+    /// `matrix products always;`: every one the representation holds, whatever its size. For
+    /// the tests and for the benchmark that the rule comes from.
+    Always,
 }
 
 /// A kind as declared, before the algebra exists to parse its blades.
@@ -275,6 +292,7 @@ impl AlgebraSpec {
         let mut aliases = Vec::new();
         let mut no_multivector = false;
         let mut matrix_inverse = false;
+        let mut matrix_products = MatrixProducts::Off;
         while let Some(tok) = p.next() {
             let Tok::Ident(word) = tok else {
                 return Err(AlgebraError(format!(
@@ -393,16 +411,27 @@ impl AlgebraSpec {
                     p.expect_punct(';')?;
                     no_multivector = true;
                 }
-                // `matrix inverse;`: methods through the matrix representation (ADR-061).
+                // `matrix inverse;`, `matrix products;`, `matrix products always;`: what goes
+                // through the matrix representation (ADR-061, ADR-062).
                 "matrix" => {
                     let what = p.ident()?;
-                    if what != "inverse" {
-                        return Err(AlgebraError(format!(
-                            "`matrix {what}`: only `matrix inverse;` is known"
-                        )));
+                    match what.as_str() {
+                        "inverse" => matrix_inverse = true,
+                        "products" => {
+                            matrix_products = if p.eat_ident("always") {
+                                MatrixProducts::Always
+                            } else {
+                                MatrixProducts::Measured
+                            };
+                        }
+                        _ => {
+                            return Err(AlgebraError(format!(
+                                "`matrix {what}`: `matrix inverse;`, `matrix products;` and \
+                                 `matrix products always;` are known"
+                            )));
+                        }
                     }
                     p.expect_punct(';')?;
-                    matrix_inverse = true;
                 }
                 other => return Err(AlgebraError(format!("unknown declaration `{other}`"))),
             }
@@ -543,6 +572,7 @@ impl AlgebraSpec {
             kinds,
             aliases,
             matrix_inverse,
+            matrix_products,
         })
     }
 
@@ -634,6 +664,24 @@ mod tests {
             &AlgebraSpec::parse(&src("no Multivector;")).expect("parse")
         ));
         assert!(AlgebraSpec::parse(&src("no Vector;")).is_err());
+    }
+
+    /// The statements of the matrix representation.
+    #[test]
+    fn matrix_statements() {
+        let src = |opt: &str| format!(r#"algebra r2 "r"; basis e1 = 1, e2 = 1; {opt}"#);
+        let parse = |opt: &str| AlgebraSpec::parse(&src(opt));
+        let plain = parse("").expect("parse");
+        assert!(!plain.matrix_inverse && plain.matrix_products == MatrixProducts::Off);
+        assert!(parse("matrix inverse;").expect("parse").matrix_inverse);
+        assert_eq!(
+            parse("matrix products;").expect("parse").matrix_products,
+            MatrixProducts::Measured
+        );
+        let both = parse("matrix products always; matrix inverse;").expect("parse");
+        assert!(both.matrix_inverse && both.matrix_products == MatrixProducts::Always);
+        assert!(parse("matrix exponential;").is_err());
+        assert!(parse("matrix products sometimes;").is_err());
     }
 
     /// A `part` is never chosen as a result type, even where it is the smallest kind that fits.
