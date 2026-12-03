@@ -18,8 +18,9 @@ help: the following other types implement trait `FromSubalgebra<A>`
 note: required by a bound in `gax::pga2d::oriented::Point::<S, T, O>::include`
  --> src/algebras/pga2d/kinds_1.rs
   |
+  | impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> Point<S, T, O> {
+...
   |     pub fn include<B>(self) -> B
-  |            ------- required by a bound in this associated function
   |     where
   |         B: gx::FromSubalgebra<Self>,
   |            ^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Point::<S, T, O>::include`

@@ -24,8 +24,9 @@ help: `gax::pga3d::oriented::Line<(), f64, O>` implements trait `SubKind<K>`
 note: required by a bound in `SparseMap::<C>::of`
  --> $WORKSPACE/crates/gax-core/src/field/sparse.rs
   |
+  | impl<C: Copy> SparseMap<C> {
+...
   |     pub fn of<X, Y>(&self, x: &Field<X>) -> Field<Y>
-  |            -- required by a bound in this associated function
   |     where
   |         C: Of<X, Output = Y>,
   |            ^^^^^^^^^^^^^^^^^ required by this bound in `SparseMap::<C>::of`

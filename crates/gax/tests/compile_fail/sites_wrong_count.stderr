@@ -18,8 +18,9 @@ help: the trait `SubKind<Sites<Point, 3>>` is not implemented for `Sites<gax::pg
 note: required by a bound in `SiteField::<K, N, S, T>::of`
  --> $WORKSPACE/crates/gax-core/src/sites.rs
   |
+  | impl<K: FlatKind, const N: usize, S: Slots, T: Coef> SiteField<K, N, S, T> {
+...
   |     pub fn of<X>(self, x: X) -> <Self as Of<X>>::Output
-  |            -- required by a bound in this associated function
   |     where
   |         Self: Of<X>,
   |               ^^^^^ required by this bound in `SiteField::<K, N, S, T>::of`

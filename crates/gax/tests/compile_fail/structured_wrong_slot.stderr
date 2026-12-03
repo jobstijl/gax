@@ -24,8 +24,9 @@ help: `gax::pga3d::oriented::Line<(), f64, O>` implements trait `SubKind<K>`
 note: required by a bound in `gax::pga3d::oriented::Point::<S, T, O>::of`
  --> src/algebras/pga3d/kinds_1.rs
   |
+  | impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> Point<S, T, O> {
+...
   |     pub fn of<X>(self, x: X) -> <Self as gx::Of<X>>::Output
-  |            -- required by a bound in this associated function
   |     where
   |         Self: gx::Of<X>,
   |               ^^^^^^^^^ required by this bound in `Point::<S, T, O>::of`
