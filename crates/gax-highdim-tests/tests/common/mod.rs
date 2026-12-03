@@ -1,6 +1,9 @@
-//! Checks shared by the 7D, 8D and 9D algebras (each test file declares its own).
+//! Checks shared by the 7D, 8D and 9D algebras (each test file declares its own), and by the
+//! grade-limited algebras above 9D ([`lie`]).
 
 #![allow(dead_code)]
+
+pub mod lie;
 
 /// A small deterministic generator (xorshift), uniform in [-1, 1).
 pub struct Rng(pub u64);

@@ -1,6 +1,6 @@
 [package]
 name = "gax-highdim-tests"
-description = "gax's 7D, 8D and 9D algebras, declared with algebra!: the closed-form logarithm and the plain sandwiches"
+description = "gax's algebras of 7D and more, declared with algebra!: the closed-form logarithm and the plain sandwiches up to 9D, vectors and bivectors up to 16D"
 version = "0.0.0"
 edition = "2024"
 # The `wesl` crate needs a newer Rust than gax's MSRV; this crate is only tested, never used.

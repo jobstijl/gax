@@ -140,7 +140,7 @@ jobs:
       - run: cargo run --release -p gax-gen --bin gax-regen -- --check
 
   highdim:
-    name: 7D, 8D and 9D algebras (the closed-form log, plain sandwiches, 7D WGSL)
+    name: 7D to 16D algebras (the closed-form log, plain sandwiches, 7D WGSL, so(n) above 9D)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
