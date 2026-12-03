@@ -3053,6 +3053,153 @@ the owner decides (Phase 14's gate). `gax-gen/src/representation.rs`, `emit_matr
   at a condition of `10⁴`. Matrices as the kinds' storage: a different library (the blades are
   what the kinds are named for).
 
+## ADR-063: Above 9D: rotations by so(n), spinors on an ideal, dense kinds as matrices, degenerate algebras as a product
+*Status: proposed (Phase 14, WP5). A design, sized; nothing of it is built.*
+
+Above 9D an algebra declares its kinds (ADR-060), and a rotor is not one of them: the even
+part has `2ⁿ⁻¹` coefficients and its sandwich `4ⁿ⁻¹` terms. Four proposals follow, each with
+what it costs at 10D, 11D, 12D, 14D and 16D. The matrix forms are those of ADR-061's table,
+which the generator's `representation::classify` computes and proves; a count of
+multiply-adds is that of the plain loops, in `f64`.
+
+* **1. Rotations on vectors by the so(n) matrix.** A bivector `B` acts on vectors by the
+  commutator, `v ↦ B × v`, a `Vector<(Vector,)>` map (`B.commutator(Vector::slot())`, already
+  generated: `gax-highdim-tests` checks its bracket laws at 10D to 16D). The rotation of `exp(B)` on
+  vectors is the exponential of that map, never the rotor. Three pieces:
+  * `linalg::expm` for a square array: scaling and squaring around a Padé approximant (degree
+    13 in `f64`, 7 in `f32`: six and four products and one LU solve, then `s` squarings). The
+    lane contract holds: each lane scales by its own `2⁻ˢ` (a select) and the squarings run to
+    the largest `s`, each lane keeping its value by select once its own count is reached.
+  * `Map::exp()` on maps from a kind to itself, by `expm`; with a metric that is not
+    Euclidean the same code gives `SO(p, q)`.
+  * Bivectors (and any grade 2 value) rotate by congruence, `R B Rᵀ` on the bivector's own
+    skew map: `2n³` multiply-adds and `n²` coefficients of stack, against the materialized
+    `outermorphism::<Bivector>()`, a `Bivector<(Bivector,)>` of `C(n,2)²` coefficients that
+    stays available for whoever wants the map itself.
+
+  | | 10D | 11D | 12D | 14D | 16D |
+  |---|---|---|---|---|---|
+  | vector, bivector coefficients | 10, 45 | 11, 55 | 12, 66 | 14, 91 | 16, 120 |
+  | the so(n) map: coefficients, bytes | 100, 800 | 121, 968 | 144, 1152 | 196, 1568 | 256, 2048 |
+  | apply to a vector (multiply-adds) | 100 | 121 | 144 | 196 | 256 |
+  | `expm`: 8 products and a solve | 9.7 k | 12.9 k | 16.7 k | 26.5 k | 39.6 k |
+  | a bivector by congruence | 2.0 k | 2.7 k | 3.5 k | 5.5 k | 8.2 k |
+  | `outermorphism::<Bivector>()`: coefficients, bytes | 2025, 16 k | 3025, 24 k | 4356, 35 k | 8281, 66 k | 14 400, 115 k |
+  | for comparison, the rotor: coefficients, bytes | 512, 4 k | 1024, 8 k | 2048, 16 k | 8192, 64 k | 32 768, 256 k |
+  | and the terms of its sandwich's second product | 2.6 × 10⁵ | 1.0 × 10⁶ | 4.2 × 10⁶ | 6.7 × 10⁷ | 1.1 × 10⁹ |
+
+  No heap, and a stack of a few kilobytes: `no_std` as it is.
+* **2. Spinors as a kind.** A statement `spinor Psi;` declares the kind of a column of the
+  even part's matrices (`pinor Psi;`: of the whole algebra's): the coefficients of `x f` in the
+  basis `e_r f` of the minimal left ideal that `Representation` builds, `N` entries over `ℝ`,
+  `ℂ` or `ℍ`, `N d` real coefficients. Generated for it, from the monomial matrices `φ(e_i)`
+  (the gamma matrices, which `Ideal::act` already computes and proves):
+  * `Bivector * Psi`, `Vector * Pinor` and every declared kind's action: a signed term table
+    as for any product, one term per blade and coefficient (`C(n,2) N d` for a bivector), so
+    the kernels, the budget of ADR-060 and the open slots are the existing ones, and
+    `B * Psi::slot()` is the generator as a `Psi<(Psi,)>` map;
+  * the right action of the division algebra as methods (`i()` for a complex structure,
+    `i() j() k()` for a quaternionic one): signed permutations;
+  * the halves where the representation has two blocks (the pseudoscalar central of square
+    `+1`): `Psi` is declared as two kinds, the Weyl (or Majorana–Weyl) spinors, and a vector
+    maps one to the other;
+  * the invariant pairings `⟨ψ, χ⟩`, the forms that the reverse and the Clifford conjugate
+    leave on the ideal, as signed permutation forms (`N d` terms each), with the claim
+    `⟨x ψ, χ⟩ = ⟨ψ, x̃ χ⟩` proved at generation time like `φ` itself;
+  * `exp(B)` on a spinor without the rotor: the action of the exponential by its scaled Taylor
+    series (Al-Mohy and Higham), some twenty applications of the term table, and for the
+    matching rotation of vectors `expm` of piece 1.
+
+  | | R(10,0) | Cl(9,1) | Cl(10,1) | R(12,0) | Cl(10,2) | Cl(11,3) | R(16,0) |
+  |---|---|---|---|---|---|---|---|
+  | the whole algebra | `M₃₂(ℝ)` | `M₃₂(ℝ)` | 2 `M₃₂(ℝ)` | `M₃₂(ℍ)` | `M₆₄(ℝ)` | `M₁₂₈(ℝ)` | `M₂₅₆(ℝ)` |
+  | its even part | `M₁₆(ℂ)` | 2 `M₁₆(ℝ)` | `M₃₂(ℝ)` | 2 `M₁₆(ℍ)` | 2 `M₃₂(ℝ)` | 2 `M₆₄(ℝ)` | 2 `M₁₂₈(ℝ)` |
+  | `spinor`: real coefficients | 32 (16 over ℂ) | 16 + 16 | 32 | 64 + 64 | 32 + 32 | 64 + 64 | 128 + 128 |
+  | `pinor`: real coefficients | 32 | 32 | 32 + 32 | 128 | 64 | 128 | 256 |
+  | `Bivector * Psi`, terms (one half) | 1440 | 720 | 1760 | 4224 | 2112 | 5824 | 15 360 |
+  | `Vector * Pinor`, terms | 320 | 320 | 352 | 1536 | 768 | 1792 | 4096 |
+  | `exp(B) ψ`, twenty applications | 29 k | 14 k | 35 k | 84 k | 42 k | 116 k | 307 k |
+  | bytes of a spinor (`f64`) | 256 | 128 | 256 | 512 | 256 | 512 | 1024 |
+
+  The largest kernel, 15 360 terms, is a seventeenth of the budget; it becomes a table loop
+  above `UNROLL_MAX` like any product.
+* **What it removes from the numga ports** (the four that work with spinors by hand):
+  * `quantum_particle_charges` (Spin(10)): the stand-in algebra (Cl(0,9) for Cl(10,0)'s even
+    part, with the sign rules of `direction`, `even_blade` and `even`), the ideal built by hand
+    (`IDEAL_BLADES`, `projector()`, `DIMENSION`, `COPIES`, the hand-signed chart of `State`),
+    `action()` through a 512-coefficient `Multivector` and a factor of 16, and the
+    pseudoscalar used as the imaginary unit: `State` becomes the declared spinor of R(10,0),
+    an action is `B * State::slot()`, and no dense kind is declared at all. The sector
+    projectors and the generators' lists are the physics and stay.
+  * `quantum_stabilizer` (Cl(4,4), `M₁₆(ℝ)`): the idempotent `projector("a") * … ("dg")`, the
+    chart, `embed`, `act` and its factor of 16, the pairing by the blades `cdeh` and `efgh`
+    with its `#[allow(clippy::disallowed_methods)]`. Its operators, each a dense 256-coefficient
+    `Multivector`, are piece 3's subject (16 × 16 real matrices; the errors are blades, signed
+    permutations). The closed-form `turn` stays.
+  * `math_spin_groups`: only the classification it finds numerically (`eigvals` of the
+    pseudoscalar's action: "two halves" or "complex") becomes something the types say. Its
+    twelve algebras instead of one Cl(6,3), and `from_images` instead of 6D slot products, are
+    compile cost, which this does not touch.
+  * `quantum_two_spins`: nothing. Its workaround is a tensor product of two algebras in one
+    R(6,0), with a correlator ideal identifying the two imaginary units; none of these pieces
+    is a tensor product.
+  * Piece 1 serves none of the four (none rotates vectors above 6D); it serves the so(n) tests
+    of `gax-highdim-tests` and whoever takes a 10D rotation to its vectors.
+* **3. Dense kinds above 9D.** A kind that holds the whole algebra or its even part, where
+  the blade product is over the budget, stored in matrix form:
+  * *Storage.* The kind's coefficients are the entries of its matrices, `2ⁿ` (or `2ⁿ⁻¹`)
+    numbers either way; `blade(m)` reads one coefficient (`N d` signed sums, a row of `φ⁻¹`).
+    Conversion to and from the grade kinds (`Vector`, `Bivector`, …) is `φ` restricted to
+    them, as generated for `matrix inverse;` today.
+  * *Transforms as loops.* The whole `φ` is `k 2ⁿ` sums in `k` butterfly passes, in place,
+    over a static table of the `n` gamma matrices (`n N` entries of a column and a unit with
+    its sign: 8 KB at 16D) instead of straight-line code (ADR-061's programs would be half a
+    million statements at 16D).
+  * *Products* are matrix products in loops, `N³ d²` multiply-adds; `inverse` is LU as in
+    ADR-061; `exp`, `log` and `sqrt` are the matrix functions (`expm` of piece 1 over
+    `Division`; inverse scaling and squaring; Denman–Beavers), about 8, 30 and 15 products'
+    worth.
+  * *Where the coefficients live.* `gax-core` is `no_std` without a heap, and a kind is a
+    `Copy` array. Up to 4096 coefficients (32 KB) that stays as it is. Above, by-value
+    operators are not generated (each temporary would be a copy on the stack: a 16D value is
+    512 KB, a 2 MB thread stack holds three); the kind gets the by-reference forms
+    `mul_into(&self, &rhs, &mut out)`, `inverse_into`, `exp_into`, and the caller owns the
+    storage: a `static`, an arena, or a `Box` under a new `alloc` feature of `gax-core` (which
+    `std` would imply), with `Kind::boxed_zero()`. The compile error for `a * b` names the
+    `_into` form.
+
+  | | R(10,0) | Cl(10,1) | R(12,0) | Cl(11,3) | R(16,0) |
+  |---|---|---|---|---|---|
+  | coefficients, bytes (`f64`) | 1024, 8 K | 2048, 16 K | 4096, 32 K | 16 384, 128 K | 65 536, 512 K |
+  | matrix form | `M₃₂(ℝ)` | 2 `M₃₂(ℝ)` | `M₃₂(ℍ)` | `M₁₂₈(ℝ)` | `M₂₅₆(ℝ)` |
+  | terms of the blade product | 1.0 × 10⁶ | 4.2 × 10⁶ | 1.7 × 10⁷ | 2.7 × 10⁸ | 4.3 × 10⁹ |
+  | matrix product (multiply-adds) | 33 k | 66 k | 524 k | 2.1 M | 16.8 M |
+  | `φ` (sums) | 5.1 k | 12 k | 20 k | 115 k | 524 k |
+  | the even part: coefficients, form | 512, `M₁₆(ℂ)` | 1024, `M₃₂(ℝ)` | 2048, 2 `M₁₆(ℍ)` | 8192, 2 `M₆₄(ℝ)` | 32 768, 2 `M₁₂₈(ℝ)` |
+  | the even part: matrix product | 16 k | 33 k | 131 k | 524 k | 4.2 M |
+  | stack of one product by value | 24 K | 48 K | 96 K | not generated | not generated |
+  | heap or caller's storage per value | none | none | none | 128 K | 512 K |
+* **4. Degenerate algebras as a product.** `Cl(p, q, r) ≅ Cl(p, q) ⊗̂ Λ(ℝʳ)`, the graded
+  tensor product. With one null vector `e₀`, `x = a + e₀ b` for `a`, `b` in `Cl(p, q)`, and
+  `(a + e₀ b)(c + e₀ d) = a c + e₀ (â d + b c)`, `â` the grade involute: three products in
+  `Cl(p, q)` instead of four (the fourth holds `e₀²`). In matrix form that is three matrix
+  products, the involute for one more pass of sums in `φ`. With `r` null vectors: `3ʳ` products
+  instead of `4ʳ` (the pairs of disjoint subsets). The inverse is
+  `(a + e₀ b)⁻¹ = a⁻¹ − e₀ â⁻¹ b a⁻¹`: one LU and two products; for any `r`, ADR-037's
+  nilpotent split with the body's inverse by LU, the series `Σ (−a⁻¹ n)ᵏ a⁻¹` unchanged. An
+  even part is the same algebra one dimension down (`e_x e_a` with `a` not null keeps the null
+  vectors null), so it takes the same route.
+  Where it pays: where the body `Cl(p, q)` is past the crossover of the matrix products
+  (ADR-062), which is the 7D and 8D PGA of `gax-highdim-tests` (the 256-coefficient
+  `Multivector` of `Cl(7,0,1)`: three products of 8 × 8 complex matrices, 6 k multiply-adds
+  against 49 k terms) and every dense degenerate kind above 9D, where nothing else exists. Not
+  3D PGA: a motor times a motor is 48 terms.
+* **Order of work, were it built.** Piece 2 first (it removes the most hand-written code and
+  needs only the term tables), then `expm` and piece 1, then piece 4 for the inverse of the
+  dense PGA kinds, and piece 3 last: it is the only one that changes what a kind is.
+* **Not proposed.** Rotors above 9D in any blade form. A tensor product of algebras as a
+  declaration (what `quantum_two_spins` would want). A second storage for the kinds up to 9D.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
