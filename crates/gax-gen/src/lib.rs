@@ -10,6 +10,7 @@ pub mod emit;
 pub mod emit_homs;
 pub mod emit_incl;
 pub mod emit_laws;
+mod emit_matrix;
 pub mod emit_outer;
 pub mod emit_values;
 pub mod emit_wgsl;

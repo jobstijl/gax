@@ -96,6 +96,9 @@ pub struct AlgebraSpec {
     pub kinds: Vec<KindSpec>,
     /// Type aliases, in order.
     pub aliases: Vec<Alias>,
+    /// `matrix inverse;`: the inverses without a closed form go by LU through the matrix
+    /// representation where the algebra has one, instead of Shirokov's method (ADR-061).
+    pub matrix_inverse: bool,
 }
 
 /// A kind as declared, before the algebra exists to parse its blades.
@@ -271,6 +274,7 @@ impl AlgebraSpec {
         let mut raw_kinds: Vec<RawKind> = Vec::new();
         let mut aliases = Vec::new();
         let mut no_multivector = false;
+        let mut matrix_inverse = false;
         while let Some(tok) = p.next() {
             let Tok::Ident(word) = tok else {
                 return Err(AlgebraError(format!(
@@ -388,6 +392,17 @@ impl AlgebraSpec {
                     }
                     p.expect_punct(';')?;
                     no_multivector = true;
+                }
+                // `matrix inverse;`: methods through the matrix representation (ADR-061).
+                "matrix" => {
+                    let what = p.ident()?;
+                    if what != "inverse" {
+                        return Err(AlgebraError(format!(
+                            "`matrix {what}`: only `matrix inverse;` is known"
+                        )));
+                    }
+                    p.expect_punct(';')?;
+                    matrix_inverse = true;
                 }
                 other => return Err(AlgebraError(format!("unknown declaration `{other}`"))),
             }
@@ -527,6 +542,7 @@ impl AlgebraSpec {
             algebra,
             kinds,
             aliases,
+            matrix_inverse,
         })
     }
 

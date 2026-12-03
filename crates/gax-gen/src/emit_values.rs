@@ -748,6 +748,12 @@ fn emit_inverse_general(spec: &AlgebraSpec, k: &KindSpec, body: &mut String) -> 
     if !some_invertible(alg, k, 1u32 << ((p + q).div_ceil(2) + r)) {
         return None;
     }
+    // `matrix inverse;`: by LU in the matrix representation, where the algebra has one.
+    if spec.matrix_inverse
+        && let Some(en) = crate::emit_matrix::inverse(spec, k, &e, ext(&e), body)
+    {
+        return Some(en);
+    }
     // The null basis vectors (zero rows of the metric). Where they span the metric's radical,
     // `x = a + n` with `a` free of them and `n` nilpotent, and the recursion runs on `a` alone,
     // at the non-degenerate degree: repeated eigenvalues in Jordan blocks, which a null
