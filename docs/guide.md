@@ -768,6 +768,13 @@ gax::algebra! {
   largest products are loops over tables, and compiling takes 30 to 60 s and 2.5 to 4.5 GB
   (ADR-034). The full even kind of a 6D to 9D algebra has its `log`, and its bivector its
   `exp`, in closed form ([log6d.md](log6d.md)).
+* **Dense products in matrices.** With the statement `matrix products;` the geometric
+  products of dense kinds go through the algebra's matrix representation where that is
+  faster, from about 256 terms: a 9D even product takes 1.2 µs instead of 41, a 6D one 44 ns
+  instead of 306 (ADR-062). The price is in the rounding: every coefficient of the result is
+  then a sum over the whole matrix, so one that the table of terms leaves exactly zero comes
+  out as rounding noise ([numerics.md](numerics.md)). It needs the metric that
+  `matrix inverse;` needs (section 6), and no standard algebra declares it.
 * **Above 9 dimensions** declare the grades you compute with, and `no Multivector;`:
 
   ```rust,ignore

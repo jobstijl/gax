@@ -733,3 +733,85 @@ both: a median of 2.2 × 10⁻¹⁶ in `f64` for CGA3D's `Multivector` and CSTA'
 3.9 × 10⁻¹⁶ against 4.2 × 10⁻¹⁶ for CSTA's `Multivector` (2.8 × 10⁻¹³, 2.3 × 10⁻¹³), and
 1.2 × 10⁻⁷ to 2.4 × 10⁻⁷ in `f32` (the largest 1.8 × 10⁻⁵ to 6.4 × 10⁻⁴ by Shirokov's,
 4.8 × 10⁻⁶ to 1.1 × 10⁻⁴ by LU).
+
+## Products in matrices (Phase 14, ADR-062)
+
+`benches/products.rs`: the geometric product of two dense values as a table of terms against
+the same product through the matrix representation (`matrix products always;`), for the even
+part and the whole algebra of R(n,0), `n` from 4 to 9, each algebra declared twice so that
+both run in one binary, in turn; and the dense kinds of CGA3D and CSTA, the standard algebras'
+own products against copies declared with the statement. Hypothesis H4 (design.md).
+
+Ryzen 7 5800X, rustc 1.99.0, `-C target-cpu=native`, one thread. Three repeats of the whole
+bench, each started with the 1-minute load below 1.5 (0.9 to 1.3 at their starts and 1.1 to
+2.2 at their ends; a desktop session, otherwise idle). The mean of the three with their range,
+and the ratio taken per repeat. (A first repeat is not in the tables: something else on the
+machine took the load above 5 during it, and its 8D and 9D rows came out up to four times
+slower.)
+
+The columns of counts are what the generator weighs (`ProductCost`): the terms of the table,
+and for the matrices the multiply-adds of the matrix products and the sums and scalings of the
+three changes of basis.
+
+| `f64` | the algebra as matrices | terms | multiply-adds, sums | table | matrices | table / matrices |
+|---|---|---|---|---|---|---|
+| R(4,0) `Even * Even` | H ⊕ H | 64 | 32, 32 | 12.8 ns (11.8 to 13.4) | 18.5 ns (17.6 to 19.0) | 0.69 (0.67 to 0.71) |
+| R(4,0) `Whole * Whole` | M₂(H) | 256 | 128, 64 | 50.8 ns (47.7 to 55.5) | 35.6 ns (34.7 to 37.2) | 1.43 (1.32 to 1.60) |
+| R(5,0) `Even * Even` | M₂(H) | 256 | 128, 64 | 50.5 ns (48.0 to 53.0) | 39.0 ns (38.5 to 39.8) | 1.30 (1.25 to 1.37) |
+| R(5,0) `Whole * Whole` | M₂(H) ⊕ M₂(H) | 1024 | 256, 224 | 348 ns (345 to 353) | 73.9 ns (70.6 to 78.3) | 4.72 (4.41 to 4.89) |
+| R(6,0) `Even * Even` | M₄(C) | 1024 | 256, 224 | 306 ns (305 to 308) | 44.3 ns (42.7 to 47.4) | 6.92 (6.46 to 7.18) |
+| R(6,0) `Whole * Whole` | M₄(H) | 4096 | 1024, 448 | 1.35 µs (1.35 to 1.35) | 161 ns (159 to 165) | 8.40 (8.23 to 8.49) |
+| R(7,0) `Even * Even` | M₈(R) | 4096 | 512, 640 | 1.34 µs (1.34 to 1.34) | 130 ns (126 to 133) | 10.3 (10.1 to 10.7) |
+| R(7,0) `Whole * Whole` | M₈(C) | 16384 | 2048, 1280 | 10.3 µs (10.2 to 10.5) | 446 ns (444 to 448) | 23.1 (22.9 to 23.4) |
+| R(8,0) `Even * Even` | M₈(R) ⊕ M₈(R) | 16384 | 1024, 1664 | 10.3 µs (10.2 to 10.5) | 565 ns (564 to 565) | 18.3 (18.1 to 18.5) |
+| R(8,0) `Whole * Whole` | M₁₆(R) | 65536 | 4096, 3328 | 41.7 µs (41.3 to 42.2) | 1.11 µs (1.11 to 1.12) | 37.4 (36.8 to 38.1) |
+| R(9,0) `Even * Even` | M₁₆(R) | 65536 | 4096, 3328 | 41.2 µs (40.7 to 41.7) | 1.16 µs (1.16 to 1.16) | 35.5 (35.1 to 35.9) |
+| R(9,0) `Whole * Whole` | M₁₆(R) ⊕ M₁₆(R) | 262144 | 8192, 8192 | 166 µs (165 to 168) | 4.34 µs (4.26 to 4.48) | 38.3 (36.8 to 39.4) |
+
+| `f32` | table | matrices | table / matrices |
+|---|---|---|---|
+| R(4,0) `Even * Even` | 6.57 ns (6.44 to 6.71) | 9.18 ns (8.21 to 11.0) | 0.73 (0.61 to 0.80) |
+| R(4,0) `Whole * Whole` | 51.5 ns (48.5 to 55.0) | 41.1 ns (39.3 to 44.7) | 1.26 (1.08 to 1.40) |
+| R(5,0) `Even * Even` | 44.4 ns (43.2 to 45.9) | 34.8 ns (32.5 to 39.0) | 1.28 (1.18 to 1.34) |
+| R(5,0) `Whole * Whole` | 294 ns (289 to 296) | 60.9 ns (59.8 to 61.5) | 4.82 (4.81 to 4.83) |
+| R(6,0) `Even * Even` | 310 ns (309 to 311) | 41.0 ns (40.1 to 41.8) | 7.57 (7.43 to 7.71) |
+| R(6,0) `Whole * Whole` | 1.29 µs (1.29 to 1.30) | 103 ns (101 to 107) | 12.5 (12.0 to 12.7) |
+| R(7,0) `Even * Even` | 1.45 µs (1.45 to 1.46) | 87.4 ns (86.5 to 89.0) | 16.6 (16.4 to 16.8) |
+| R(7,0) `Whole * Whole` | 10.4 µs (10.3 to 10.5) | 342 ns (338 to 345) | 30.3 (29.8 to 30.6) |
+| R(8,0) `Even * Even` | 10.9 µs (10.8 to 11.0) | 438 ns (433 to 446) | 25.0 (24.7 to 25.2) |
+| R(8,0) `Whole * Whole` | 43.3 µs (43.0 to 43.8) | 916 ns (909 to 931) | 47.3 (47.0 to 47.4) |
+| R(9,0) `Even * Even` | 43.1 µs (42.6 to 43.5) | 1.03 µs (1.02 to 1.03) | 41.9 (41.6 to 42.2) |
+| R(9,0) `Whole * Whole` | 167 µs (164 to 169) | 3.56 µs (3.56 to 3.57) | 46.8 (46.0 to 47.3) |
+
+The standard algebras' dense kinds, on their null bases:
+
+| `f64` | the algebra as matrices | terms | multiply-adds, sums | table | matrices | table / matrices |
+|---|---|---|---|---|---|---|
+| CGA3D `Even * Even` | M₂(H) | 256 | 128, 96 | 44.7 ns (42.4 to 47.8) | 43.8 ns (43.1 to 44.7) | 1.02 (0.97 to 1.07) |
+| CGA3D `Multivector * Multivector` | M₄(C) | 1024 | 256, 288 | 271 ns (268 to 273) | 50.9 ns (47.7 to 53.5) | 5.34 (5.00 to 5.73) |
+| CSTA `Even * Even` | M₄(C) | 1024 | 256, 288 | 306 ns (301 to 311) | 51.1 ns (50.1 to 51.8) | 5.99 (5.97 to 6.01) |
+| CSTA `Multivector * Multivector` | M₈(R) | 4096 | 512, 768 | 1.62 µs (1.62 to 1.63) | 141 ns (137 to 148) | 11.5 (11.0 to 11.9) |
+
+| `f32` | table | matrices | table / matrices |
+|---|---|---|---|
+| CGA3D `Even * Even` | 44.5 ns (42.3 to 48.7) | 39.2 ns (38.1 to 39.7) | 1.14 (1.07 to 1.23) |
+| CGA3D `Multivector * Multivector` | 310 ns (309 to 311) | 44.1 ns (43.7 to 44.5) | 7.03 (6.99 to 7.08) |
+| CSTA `Even * Even` | 308 ns (307 to 309) | 48.8 ns (48.7 to 49.1) | 6.31 (6.27 to 6.36) |
+| CSTA `Multivector * Multivector` | 1.46 µs (1.46 to 1.46) | 96.4 ns (96.1 to 96.6) | 15.2 (15.1 to 15.2) |
+
+* **H4's target**, the even part of 9D under 5 µs, is met four times over (1.16 µs), and the
+  whole algebra of 9D is under it too.
+* **The crossover is lower than H4 guessed** (a loss below about 6D): the matrices lose only
+  for the even part of 4D, two quaternions against a table of 64 terms, and win from 256
+  terms on. Tables above 4096 terms are loops over a static table (ADR-034), which is where
+  the ratio jumps (7D's whole algebra, 8D's even part).
+* **The rule** of `matrix products;` is fitted to these rows: matrices when
+  `4 T > 3 (M + S) + 200`, for `T` terms, `M` multiply-adds and `S` sums. It takes the table
+  for the first row and the matrices for every other row here; the 16 terms of R(3,0)'s even
+  part and the 64 of its whole algebra keep their tables too
+  (`gax-gen/tests/matrix_products.rs`).
+* **On a null basis** the changes of basis have more sums. CGA3D's `Even`, 16 coefficients,
+  is as fast either way (the rule takes the matrices for it); the larger kinds gain as their
+  orthonormal cousins do. No standard algebra declares the statement: the gain is real, and
+  so is the change in rounding ([numerics.md](numerics.md), "Products in matrices"), where a
+  coefficient that the table leaves exactly zero becomes rounding noise.

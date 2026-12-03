@@ -42,5 +42,9 @@ harness = false
 name = "matrix"
 harness = false
 
+[[bench]]
+name = "products"
+harness = false
+
 [lints]
 workspace = true

@@ -13,6 +13,7 @@ where `mul_add` is used. Instead, each of them has a computed error bound.
 | tier | what it is | guarantee |
 |---|---|---|
 | 1 | the products as the tables give them (ADR-006) | each output is a sum of products; forward error `≤ γₙ Σ|terms|` (standard running-error analysis) |
+| 1, in matrices | a geometric product as a product of matrices, where an algebra declares `matrix products;` (ADR-062) | the same polynomial as tier 1 (proved when it is generated); each coefficient within `K u ‖a‖₁ ‖b‖₁` of it, a bound on the whole product and not per coefficient (see "Products in matrices") |
 | 2 | fused sandwiches, their matrices, prepared maps (ADR-011) | the same polynomial as tier 1 (proved); error within the bound of its own straight-line program |
 | 2, `Unit` | kernels reduced modulo `u ~u = 1`, made homogeneous again | equal to the plain sandwich for a unit `u`; for a drifted `u`, equal up to a uniform scale (see "Drift") |
 | 3 | user kernels traced in `build.rs` (ADR-010) | as tier 2, for the program the tracer emitted |
@@ -42,6 +43,43 @@ because of this rule. Square-sum completion is the interesting case:
 * but it is not homogeneous in the versor, which matters once the versor drifts (next section).
 
 gax now prefers homogeneity for `Unit` kernels (ADR-020).
+
+**Products in matrices** (`matrix products;`, ADR-062; no standard algebra declares it). The
+product is `φ⁻¹(φ(a) φ(b))`: both factors changed to `blocks` matrices of `N × N` entries of
+`d` real numbers (1, 2 or 4: real, complex, quaternion), multiplied, and changed back. The
+changes of basis are sums and powers of two, each coefficient or entry a signed sum of
+`2ᵏ = N · blocks` others in `k` levels; a null basis adds one level per null pair, `p` of
+them, with a factor of two that the way back divides out again.
+
+* **The bound.** Every coefficient of the result is within `K u ‖a‖₁ ‖b‖₁` of the exact one,
+  with `K = (N + d − 1 + 3 (k + p)) 8ᵖ`, `u` the unit roundoff and `‖·‖₁` the sum of the
+  magnitudes of a value's coefficients. `K` is 4 for a rotor of R(3,0) (one quaternion), 28
+  for the even part of R(9,0) (16 × 16 real), and on CGA3D's null basis 88 for the even part
+  and 112 for the whole algebra. The table's own bound for a coefficient with `n` terms is
+  about `n u Σ|terms|` summed in a loop (the tables above 4096 terms) and
+  `(1 + ⌈log₂ n⌉) u Σ|terms|` as a balanced tree: 256 and 9 for that even part of R(9,0).
+* **What differs in kind: the zeros.** The table's bound is per coefficient, on the terms of
+  that coefficient. The matrices' is on the whole product. A coefficient whose terms cancel
+  exactly in the table (`a a` of a vector has no bivector part, bit for bit; a product of
+  two values in a common subalgebra has nothing outside it) is rounding noise of up to
+  `K u ‖a‖₁ ‖b‖₁` through the matrices, and a small coefficient beside large ones has the
+  absolute error of the large ones.
+* **Measured** (`tests/matrix_products.rs`, `the_bound`: 2000 random pairs per product, half
+  of them with coefficients spread over a factor of 2²⁴, in `f32` against the product in
+  `f64`): the worst error is 2.5 of the 4 allowed for the rotors of R(3,0), 2.4 of 5, 1.6 to
+  2.2 of 6 to 8 and about 1 of 11 to 13 on the other orthonormal bases, and 1.6 to 3.0 of 88
+  to 112 on CGA3D's null basis, where the bound's `8ᵖ` is far from reached. The same file has
+  the two paths equal exactly on small integers and at random points of `ℤ/p`.
+* **`Unit` and `check-units`.** A product of two `Unit`s keeps its certificate on either path,
+  and drifts by its rounding: `K u` a product in place of the table's. A thousand unit rotors
+  of R(3,0) multiplied up leave `|P ~P − 1|` at 3.3e-15 through the matrices and 1.6e-15
+  through the table in `f64`, 3.8e-6 and 2.6e-6 in `f32`, far inside the `√ε` of
+  `check-units` (1.5e-8 and 3.4e-4). The check's own `u ~u` is a product too where the versor
+  is too large for a fused kernel (ADR-034), and then goes through the matrices: its noise is
+  of the same size, `K u` against `√ε`.
+* **Lanes and `Strict`.** The matrix product multiplies and adds in one fixed order and fuses
+  nothing: the bits are the same on a scalar and in every lane, with and without
+  `deterministic`, and `Strict<T>` has the bits of `T` (tested on every SIMD level).
 
 ## Drift
 

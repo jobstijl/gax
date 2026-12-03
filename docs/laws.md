@@ -233,6 +233,15 @@ pairs planes with points non-degenerately, and the adjugate is the transpose the
 * [prop] In f32, tier 1 and the fused tier 2 differ by at most the sum of their computed forward
   error bounds ([`gax-gen/tests/error_bounds.rs`](../crates/gax-gen/tests/error_bounds.rs);
   [numerics.md](numerics.md)).
+* **A geometric product in matrices** (`matrix products;`, ADR-062) is the table's product. The
+  generator proves the representation an isomorphism every time it builds one, and checks the
+  way back onto a kind against it on every represented blade (ADR-061,
+  `gax-gen/tests/representation.rs`). On seven algebras that cover the classification, each
+  declared with and without the statement (`tests/matrix_products.rs`), the two paths are
+  equal exactly on small integers in `f64` and `f32` and at random points of `ℤ/p`; as maps,
+  entry by entry of their open slots; within the rounding bound of
+  [numerics.md](numerics.md) on random values; bit for bit in every lane and with `Strict`
+  coefficients; and traced on `Sym`.
 
 ### J. Non-laws [doc]
 

@@ -216,15 +216,21 @@ impl ProductCost {
     /// rule of `matrix products;`, from the timings of docs/performance.md ("Products in
     /// matrices").
     pub(crate) fn worth(self, terms: usize) -> bool {
-        WORTH_TERM * terms > WORTH_MULTIPLICATION * self.multiplications + WORTH_SUM * self.sums
+        WORTH_TERM * terms > WORTH_OPERATION * (self.multiplications + self.sums) + WORTH_FIXED
     }
 }
 
-/// The weights of [`ProductCost::worth`], in one unit: a term of a table, a multiply-add of a
-/// matrix product, and a sum of a change of basis.
-const WORTH_TERM: usize = 1;
-const WORTH_MULTIPLICATION: usize = 1;
-const WORTH_SUM: usize = 1;
+/// The weights of [`ProductCost::worth`], fitted to the timings of docs/performance.md
+/// ("Products in matrices": `f64` and `f32`, the even parts and the whole algebras of 4D to
+/// 9D): four terms of a table cost what three operations through the matrices do (the
+/// multiply-adds of the matrix product and the sums of the changes of basis, which the
+/// timings do not tell apart), and going through the matrices at all costs about fifty terms.
+/// That puts the crossover where it was measured: the even part of 4D, 64 terms, keeps its
+/// table (through the matrices it takes 1.3 to 1.4 times as long), and the whole algebra of 4D and
+/// the even part of 5D, 256 terms, take the matrices (1.3 to 1.4 times faster).
+const WORTH_TERM: usize = 4;
+const WORTH_OPERATION: usize = 3;
+const WORTH_FIXED: usize = 200;
 
 /// The representation a product of the kinds `a` and `b` into `out` goes through, and its
 /// name in the functions: the even part's where all three hold only even blades, the whole

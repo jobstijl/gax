@@ -3063,6 +3063,92 @@ decision at Phase 14's gate (2026-12-03); the other standard algebras keep Shiro
   at a condition of `10⁴`. Matrices as the kinds' storage: a different library (the blades are
   what the kinds are named for).
 
+## ADR-062: Geometric products through the matrix representation
+*Status: built, opt-in (Phase 14, WP4): the statement `matrix products;`. No standard algebra
+declares it. The dense products of CGA3D and CSTA would be 5 to 15 times faster with it
+(measured below), at the price of the rounding described here: a decision for the owner, not
+taken.*
+
+* **The question.** The product of two dense kinds is a table of `4ⁿ` terms for a whole
+  algebra of `n` dimensions and `4ⁿ⁻¹` for its even part: 65 536 for the even part of 9D,
+  41 µs. In the matrix representation of ADR-061 the same product is `blocks · N³ · d²`
+  multiply-adds (`N² d · blocks = 2ⁿ`, so about `2^{3n/2}`: 4096 for that even part, 16 × 16
+  real) between three changes of basis of `k 2ⁿ` sums each. Somewhere the matrices win.
+* **The statement.** `matrix products;` in a declaration: every geometric product (a pair of
+  kinds and the kind of their result) is emitted as a product of matrices where a rule fitted
+  to timings says it is the cheaper way, and as its table of terms elsewhere.
+  `matrix products always;` takes the matrices for every geometric product the representation
+  holds, whatever its size: for the tests and for the benchmark the rule comes from. Without
+  the statement nothing changes (`gax-regen --check`). The other products (`^`, `|`, `&`, the
+  contractions, the commutators) stay tables: they are not products of the matrices.
+* **What is emitted** (`gax-gen/src/emit_matrix.rs`), as functions of the module on plain
+  arrays of coefficients: per kind and part, `{kind}_to_{part}_matrices` (`φ`, with the zeros of
+  a kind that holds only some blades folded) and `{kind}_of_{part}_matrices` (`φ⁻¹` onto the
+  blades of a result kind only: the steps the other blades would need are left out); per pair
+  of kinds, `{a}_{b}_by_matrices`, `φ⁻¹(φ(a) φ(b))` with `gax-core`'s `division::matmul` over
+  `T`, `Complex<T>` or `Quaternion<T>`. The part is the even subalgebra where both factors
+  and the result hold only even blades (half the size, an eighth of the multiplications),
+  the whole algebra otherwise. The impl of `Gp` calls it through `by_entries`, as the tables do
+  above `SLOT_UNROLL_MAX`: once for values, once per pair of slot entries for maps.
+* **That it is the product** is proved when the code is generated, not sampled: `φ` is an
+  isomorphism (ADR-061, checked exactly every time a representation is built); the program of
+  `φ⁻¹` onto a kind is checked against the definition of `φ` on every represented blade (it
+  returns one at that blade's coefficient where the kind has the blade, and zero elsewhere);
+  and the kind of the result holds every blade the product can have (it is the table's). So
+  each coefficient is the polynomial of the table. On top of that the tests compare the two
+  paths at random points of `ℤ/p` and on small integers in `f32` and `f64`, where neither
+  rounds (`tests/matrix_products.rs`, seven algebras, all three fields, one and two blocks,
+  null bases, sparse factors and results).
+* **Rounding** (numerics.md, "The guarantee per tier"). A coefficient of the result is within
+  `K u ‖a‖₁ ‖b‖₁` of the exact one, `K = (N + d − 1 + 3 (k + p)) 8ᵖ` with `2ᵏ = N · blocks`
+  and `p` null pairs: 28 for the even part of 9D, where the table's sum of 256 terms has a
+  bound of 256 on the terms of one coefficient, summed in a loop as it is there (9 as a
+  balanced tree). What changes in kind is the zeros: a coefficient whose terms cancel exactly
+  in the table (`a a` of a vector has no bivector part, bit for bit) is rounding noise of
+  that size here. A `Unit`'s drift stays what it was in order (`K u` a product in place of
+  the table's: 3.3e-15 against 1.6e-15 after a thousand unit rotors in `f64`); the
+  `check-units` test's own `u ~u` goes through the matrices where the versor is too large
+  for a fused kernel, and stays far inside its `√ε`.
+* **Lanes, `Strict`, `deterministic`.** `matmul` multiplies and adds in one fixed order and
+  fuses nothing, so the matrix path gives the same bits with and without `deterministic`, on a
+  scalar and in every lane, and `Strict<T>` gives the bits of `T` (tested on every SIMD level).
+* **Symbolic coefficients.** The constants of `φ⁻¹` are written `T::from_i64` and
+  `T::from_ratio`, exact in `Fp`, `Sym` and the jets. A kernel traced with `gax::trace` goes
+  through the matrices as numbers do: what is traced is what would run, and the tracer's own
+  simplifier and its verification see the polynomial either way (tested: the traced program
+  equals the table's product). The WGSL modules are generated from the tables and are not
+  touched by the statement.
+* **Measured** (performance.md, "Products in matrices"; in `f64`, and in `f32` the ratios
+  are 0.9 to 1.6 times these): the even part of R(9,0) from 41 µs to 1.16 µs, 35 times (H4
+  asked for under 5 µs), the whole algebra of R(9,0) from 166 µs to 4.3 µs; in 8D 18 and 37
+  times for the even part and the whole, in 7D 10 and 23, in 6D 7 and 8.4, in 5D 1.3 and 4.7,
+  and 1.4 for the whole algebra of 4D. The even part of 4D, two quaternions against 64 terms,
+  is slower through the matrices (0.69 of the table's speed, 0.73 in `f32`). The crossover is
+  near 256 terms, lower than H4 guessed (below 6D). On a null basis the changes of basis cost
+  more: CGA3D's `Even` (16 coefficients) is as fast either way, its `Multivector` 5 to 7
+  times faster through the matrices, CSTA's `Even` 6 times and its `Multivector` 11 to 15
+  times (1.62 µs to 141 ns in `f64`).
+* **The rule** of `matrix products;` (`ProductCost::worth`): a product goes through the
+  matrices when `4 T > 3 (M + S) + 200`, for a table of `T` terms against `M` multiply-adds
+  of the matrix products and `S` sums of the three changes of basis. Four terms of a table
+  cost what three operations through the matrices do, and going through them at all costs
+  about fifty terms: fitted to the dense products above, whose crossover it reproduces
+  (`gax-gen/tests/matrix_products.rs`: the even part from 5D and the whole algebra from 4D).
+  A sparse factor against a dense one has few terms and a matrix product of full size, and
+  keeps its table. The timings do not tell a multiply-add from a sum, and are one machine's;
+  where it matters, `matrix products always;` and a benchmark decide.
+* **Considered.** Choosing per coefficient type (`if const`) so that a symbolic coefficient
+  takes the table: for the tracer a sum of symbols is as large as its terms, so the matrices
+  of sums multiply out into more work than the table's terms, for the same polynomial in the
+  end. Not built: both paths would be compiled for every product, and the cost is build time
+  of a traced kernel, which was not measured. Strassen's
+  and other fast products of the matrices: not at `N ≤ 16` in floating point (ADR-065 looks
+  at fewer multiplications by coefficient type). Odd times odd through the even
+  part's matrices with a fixed vector factored out (half the size again): not built; such a
+  pair takes the whole algebra's matrices when the rule finds them cheaper. The plain
+  sandwiches of the large versors, `(v x) ~v` from two tables of their own (ADR-034): two
+  matrix products would serve there as well, not built.
+
 ## ADR-063: Above 9D: rotations by so(n), spinors on an ideal, dense kinds as matrices, degenerate algebras as a product
 *Status: proposed (Phase 14, WP5). A design, sized; nothing of it is built.*
 
@@ -3234,5 +3320,5 @@ their conditions are in performance.md, "High dimensions (Phase 14)".
 | H1 | Blade products on demand change no generated byte and make `gax-regen` no slower (time, peak memory, all algebras) | **bytes and memory confirmed; time refuted by 1.4 %** | ADR-059. `gax-regen --check` passes with the new generator, and the 75 `algebra!` declarations of the tests, benches and examples emit identical modules. Peak memory 0.996 ± 0.060 of before. One algebra on one thread: 1.013 ± 0.002 (`cga2d`) and 1.015 ± 0.003 (`sta`) of the time before; the full run on 16 threads (1.014 ± 0.064 in CPU) cannot show it. Kept: the table is what limited the dimension |
 | H2 | Algebras of 10D to 16D that declare few grades generate, compile and pass their laws within the memory cap, in a CI time like the 9D tests' | **confirmed** | ADR-060. R(10,0), Cl(9,1) on a null basis, Cl(10,1), Cl(11,3), R(16,0): generated in 0.2 to 1.1 s and at most 0.4 GB, built and tested in 4 to 6 s and at most 1.2 GB each in debug (a dense 9D algebra: minutes, 2.5 to 4.5 GB), laws L and S over `Fp` and so(n)'s bracket laws pass, on half a test thread's stack. CI's job for the algebras of 7D and up took 6 min 38 s with the five new test files (7 min 58 s on `main` a month before, without them: the runners differ by more than the tests add) |
 | H3 | An LU inverse in the minimal matrix representation: CSTA `Multivector` from 15 µs to under 1 µs, CSTA `Even` and CGA3D `Multivector` under 0.5 µs, no less accurate than Shirokov with Newton–Schulz | **confirmed** | ADR-061, the statement `matrix inverse;`, which CGA3D and CSTA declare since the gate (approved 2026-12-03). CSTA `Multivector` 14.6 µs → 282 ns, CSTA `Even` 2.65 µs → 121 ns, CGA3D `Multivector` 2.31 µs → 128 ns in `f64` (three repeats within 4 %), `f32` faster still, `try_inverse` 209 to 599 ns. More accurate, not less: the error is 2 to 5 `ε` times the condition up to 10¹⁴, where Shirokov's has no correct digit from a condition of 10⁴; equal residuals on random values. The even parts of R(7,0) and R(8,0): 87 and 254 times faster (performance.md, "The inverse in matrices") |
-| H4 | Opt-in matrix products: 9D `Even * Even` from 43 µs to under 5 µs; a loss below about 6D | open | WP4 |
+| H4 | Opt-in matrix products: 9D `Even * Even` from 43 µs to under 5 µs; a loss below about 6D | **the gain confirmed; the crossover is lower, near 4D to 5D** | ADR-062, the statement `matrix products;` (no standard algebra declares it). The even part of R(9,0): 41.2 µs → 1.16 µs in `f64` (35 times), 43.1 µs → 1.03 µs in `f32`; the whole of R(9,0) 166 µs → 4.3 µs. Not a loss below 6D: the matrices win from about 256 terms, 1.3 to 1.4 times for the even part of 5D and the whole of 4D, 4.7 for the whole of 5D, 7 for the even part of 6D, and lose only for the even part of 4D (64 terms, 0.69). Rounding changes in kind (a bound on the whole product, exact zeros become noise: numerics.md). CGA3D's and CSTA's dense products would gain 5 to 15 times; left off, the owner's call (performance.md, "Products in matrices") |
 | H5 | Schemes with fewer multiplications lose on `f32` and `f64` and win on expensive coefficient types | open | WP7 |
