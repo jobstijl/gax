@@ -727,7 +727,8 @@ gax::algebra! {
   `Scalar::new(1.0) - even` with no cast. `Scalar` and a full `Multivector` are added if you
   leave them out; `no Multivector;` leaves the full kind out (an algebra of 8 or 9 dimensions
   whose products close in its declared kinds compiles faster without it), and then an
-  operation whose result no declared kind holds is not generated.
+  operation whose result no declared kind holds is not generated. Above 9 dimensions no full
+  kind is added, and the declaration must say `no Multivector;` (see "Size" below).
 * **Angles.** In an algebra whose metric is positive semidefinite (Euclidean, or degenerate as
   PGA), every vector kind has `a.angle_between(b)`, `atan2(‖a ∧ b‖, a · b)` in `[0, π]` (in PGA
   the angle between the normals of two planes or lines).
@@ -754,11 +755,41 @@ gax::algebra! {
 * **Build time.** The macro runs the generator at compile time. Add `[profile.dev.build-override]`
   and `[profile.release.build-override]` with `opt-level = 3` to your `Cargo.toml` (both
   profiles build proc macros unoptimized by default), or large algebras expand slowly.
-* **Size.** Up to 9 dimensions. From 7D on the kinds are large (a 9D even versor has 256
-  coefficients): sandwiches are plain `(v x) ~v` rather than simplified, the largest products
-  are loops over tables, and compiling takes 30 to 60 s and 2.5 to 4.5 GB (ADR-034). The full
-  even kind of a 6D to 9D algebra has its `log`, and its bivector its `exp`, in closed form
-  ([log6d.md](log6d.md)).
+* **Size.** Up to 32 dimensions, limited by what you declare (ADR-060): a product of two kinds
+  may have up to 262 144 terms, the full product of a 9D algebra, and a declaration that asks
+  for more is a compile error naming the kinds. From 7D on the dense kinds are large (a 9D even
+  versor has 256 coefficients): sandwiches are plain `(v x) ~v` rather than simplified, the
+  largest products are loops over tables, and compiling takes 30 to 60 s and 2.5 to 4.5 GB
+  (ADR-034). The full even kind of a 6D to 9D algebra has its `log`, and its bivector its
+  `exp`, in closed form ([log6d.md](log6d.md)).
+* **Above 9 dimensions** declare the grades you compute with, and `no Multivector;`:
+
+  ```rust,ignore
+  gax::algebra! {
+      algebra r100 "Euclidean 10D: so(10) and its vectors.";
+      basis e1 = 1, e2 = 1, e3 = 1, e4 = 1, e5 = 1, e6 = 1, e7 = 1, e8 = 1, e9 = 1, ea = 1;
+      no Multivector;
+      kind Scalar = [1];
+      versor Vector = [e1, e2, e3, e4, e5, e6, e7, e8, e9, ea];
+      kind Bivector = [e12, e13, e23, /* … the 45 planes */];
+  }
+  ```
+
+  The bivectors are so(10) under `a.commutator(b)` and act on vectors by the same product;
+  wedges, contractions, complements (declare the kinds of `n − 1` and `n − 2` factors for
+  them) and the unit vectors' reflections `u >> x` work as in small algebras. Such an algebra
+  generates in a second and compiles in seconds, up to 16D in the tests (R(10,0), Cl(9,1) on
+  a null basis, Cl(10,1), Cl(11,3), R(16,0): so(16)'s bracket takes 1 µs). What is not
+  there is anything dense: a rotor of ten dimensions is an even multivector of 512
+  coefficients, with no `exp` of a bivector or sandwich by a rotor generated for it. For
+  those, the even subalgebra of an algebra is the whole algebra of one dimension less,
+  Cl⁰(p,q) ≅ Cl(p,q−1) (or Cl(q,p−1)): with `eₐ` one of the basis vectors, the products
+  `f_x = e_x eₐ` generate it, each squaring to `−e_x² eₐ²`. For R(10,0) that is Cl(0,9), nine
+  dimensions, which has its dense kinds with their products, `exp` and `log`: a plane
+  `e_x e_y` is `−f_x f_y`, a plane `e_x eₐ` is `f_x`, so so(10) is the vectors and bivectors
+  of Cl(0,9) under the commutator and a rotor of R(10,0) is a multivector there (the port of
+  numga's particle charges works this way, `quantum_particle_charges`; the test `r100.rs`
+  checks the two against each other).
 * **Outermorphisms, up to a size.** A kind holding every vector (or every antivector) gets
   `t.outermorphism::<B>()` to each kind `B` holding every blade of one grade, whose matrix is
   derived as minors: for blades of `k` factors in `n` dimensions, `C(n, k)²` minors of `k!`

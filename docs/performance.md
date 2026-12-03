@@ -541,3 +541,89 @@ unchanged. Line tables instead of full debug info in the dev profile halve a tes
   and coefficients) or `#[inline]`, so machine code exists only for what a program uses.
 * **What does cost.** The cost is in parsing and type-checking the generated impls. That is why the
   algebras are separate cargo features.
+
+## High dimensions (Phase 14)
+
+Measured on 2026-12-03 on the same machine (Ryzen 7 5800X, rustc 1.99.0), with the editor's
+analyzer running (load average 2 to 5 before the runs), every run under the memory cap the
+project's builds use. Hypotheses H1 and H2 (design.md).
+
+**Blade products on demand (ADR-059).** One product costs 5 ns on demand, on a diagonal metric
+(closed form) and on a null basis (a slot per pair) alike, against 1 ns from the table that
+was built for every algebra before (`gax-gen/tests/on_demand.rs`, `timings`, 6D).
+Regenerating the nine standard algebras, `gax-regen --check` on all 16 threads, the generator
+of `main` and of this phase run in turn, five times each (mean, and the range):
+
+| | wall | CPU | peak memory |
+|---|---|---|---|
+| before (the eager table) | 37.1 s (31.7 to 44.8) | 227.6 s (209.6 to 236.8) | 1094 MB (1050 to 1161) |
+| after (on demand) | 36.6 s (32.2 to 40.7) | 230.4 s (218.5 to 246.2) | 1088 MB (1011 to 1144) |
+| ratio after / before, mean ± standard deviation of the five pairs | 1.01 ± 0.19 | 1.014 ± 0.064 | 0.996 ± 0.060 |
+
+Two runs of the same generator differ by 6 % here, so the full run does not resolve the
+difference. One algebra on one thread does (`GAX_GEN_THREADS=1 gax-regen --check --only`,
+five pairs in turn):
+
+| | before | after | ratio |
+|---|---|---|---|
+| `cga2d` (a null basis: the remembered recursion) | 4.23 s | 4.28 s | 1.013 ± 0.002 |
+| `sta` (diagonal: the closed form) | 7.49 s | 7.60 s | 1.015 ± 0.003 |
+
+The generator is 1.3 to 1.5 % slower, the price of a product that costs 5 ns where a lookup
+cost 1 ns. (A first version, with a lock around a map of remembered products and the sign by
+a loop over the factors, cost 8.5 ns and 26 ns a product and 3.5 % ± 5 % of the full run.)
+
+The output is the same, byte for byte. So are the modules of the 75 `algebra!` declarations
+in the tests, benches and examples (up to 9D), emitted by both generators: over the thirty of
+them that take more than a second of CPU, the median ratio of CPU time is 1.01 (0.67 to 1.30,
+on a machine in use), of peak memory 1.00. The table itself was never the cost below 10D: a
+9D algebra's is 262 144 lists, about ten megabytes (8 MB less at the peak for `pga8d`).
+
+**Algebras above 9D (ADR-060).** Vectors (a versor), bivectors, their complements and the
+scalars, `no Multivector;`, as the tests of `gax-highdim-tests` declare them. Generation is
+`gax-probe` (the best of three); the builds are `cargo test --test <file>` of that crate with
+its dependencies built, wall time and the peak memory of rustc (the generator runs inside
+it); the kernels are in `f64`, a release build without `target-cpu`, the best of seven
+batches (`timings` in each test file).
+
+| | R(10,0) | Cl(9,1), null basis | Cl(10,1) | Cl(11,3) | R(16,0) |
+|---|---|---|---|---|---|
+| coefficients of a vector / a bivector | 10 / 45 | 10 / 45 | 11 / 55 | 14 / 91 | 16 / 120 |
+| generated code | 1.4 MB | 1.4 MB | 1.8 MB | 1.5 MB | 2.0 MB |
+| generation | 0.21 s, 68 MB | 0.41 s, 55 MB | 0.32 s, 87 MB | 0.53 s, 0.3 GB | 1.1 s, 0.4 GB |
+| debug build and tests | 4.8 s, 0.8 GB | 4.8 s, 0.8 GB | 5.6 s, 1.2 GB | 3.8 s, 0.8 GB | 5.5 s, 1.0 GB |
+| release build and the timings | | 36 s, 0.8 GB | 41 s, 1.2 GB | 30 s, 0.8 GB | 53 s, 1.0 GB |
+| `a.commutator(b)` of bivectors, so(n)'s bracket (terms) | 163 ns (720) | 200 ns (720) | 286 ns (990) | 725 ns (2184) | 1.03 µs (3360) |
+| `a.commutator(v)`, a bivector on a vector | 29 ns | 28 ns | 30 ns | 44 ns | 55 ns |
+| `u ^ v` of vectors | 21 ns | 21 ns | 26 ns | 33 ns | 54 ns |
+| `u \| v` of vectors | 2.8 ns | 3.0 ns | 11 ns | 8.9 ns | 4.7 ns |
+| `a.dual()` of a bivector | 14 ns | 14 ns | 17 ns | 28 ns | 37 ns |
+| `Unit<Vector> >> Vector` | 7.3 ns | 7.9 ns | 9.3 ns | 11 ns | 14 ns |
+| `Unit<Vector> >> Bivector` | 62 ns | 67 ns | 75 ns | 134 ns | 186 ns |
+
+(R(10,0)'s release build was the first of the session and built the crate's dependencies
+with it, 62 s; its test file also declares Cl(0,9), which generates in 7 ms.) A 9D algebra of
+this crate with its dense kinds takes minutes and 2.5 to 4.5 GB to compile; these take
+seconds, since nothing in them is larger than so(16)'s bracket. A 12D and a 32D declaration of
+the same kinds generate in 0.4 s and 4.9 s (0.17 and 0.45 GB); 16D with trivectors added
+(560 coefficients) in 1.5 s. A 10D even kind declared explicitly, 512 coefficients and a
+product of 262 144 terms, is at the budget: 4.7 s and 17 MB of code to generate.
+
+Before the generator's searches were cut short (ADR-060's table), the same six kinds took
+1.0 s in 10D, 26 s in 12D, 77 s in 14D and 353 s (1.2 GB) in 16D to generate, nearly all of it
+in the symbolic square of a general 4-vector and the closure of the bivectors under the
+product.
+
+**The stack in a debug build.** rustc inlines `#[inline(always)]` functions without
+optimization too, each copy with its own temporaries: about 56 bytes per term of a product
+and 110 per entry of a sandwich's map. The largest frames of the test binaries, read from
+their prologues:
+
+| | R(10,0) | Cl(10,1) | Cl(11,3) | R(16,0) |
+|---|---|---|---|---|
+| the reflections' test, every sandwich forced inline | 0.84 MB | | 2.0 MB | 3.0 MB (overflows) |
+| the same, kernels over 1024 entries as functions (ADR-060) | 0.84 MB | 0.29 MB | 0.27 MB | 0.34 MB |
+| the largest single kernel, `Unit<Vector> >> Bivector` (entries) | inlined (765) | 0.12 MB (1045) | 0.25 MB (2275) | 0.39 MB (3480) |
+
+Each test file passes on a thread of 1 MiB, half a test thread's stack; a debug build of the
+14D file went from 6.4 s and 1.2 GB to 3.8 s and 0.8 GB with the kernels out of line.

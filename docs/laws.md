@@ -315,6 +315,30 @@ the passenger with no probability at all, at few points.
 The same test runs on the 7D, 8D and 9D algebras of `gax-highdim-tests` (`exact_mod_p`), whose
 even versors (64 to 256 coefficients) have plain sandwich kernels (ADR-034).
 
+**Above 9D** (`gax-highdim-tests`, `common::lie`; ADR-060) the algebras declare vectors,
+bivectors and their complements only, so the versors are the unit vectors, sampled as above,
+and every law is checked over `ℤ/p` on eight uniform samples (degree at most 8), in R(10,0),
+Cl(9,1) on a null basis, Cl(10,1), Cl(11,3) and R(16,0):
+
+* [sample] `u >> x == x − 2 (u·x) u` on vectors (an extrinsic vector's reflection, ADR-051),
+  `u >> (u >> x) == x`, `u << (u >> x) == x`, `(u >> x)·(u >> y) == x·y`,
+  `u >> (x ∧ y) == (u >> x) ∧ (u >> y)`, and the prepared action equals the kernel;
+* [sample] the bracket `a × b` of bivectors is a bivector, antisymmetric, and satisfies the
+  Jacobi identity; it is equivariant, `u >> (a × b) == (u >> a) × (u >> b)`;
+* [sample] bivectors act on vectors by `a × v = a ⌊ v = −v ⌋ a`, a representation
+  (`(a × b) × v == a × (b × v) − b × (a × v)`) by infinitesimal isometries
+  (`(a × v)·w + v·(a × w) == 0`);
+* [sample] `u ∧ v == −v ∧ u == u × v`, `w ⌋ (u ∧ v) == (w·u) v − (w·v) u`, and Lagrange's
+  identity `(u ∧ v)·(u ∧ v) == (u·v)² − u² v²`;
+* [sample] the complement and back, the Hodge dual and back, `u ∧ ⋆v == (u·v) I` and
+  `a ∧ ⋆b == ⟨a ~b⟩₀ I`, and law S on bivectors;
+* [sample] R(10,0)'s bracket against the route through Cl(0,9), its even subalgebra
+  (`e_x e_y ↦ −f_x f_y`, `e_x e_a ↦ f_x`; `the_even_subalgebra_route_is_the_same_lie_algebra`).
+
+The generator's blade products are checked against the eager table they replaced, on every
+pair of blades of every algebra declared in the repository up to 9D, and against the plain
+recursion on the products used above it (`gax-gen/tests/on_demand.rs`, ADR-059).
+
 ### M. Kind tables (`casts`, `sub_kinds`, `grades`)
 
 For every pair of kinds sharing a blade, every pair where one kind's blades all lie in the

@@ -638,6 +638,9 @@ highlight. `gax-regen --check` also reports part files no longer generated.
   products (the hand-written VGA ones retired), so an `algebra!` of such a signature has it and
   PGA's planes and lines measure the angle between their normals; not where a square is negative,
   where it is not an angle.
+* *Amended (2026-12-03, Phase 14): above 9D the full kind is not added.* A declaration of ten
+  or more dimensions without a full kind must say `no Multivector;` (ADR-060): the error says
+  so, with the size of what would have been generated.
 
 ## ADR-023: Runtime-dispatched batch kernels (`batch`)
 *Status: accepted, implemented (`gax-core/src/batch`). See [batch.md](batch.md).*
@@ -1046,7 +1049,8 @@ invariant planes, `{log_coeffs_8d, log_turn_8d}` for four; derivation in log6d.m
 ## ADR-034: Algebras of 7 to 9 dimensions
 *Status: accepted, implemented (`gax_gen::emit`: `FUSED_MAX`, `PLAIN_MAX_TERMS`, `MAP_MAX`,
 `UNROLL_MAX`, `INLINE_MAX`; `gax_gen::slp::LETS_MAX`; `gax_gen::emit_outer::OUTER_MAX_TERMS`;
-`algebra::MAX_DIM` = 9).*
+`algebra::MAX_DIM` was 9 until ADR-059 and ADR-060, which lift the limit for algebras that
+declare few grades).*
 
 The generator's approach (every product unrolled, every sandwich simplified symbolically) was
 built for the standard algebras, whose largest kinds have 64 coefficients. A 7D algebra's even
@@ -2809,6 +2813,157 @@ diagnostics) and uneven around it. The changes below drop backward compatibility
   `tests/dec.rs` (Regge against PyDEC, angles against the law of cosines and face normals,
   Gauss–Bonnet, the stretched material, forms as multivectors); laws.md §Q, §R.
 
+## ADR-059: Blade products on demand
+*Status: accepted, implemented (`gax_gen::algebra`: `Algebra::blade_product`, `Terms`,
+`eager_table`; `gax-gen/tests/on_demand.rs`). Phase 14, hypothesis H1.*
+
+`Algebra::new` built the product of every pair of basis blades, by the Chevalley recursion
+(ADR-008): `4ⁿ` lists, 262 144 of them in 9D. That table, and nothing in the algebra itself, set
+`MAX_DIM = 9`: a 10D table has a million lists, a 16D one four thousand million. The algebras
+physics asks for above 9D (so(10), Cl(9,1), Cl(11,3)) use vectors, bivectors and a few more
+grades, a few thousand products of the `4ⁿ`.
+
+* **A diagonal metric has a closed form.** The product of two blades of an orthogonal basis
+  is one blade, `a ^ b` as bit masks (the factors they share square away), with the sign of
+  sorting the factors of `a b` and the squares of the shared ones, and nothing where a shared
+  factor squares to zero: a dozen bit operations (the sort's parity from a prefix sum of bits,
+  the squares' from two masks where every square is `1`, `−1` or `0`), no memory. Every
+  algebra declared with `basis` squares alone takes this path.
+* **A general metric keeps the recursion, remembered.** With a `metric` line (CGA's and
+  CSTA's null bases) the recursion `(e_i ∧ A') X = e_i (A' X) − (e_i ⌋ A') X` runs as before,
+  and each product is stored the first time it is asked for, with those the recursion meets on
+  the way. Up to 9D each pair of blades has a slot (a `OnceLock`, 24 bytes: 6 MB for a 9D
+  algebra, allocated only for a general metric), read afterwards without a lock or a count;
+  above 9D, where `4ⁿ` slots are too many, a map from the pair of masks behind a `RwLock`.
+  The generator's jobs run in parallel (ADR-030), and two that compute the same product store
+  the same terms.
+* **`blade_product` returns `Terms`,** which reads as a slice: a product in closed form has
+  no table to borrow from, so no term or one is held inline (the diagonal path never
+  allocates); a slot's product is borrowed from the algebra, a map's shared
+  (`Arc<[(u32, i64)]>`).
+* **What a product costs.** 5 ns on demand, on a diagonal metric and from a slot alike,
+  against 1 ns from the old table when it is in cache (`on_demand.rs`, `timings`). The first
+  version, with a loop over the factors and the map for every general metric, took 8.5 ns and
+  26 ns, and the nine standard algebras regenerated 3.5 % slower (± 5 %) than with the table:
+  every symbolic expansion asks for the product of each pair of its blades.
+* **The eager builder stays, as the oracle.** `Algebra::eager_table` builds the old table from
+  the recursion with nothing remembered. `products_on_demand_match_the_eager_table` compares
+  every pair of blades of every algebra the repository declares up to 9D (the standard `.gax`
+  files, the test specs and each `algebra!` in the tests, benches and examples: 75
+  declarations before this phase, the null bases among them) with it, and for the algebras above 9D the products
+  they compute with (a blade of up to three factors times one of up to two, or of all but up
+  to two), each by the recursion alone. The oracle of ADR-008, a naive implementation by
+  congruence diagonalization, also checks a null basis in 12D now, on its blades of up to two
+  factors.
+* **Enumerations by grade.** `blades_of_grade` filtered all `2ⁿ` masks; it steps from one mask
+  of `k` bits to the next (Gosper). The pseudoscalar and the blade count no longer shift past
+  32 bits.
+* **Overflow.** A product's coefficient is at most the product of the squares' magnitudes;
+  `Algebra::new` refuses a diagonal metric where that product passes 64 bits (seven vectors
+  squaring to 1024 would).
+* **`MAX_DIM` is 32,** what a `u32` mask holds. What an algebra may declare is limited by what
+  is generated for it (ADR-060).
+
+The generated code is unchanged, byte for byte: `gax-regen --check` passes for the nine
+standard algebras, and the modules of those 75 declarations, emitted by the generator
+before and after, are identical. The regeneration's time and peak memory before and after are
+in performance.md, "High dimensions" (H1 in the table below).
+
+Considered: the table up to 9D and products on demand above it (two paths, the second tested
+only by algebras nobody had yet; one path, with the table as its oracle, is tested by every
+algebra there is). The map alone for every general metric (the first version: a lock, a hash
+and a reference count per product, five times the slot's cost). A concurrent map from a crate
+(a dependency). `Cow` or a small-vector crate for the return type (`Terms` is fifty lines).
+
+## ADR-060: The dimension is limited by what an algebra declares
+*Status: accepted, implemented (`gax_gen::algebra::MAX_DIM` = 32; `gax_gen::emit`: `TERMS_MAX`
+= 2¹⁸, `IMPLICIT_FULL_MAX_DIM` = 9, `try_emit`; `gax_gen::modp`; the `gax-probe` binary;
+`gax-highdim-tests`: `r100`, `c91`, `r101`, `r113`, `r160`). Phase 14, hypothesis H2. Amends
+ADR-022 and ADR-034.*
+
+With blade products on demand (ADR-059) an algebra of ten or sixteen dimensions costs what is
+generated for it. A profile of the generator on vectors, bivectors and their complements in
+10D to 16D found what still grew as `2ⁿ` or `4ⁿ`:
+
+| What | Grows as | 10D | 12D | 14D | 16D |
+|---|---|---|---|---|---|
+| The table of blade products (ADR-059) | `4ⁿ` lists | 1.0 · 10⁶ | 1.7 · 10⁷ | 2.7 · 10⁸ | 4.3 · 10⁹ |
+| The `Multivector` added to a declaration without one, and its product | `2ⁿ` coefficients, `4ⁿ` terms | 1.0 · 10⁶ | 1.7 · 10⁷ | 2.7 · 10⁸ | 4.3 · 10⁹ |
+| The closure of the bivectors under the product, for their inverse and `exp`: the even subalgebra | `2ⁿ⁻¹` blades, each round of products their square | 512 | 2048 | 8192 | 32 768 |
+| The square of a general 4-vector `B ∧ B`, expanded in symbols to see whether it is a scalar (the closed forms of `exp` and `log`) | `C(n, 4)²` products of polynomials | 4.4 · 10⁴ | 2.5 · 10⁵ | 1.0 · 10⁶ | 3.3 · 10⁶ |
+| The blades of one grade, by filtering every mask | `2ⁿ` per request | 1024 | 4096 | 16 384 | 65 536 |
+| Generating the six kinds, after ADR-059 alone | | 1.0 s | 26 s | 77 s, 0.5 GB | 353 s, 1.2 GB |
+| Generating them now | | 0.2 s | 0.4 s | 0.6 s, 0.3 GB | 1.1 s, 0.4 GB |
+
+(The last two rows are R(10,0), R(12,0), Cl(13,1) and R(16,0) through `gax-probe`; a 32D
+declaration of the same kinds takes 4.9 s and 0.45 GB.) The rules that replace the dimension
+limit:
+
+* **Nothing dense is added above 9D.** A declaration without a full kind gets a `Multivector`
+  up to 9D, as before (ADR-022). Above, it must say `no Multivector;`: the error names the size
+  ("a 10D algebra's `Multivector` has 1024 coefficients and a product of 1048576 pairs of
+  them, over the budget of 262144 terms") and says to declare the kinds that are computed with.
+* **A product kernel has at most 2¹⁸ terms** (`TERMS_MAX`): the full product of a 9D algebra,
+  the largest kernel generated before, so every algebra that compiled still does. A product
+  over it is a compile error from `algebra!` that names the two kinds and their sizes and says
+  what to do: `no Multivector;` where one of them is the full kind, smaller kinds or a `slot`
+  otherwise. The budget counts terms, not pairs of coefficients: the contraction of two 16D
+  trivectors is 313 600 pairs and 560 terms, and compiles. An explicitly declared 10D even
+  kind (512 coefficients, 262 144 terms) is at the budget and generates (4.7 s, 17 MB of
+  code); an 11D one is refused. The count stops at the budget, so a refused product costs no
+  more than an allowed one. (A full kind in 9D on a metric that is neither orthogonal nor a
+  null basis would have more terms than blade pairs and be refused; none is declared anywhere.)
+* **A kind has at most 65 536 coefficients** (the products' tables index them with 16 bits),
+  and **the value methods** (the norms, `inverse`, `exp`, `log`, `normalized`), which are read
+  off the expansion of `x ~x`, are generated for kinds of up to 512, where that product is
+  within the budget; a larger kind keeps its products, casts and maps.
+* **The searches stop where no declared kind can hold the result.** The closure of a kind
+  under the product grows a round at a time and gives up as soon as no declared kind contains
+  it (the bivectors of a grade-limited algebra after one round, instead of the `2ⁿ⁻¹` blades of
+  the even subalgebra). Whether a product stays on given blades is first asked at random
+  points modulo `p = 2⁶¹ − 1` (`gax_gen::modp::product_within`, sparse points first): a nonzero
+  coefficient off those blades proves the answer no (Schwartz–Zippel in the direction that is
+  a proof), and only a yes goes on to the exact expansion. A general 4-vector's square in 16D
+  is refuted in milliseconds; expanded, it took minutes.
+* **`algebra!` reports these as compile errors** at the declaration (`emit::try_emit`; `emit`
+  still panics, for the generator's own callers).
+* **The stack.** Values and maps stay plain arrays on the stack in every dimension (`gax-core`
+  is `no_std`, nothing allocates): a 16D bivector is 120 coefficients, its reflection's dense
+  map 115 kB, and the generated maps were already bounded at 2¹⁴ entries (ADR-034). What grew
+  was a debug build's frames: rustc inlines `#[inline(always)]` functions without
+  optimization too, and every inlined copy keeps its temporaries, about 56 bytes per product
+  term and 110 per map entry. A test with seven reflections of 16D bivectors had a frame of
+  3.0 MB and overflowed a test thread's 2 MB. ADR-034's rule for products now covers the
+  sandwiches: a kernel whose map has more than 1024 entries (`INLINE_MAX`) is `#[inline]`, a
+  function of its own (no standard algebra has one: a 6D sandwich on a full multivector has
+  at most 924). The largest frame in the 16D tests is then one kernel's, 385 kB, in 10D (whose
+  kernels are below the limit) a test's 0.84 MB; each test file runs its checks again on a
+  thread with 1 MiB, half a test thread's stack (`on_half_a_test_threads_stack`). A debug
+  build of the 14D file went from 6.4 s and 1.2 GB to 3.8 s and 0.8 GB with it. A program
+  that needs larger maps than the generated ones (the dense map on 16D trivectors is 2.5 MB)
+  builds them where it has an allocator, from `from_images`.
+
+The test algebras (`gax-highdim-tests`, each with `no Multivector;`, scalars, vectors as a
+versor, bivectors and the three complements): R(10,0), Cl(9,1) on a null basis, Cl(10,1),
+Cl(11,3) and R(16,0). Checked exactly over `ℤ/p` (`common::lie`): so(n)'s bracket (antisymmetry,
+Jacobi), its action on vectors (a representation, by infinitesimal isometries, equal to both
+contractions), the outer and inner products (Lagrange's identity), the complements and the
+Hodge dual with law S, and law L for the unit vectors (the reflection formula, involution,
+isometry, equivariance of `∧` and of the bracket, the prepared action). R(10,0)'s bivectors
+are also compared with the hand-built route they replace: `e_x e_y ↦ −f_x f_y`,
+`e_x e_a ↦ f_x` onto the vectors and bivectors of Cl(0,9), numga's and the particle charges
+port's so(10), carries the bracket to the commutator there. Generation, compile time, memory
+and kernel timings are in performance.md, "High dimensions"; a debug build of one of these
+test files takes 4 to 6 s and 0.8 to 1.2 GB (a 9D one minutes and 4.5 GB), and so(16)'s
+bracket runs in 1.0 µs.
+
+Considered: a budget on pairs of coefficients (simple, and it refused the 16D trivectors'
+contraction, 560 terms); a larger budget, or a switch to raise it (the full 9D product
+already takes minutes and gigabytes to compile; dense kinds above 9D need another
+representation, ADR-061 and the proposal after it); blade masks of 64 bits (no algebra asks
+for more than 32 dimensions); boxed values above a size (`gax-core` would need an allocator,
+and the values are small: what was large was the frames).
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
@@ -2822,3 +2977,16 @@ diagnostics) and uneven around it. The changes below drop backward compatibility
 | 7 | IEEE float semantics limit folding | **confirmed** | ADR-007; asm evidence in research.md §6 |
 | 8 | Own solvers with closed forms by type | **kept** | ADR-017, ADR-019, ADR-020; property-tested, branch free, SIMD lanes match scalar |
 | 9 | Batching via SoA and SIMD coefficients | **kept** | 1024 rigid transforms: 0.50 µs (gax f32x8) vs 1.11 µs (glam Affine3A loop) |
+
+### Phase 14
+
+Stated before the work (`.claude/briefs/phase-14.md`), with what was measured. Timings and
+their conditions are in performance.md, "High dimensions (Phase 14)".
+
+| # | hypothesis | verdict | evidence / decision |
+|---|---|---|---|
+| H1 | Blade products on demand change no generated byte and make `gax-regen` no slower (time, peak memory, all algebras) | **bytes and memory confirmed; time refuted by 1.4 %** | ADR-059. `gax-regen --check` passes with the new generator, and the 75 `algebra!` declarations of the tests, benches and examples emit identical modules. Peak memory 0.996 ± 0.060 of before. One algebra on one thread: 1.013 ± 0.002 (`cga2d`) and 1.015 ± 0.003 (`sta`) of the time before; the full run on 16 threads (1.014 ± 0.064 in CPU) cannot show it. Kept: the table is what limited the dimension |
+| H2 | Algebras of 10D to 16D that declare few grades generate, compile and pass their laws within the memory cap, in a CI time like the 9D tests' | **confirmed** | ADR-060. R(10,0), Cl(9,1) on a null basis, Cl(10,1), Cl(11,3), R(16,0): generated in 0.2 to 1.1 s and at most 0.4 GB, built and tested in 4 to 6 s and at most 1.2 GB each in debug (a dense 9D algebra: minutes, 2.5 to 4.5 GB), laws L and S over `Fp` and so(n)'s bracket laws pass, on half a test thread's stack |
+| H3 | An LU inverse in the minimal matrix representation: CSTA `Multivector` from 15 µs to under 1 µs, CSTA `Even` and CGA3D `Multivector` under 0.5 µs, no less accurate than Shirokov with Newton–Schulz | open | WP3 |
+| H4 | Opt-in matrix products: 9D `Even * Even` from 43 µs to under 5 µs; a loss below about 6D | open | WP4 |
+| H5 | Schemes with fewer multiplications lose on `f32` and `f64` and win on expensive coefficient types | open | WP7 |
