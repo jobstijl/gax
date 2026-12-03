@@ -264,7 +264,25 @@ repeat in Jordan blocks (every digit, for some values, with a null direction). T
 avoided by running the recursion on the part of `x` free of null directions and adding the
 nilpotent rest by a finite series; the first is repaired by Newton–Schulz steps. Random values
 come back within `10⁻⁹` times the condition `‖x‖ ‖x⁻¹‖` in the standard algebras (law N) and
-within `4·10⁻¹¹` in 7D to 9D. Kinds with a closed form keep it.
+within `4·10⁻¹¹` in 7D to 9D. Kinds with a closed form keep it. The repair has a limit: a
+Newton–Schulz step converges only from a residual below one, and on values of growing
+condition (`r (1 + a b) s` with `b² = 1` and `a → 1`, whose inverse is known) the recursion
+passes that at a condition of `10³` to `10⁴` in `f64` and near 10 in `f32`: the error is then
+of order one, and `try_inverse` returns `None` (performance.md, "The inverse in matrices").
+
+**The inverse in matrices** (`matrix inverse;`, ADR-061) is LU with partial pivoting on the
+kind's matrix representation, `N ≤ 16`. The change to matrices and back is exact but for
+rounding in its sums: every matrix entry is a sum of `2ᵏ` coefficients with signs (and halves
+on a null basis), `k ≤ 5`, so it adds at most `2ᵏ ε` relative to the largest coefficient. The
+factorization is the solvers' above, with the same lane contract (each lane has the scalar's
+bits, `solver_lanes`), and is backward stable in practice: the forward error is a small
+multiple of `ε κ`, measured as `3 ε κ` to `5 ε κ` at the median up to a condition of `10¹⁴`
+(`κ` the product of the largest coefficients of `x` and of `x⁻¹`). `try_inverse` therefore
+accepts values up to a condition of about `10⁷` in `f64` and `10²` to `10³` in `f32`, where
+the residual it tests reaches `√ε`, and rejects zero divisors, whose computed inverse leaves a
+residual of order one. Quaternion entries keep the order of their
+products; an entry's inverse scales by its largest part, so values of any scale invert
+(`tests/matrix_inverse.rs`, at `10^±150`).
 
 **Derivatives** (`gax::jet`, ADR-039) are exact to rounding for the computation as written:
 `Dual<T, N>` differentiates every operation, so a series or a select differentiates as the

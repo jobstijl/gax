@@ -362,6 +362,17 @@ characteristic polynomial of the wrong degree, or a null direction handled wrong
 `x x⁻¹ − 1` of order one. The 7D to 9D algebras of `gax-highdim-tests` check the same on their
 even kinds (`general_inverse`).
 
+The inverse by LU in the matrix representation (`matrix inverse;`, ADR-061) answers to the
+same law, on eleven algebras that cover the classification (one or two blocks of real, complex
+and quaternion matrices, orthonormal and null bases, whole algebras and even parts), each
+declared with and without the statement (`tests/matrix_inverse.rs`): `x x⁻¹ = x⁻¹ x = 1` in
+`f64` and `f32` and at scales `10^±150`; the same inverse as Shirokov's within `10⁻⁹` times the
+condition; `try_inverse` is `None` on zero divisors (`y (1 + b)` with `b² = 1`), on zero and
+on values that are not finite, and as soon as one SIMD lane has no inverse; each lane has the
+bits of its scalar inverse, and `Strict` coefficients give them on every SIMD level. That the
+representation is one is not a sampled law but a proof the generator runs every time it
+builds one (ADR-061, `gax-gen/tests/representation.rs`).
+
 ### O. The multivector derivative (`tests/calculus.rs`)
 
 For VGA2D, VGA3D, STA and CGA3D, on cubic fields with random integer coefficients at random points

@@ -273,12 +273,12 @@ On the branch `phase-14`, for review before it merges. Hypotheses H1 to H5 with 
 
 - [x] WP1, blade products on demand (ADR-059): a closed form for diagonal metrics, the Chevalley recursion remembered per pair otherwise; the eager table kept as the test oracle; every generated module byte-identical (`gax-regen --check`, and the 75 `algebra!` declarations of the repository before and after)
 - [x] WP2, the dimension limited by what is declared (ADR-060): `MAX_DIM` 9 → 32; a budget of 2¹⁸ terms per product kernel, over it a compile error naming the kinds; no implicit `Multivector` above 9D; closures and structure tests that stop early (a refutation modulo `p` before any symbolic expansion); large sandwich kernels not forced inline (the debug stack); `gax-probe`; test algebras R(10,0) (against the Cl(0,9) route), Cl(9,1), Cl(10,1), Cl(11,3), R(16,0) in `gax-highdim-tests`, their laws exact over `ℤ/p`
-- [ ] WP3, the matrix representation and the inverse by LU (ADR-061), behind a toggle; **gate: report and wait for approval before it is turned on for a standard algebra**
+- [x] WP3, the matrix representation and the inverse by LU (ADR-061): `gax-gen/src/representation.rs` (every Cl(p,q) and even part as real, complex or quaternion matrices, proved as it is built), `gax-core`'s `division` (LU over the three fields, the lane contract of `linalg`), the statement `matrix inverse;`; H3 confirmed (CSTA `Multivector` 14.6 µs → 282 ns, accurate to the condition). No standard algebra declares it: **the gate, waiting for the owner's approval** to regenerate CGA3D and CSTA with it
 - [ ] WP4, opt-in products through the matrix representation (7D to 9D)
 - [ ] WP5, design only: spinors and rotations above 9D, dense kinds above 9D, degenerate algebras
 - [ ] WP6, lower bounds in kernel-costs.md
 - [ ] WP7, fewer-multiplication schemes by coefficient type (experiment)
-- [ ] CI on Rust 1.100: the lint, numga and `test (stable)` jobs fail on the branch as they would on main (main last ran on 1.99, 2026-11-02)
+- [x] CI on Rust 1.100 (main last ran on 1.99, 2026-11-02): four `needless_range_loop` lints of clippy 1.100 rewritten as iterators (7d7ef60); the lint job passes again
 
 ## Decisions for the project owner
 - Publishing to crates.io (later). Ready as of 2026-10-06: the names `gax`, `gax-core`, `gax-gen` and `gax-macros` are free; the four crates package and build from their packages (`cargo package -p gax-core -p gax-gen -p gax-macros -p gax`; gax is 3.7 MiB compressed, under the 10 MB limit); each has a README, keywords and categories; docs.rs's feature set documents in 44 s with rustdoc at 2.6 GB. Publishing is `cargo publish -p gax-core -p gax-gen -p gax-macros -p gax` (in dependency order, one command), after `cargo login`.

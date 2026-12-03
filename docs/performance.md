@@ -627,3 +627,97 @@ their prologues:
 
 Each test file passes on a thread of 1 MiB, half a test thread's stack; a debug build of the
 14D file went from 6.4 s and 1.2 GB to 3.8 s and 0.8 GB with the kernels out of line.
+
+## The inverse in matrices (Phase 14, ADR-061)
+
+`benches/matrix.rs`: the general inverse of the standard algebras (Shirokov's method with a
+Newton–Schulz step, ADR-037) against that of copies declared with `matrix inverse;` (the same
+kinds, the same blades in the same order), in one binary, each pair in turn. Hypothesis H3
+(design.md).
+
+Ryzen 7 5800X, rustc 1.99.0, `-C target-cpu=native`, one thread. Three repeats of the whole
+bench, each started with the 1-minute load below 1.5 (1.3 to 1.5 at the six readings before and
+after; a desktop session, otherwise idle). The mean of the three with their range, and the ratio
+taken per repeat. (An earlier run is not in the tables: the editor's analyzer started a build
+during its second repeat, at a load of 14.)
+
+| `f64` | Shirokov | LU | Shirokov / LU |
+|---|---|---|---|
+| CGA3D `Multivector::inverse` | 2.31 µs (2.30 to 2.31) | 128 ns (128 to 129) | 18.0 (17.9 to 18.0) |
+| CGA3D `Multivector::try_inverse` | 2.73 µs (2.73 to 2.74) | 222 ns (218 to 230) | 12.3 (11.9 to 12.5) |
+| CSTA `Even::inverse` | 2.65 µs (2.64 to 2.66) | 121 ns (119 to 126) | 21.9 (20.9 to 22.4) |
+| CSTA `Even::try_inverse` | 3.10 µs (3.10 to 3.11) | 209 ns (207 to 213) | 14.8 (14.5 to 15.0) |
+| CSTA `Multivector::inverse` | 14.6 µs (14.6 to 14.6) | 282 ns (275 to 286) | 51.8 (51.1 to 52.9) |
+| CSTA `Multivector::try_inverse` | 16.2 µs (16.1 to 16.2) | 599 ns (598 to 601) | 27.0 (27.0 to 27.1) |
+
+| `f32` | Shirokov | LU | Shirokov / LU |
+|---|---|---|---|
+| CGA3D `Multivector::inverse` | 2.32 µs (2.30 to 2.34) | 115 ns (115 to 116) | 20.1 (20.0 to 20.3) |
+| CGA3D `Multivector::try_inverse` | 2.77 µs (2.76 to 2.78) | 188 ns (186 to 188) | 14.8 (14.6 to 15.0) |
+| CSTA `Even::inverse` | 2.55 µs (2.55 to 2.55) | 104 ns (104 to 104) | 24.5 (24.5 to 24.6) |
+| CSTA `Even::try_inverse` | 2.97 µs (2.96 to 2.99) | 181 ns (179 to 182) | 16.5 (16.3 to 16.5) |
+| CSTA `Multivector::inverse` | 13.2 µs (13.2 to 13.2) | 213 ns (212 to 216) | 61.7 (61.0 to 62.1) |
+| CSTA `Multivector::try_inverse` | 14.7 µs (14.6 to 14.7) | 393 ns (391 to 395) | 37.3 (37.1 to 37.5) |
+
+The dense kinds above 6D, on test algebras declared in the bench (their even parts: 8 × 8 real
+matrices, and two of them):
+
+| `f64` | Shirokov | LU | Shirokov / LU |
+|---|---|---|---|
+| R(7,0) `Even::inverse` (64 coefficients) | 22.8 µs (22.7 to 22.8) | 263 ns (260 to 265) | 86.6 (85.7 to 87.3) |
+| R(7,0) `Even::try_inverse` | 24.1 µs (23.9 to 24.2) | 549 ns (546 to 550) | 43.9 (43.8 to 44.0) |
+| R(8,0) `Even::inverse` (128 coefficients) | 178 µs (177 to 178) | 700 ns (691 to 707) | 254 (252 to 257) |
+| R(8,0) `Even::try_inverse` | 188 µs (187 to 188) | 1.20 µs (1.19 to 1.20) | 157 (156 to 158) |
+
+H3's targets (CSTA `Multivector` under 1 µs, CSTA `Even` and CGA3D `Multivector` under 0.5 µs)
+are met four times over. `try_inverse` costs up to twice `inverse`: its test is the residual
+`φ(x) φ(x)⁻¹ − 1`, one more product of the matrices and one more change back. Where the time
+goes, for CSTA's `Multivector` (8 × 8 real): the two changes of basis are 3 × 64 sums each, the
+factorization and the two triangular solves about 2 × 8³ multiply-adds.
+
+**Accuracy against the condition number.** Values of known inverse: `x = r (1 + a b) s` with
+`r` and `s` products of random vectors, `b` a blade of square `+1` and `a = 1 − 2⁻ʲ`, so that
+`x⁻¹ = s⁻¹ (1 − a b) r⁻¹ / (1 − a²)` and the condition (here `max|x| max|x⁻¹|` over the
+coefficients, the median of the 200) grows as `2ʲ`. The error is `max|x⁻¹ − reference| / max|reference|` over the
+coefficients, the median of 200 values (the largest in parentheses); in `f32` the reference is
+the `f64` inverse by LU of the rounded value. The last columns count the values of the 200
+that `try_inverse` rejects (`GAX_ACCURACY=1` with the bench, which prints every row):
+
+| CGA3D `Multivector`, condition | `f64` Shirokov | `f64` LU | `f32` Shirokov | `f32` LU | rejected: `f64` Shirokov, LU; `f32` Shirokov, LU |
+|---|---|---|---|---|---|
+| 4.1 | 2.3 × 10⁻¹⁵ (1.8 × 10⁻⁷) | 2.3 × 10⁻¹⁵ (5.0 × 10⁻¹³) | 4.9 × 10⁻⁶ (8.8) | 8.2 × 10⁻⁷ (1.6 × 10⁻⁴) | 2, 0; 87, 0 |
+| 28 | 2.1 × 10⁻¹⁴ (3.0) | 1.6 × 10⁻¹⁴ (7.8 × 10⁻¹²) | 0.98 | 5.8 × 10⁻⁶ (5.9 × 10⁻⁴) | 25, 0; 187, 1 |
+| 5.2 × 10² | 1.5 × 10⁻⁷ (10³) | 3.7 × 10⁻¹³ (2.2 × 10⁻¹¹) | 1.0 | 1.2 × 10⁻⁴ (2.5 × 10⁻²) | 141, 0; 200, 30 |
+| 9.1 × 10³ | 1.0 | 6.1 × 10⁻¹² (4.9 × 10⁻¹⁰) | 1.0 | 1.9 × 10⁻³ (0.1) | 200, 0; 200, 167 |
+| 1.1 × 10⁵ | 1.0 | 6.9 × 10⁻¹¹ (8.4 × 10⁻⁹) | 1.0 | 2.2 × 10⁻² (2.6) | 200, 0; 200, 200 |
+| 2.8 × 10⁷ | 1.0 | 1.9 × 10⁻⁸ (2.3 × 10⁻⁶) | 1.0 | 0.96 | 200, 59; 200, 200 |
+| 7.7 × 10⁹ | 1.0 | 5.2 × 10⁻⁶ (3.5 × 10⁻³) | 1.0 | 0.99 | 200, 200; 200, 200 |
+| 4.2 × 10¹⁴ | 1.0 | 0.32 (4.7) | 1.0 | 1.0 | 200, 200; 200, 200 |
+
+| CSTA `Multivector`, condition | `f64` Shirokov | `f64` LU | `f32` Shirokov | `f32` LU | rejected: `f64` Shirokov, LU; `f32` Shirokov, LU |
+|---|---|---|---|---|---|
+| 22 | 2.0 × 10⁻¹⁴ (0.99) | 1.8 × 10⁻¹⁴ (3.3 × 10⁻¹²) | 0.84 | 5.6 × 10⁻⁶ (2.4 × 10⁻³) | 27, 0; 167, 1 |
+| 1.6 × 10² | 8.3 × 10⁻¹⁰ (1.6) | 1.6 × 10⁻¹³ (4.7 × 10⁻¹¹) | 1.0 | 5.5 × 10⁻⁵ (6.0 × 10⁻³) | 106, 0; 200, 11 |
+| 2.8 × 10³ | 0.38 (9.7) | 3.1 × 10⁻¹² (1.3 × 10⁻⁹) | 1.0 | 9.2 × 10⁻⁴ (0.24) | 191, 0; 200, 112 |
+| 3.8 × 10⁴ | 1.0 | 4.6 × 10⁻¹¹ (1.1 × 10⁻⁸) | 1.0 | 1.6 × 10⁻² (6.7) | 200, 0; 200, 197 |
+| 4.6 × 10⁵ | 1.0 | 5.1 × 10⁻¹⁰ (1.6 × 10⁻⁷) | 1.0 | 0.17 | 200, 1; 200, 200 |
+| 1.9 × 10⁸ | 1.0 | 2.1 × 10⁻⁷ (6.0 × 10⁻⁵) | 1.0 | 1.1 | 200, 163; 200, 200 |
+| 5.0 × 10¹⁰ | 1.0 | 5.3 × 10⁻⁵ (6.9 × 10⁻³) | 1.0 | 1.0 | 200, 200; 200, 200 |
+| 1.4 × 10¹⁴ | 1.0 | 0.16 (17) | 1.0 | 1.1 | 200, 200; 200, 200 |
+
+CSTA's `Even` reads like CGA3D's `Multivector` (the same 4 × 4 complex matrices): at a
+condition of 8.7 × 10², 3.6 × 10⁻⁶ by Shirokov's and 5.9 × 10⁻¹³ by LU; at 1.5 × 10⁴, 1.0 and
+1.1 × 10⁻¹¹. The error by LU is `ε` times the condition, times 2 to 5 at the median (a few
+hundred times the median at the worst of 200), to the end of the range in both precisions.
+Shirokov's with one Newton–Schulz step is as accurate at the median up to a condition of
+about 30, not at the worst (3.0 against 7.8 × 10⁻¹² at 28), and has no correct digit from 10⁴
+in `f64` (30 in `f32`): the step squares a residual that is by then above one. `try_inverse` by LU accepts values up to a condition of 10⁶ to 10⁷ in `f64` and 10² to 10³ in
+`f32`, where the residual of the matrices passes `√ε`; Shirokov's rejects most values from
+10² to 10³ in `f64` and from about 10 in `f32`, by the same test.
+
+On 1000 random values the residual `max|x x⁻¹ − 1|` is the same for
+both: a median of 2.2 × 10⁻¹⁶ in `f64` for CGA3D's `Multivector` and CSTA's `Even`
+(the largest 8.4 × 10⁻¹⁵ and 1.4 × 10⁻¹⁴ by Shirokov's, 1.4 × 10⁻¹⁴ and 8.9 × 10⁻¹⁵ by LU),
+3.9 × 10⁻¹⁶ against 4.2 × 10⁻¹⁶ for CSTA's `Multivector` (2.8 × 10⁻¹³, 2.3 × 10⁻¹³), and
+1.2 × 10⁻⁷ to 2.4 × 10⁻⁷ in `f32` (the largest 1.8 × 10⁻⁵ to 6.4 × 10⁻⁴ by Shirokov's,
+4.8 × 10⁻⁶ to 1.1 × 10⁻⁴ by LU).

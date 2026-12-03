@@ -2960,9 +2960,98 @@ bracket runs in 1.0 µs.
 Considered: a budget on pairs of coefficients (simple, and it refused the 16D trivectors'
 contraction, 560 terms); a larger budget, or a switch to raise it (the full 9D product
 already takes minutes and gigabytes to compile; dense kinds above 9D need another
-representation, ADR-061 and the proposal after it); blade masks of 64 bits (no algebra asks
+representation, ADR-061 and the proposal of ADR-063); blade masks of 64 bits (no algebra asks
 for more than 32 dimensions); boxed values above a size (`gax-core` would need an allocator,
 and the values are small: what was large was the frames).
+
+## ADR-061: The matrix representation, and the inverse by LU
+*Status: built, behind the statement `matrix inverse;`; off for every standard algebra until
+the owner decides (Phase 14's gate). `gax-gen/src/representation.rs`, `emit_matrix.rs`;
+`gax-core/src/division.rs`.*
+
+* **The problem.** A kind without a closed-form inverse takes Shirokov's (ADR-037): `N − 1`
+  products in the kind's product closure and a Newton–Schulz step, 2.2 µs for CGA3D's
+  `Multivector`, 2.7 µs for CSTA's `Even`, 15 µs for CSTA's `Multivector`. It is not backward
+  stable either: measured here, it loses every digit at a condition of `10⁴` in `f64`, and
+  `try_inverse` rejects most values from a condition of `10³` on.
+* **The representation.** `Cl(p, q)` is the algebra of the `N × N` matrices over `ℝ`, `ℂ` or
+  `ℍ`, or two copies of one; which, follows from `(p − q) mod 8`:
+
+  | `(p − q) mod 8` | 0, 2 | 1 | 3, 7 | 4, 6 | 5 |
+  |---|---|---|---|---|---|
+  | `Cl(p, q)`, `n = p + q` | `M(2^(n/2), ℝ)` | two `M(2^((n−1)/2), ℝ)` | `M(2^((n−1)/2), ℂ)` | `M(2^((n−2)/2), ℍ)` | two `M(2^((n−3)/2), ℍ)` |
+
+  CGA3D, `Cl(4,1)`, is the 4 × 4 complex matrices and CSTA, `Cl(4,2)`, the 8 × 8 real ones.
+  An even subalgebra is a smaller algebra, `Cl⁰(p, q) ≅ Cl(p, q − 1)` (`Cl(0, p − 1)` when
+  `q = 0`): CSTA's `Even` is `Cl(4,1)` again, 4 × 4 complex, and CGA3D's `Even` the 2 × 2
+  quaternion matrices.
+* **The construction** (`Representation::new`) is left multiplication on a minimal left
+  ideal, in four steps: an orthonormal basis (a null pair `eo, ei` with `eo · ei = c` becomes
+  `eo ± (c/2) ei`; blades change by the exterior powers, with coefficients `±1` and `±½`); for
+  an even part, the relabelling of the even blades as the blades of the smaller algebra
+  (`e_x e_a` its generators, `a` a vector of square `−1` if there is one); a largest set of
+  basis blades `t₁ … t_k` that commute, square to `+1` and are independent, whose
+  `f = ∏ (1 + t_j)/2` is a primitive idempotent; and the action of each blade on the basis
+  `e_r f` of `Cl f`, a monomial matrix with entries `±1, ±i, ±j, ±k` (the blades that commute
+  with every `t_j` act from the right as the division algebra). Where the pseudoscalar is
+  central of square `+1` the ideal carries half of the algebra, and the second block is the
+  same representation after the grade involution. Supported: basis vectors of square `±1`,
+  orthogonal but for null pairs of inner product `±1`. A degenerate algebra is not a matrix
+  algebra, and keeps Shirokov's inverse with its nilpotent split.
+* **What is proved, and when.** Every time the generator builds a representation, exactly, in
+  integers and halves: the basis change is an algebra homomorphism (`J(e_i e_B) = J(e_i) J(e_B)`
+  for every basis vector and blade, the left product by the declared algebra's own
+  `blade_product`) and invertible; the even relabelling is a homomorphism onto the even blades;
+  `φ(1) = 1` and `φ(e_i) φ(e_S) = φ(e_i e_S)` for every vector and blade, which gives
+  `φ(a b) = φ(a) φ(b)` for all `a` and `b` since the vectors generate the algebra; the field,
+  the size and the number of blocks are those of the table; the emitted program of `φ`,
+  expanded into linear forms, is that `φ`; and the program of `φ⁻¹` after it is the identity.
+  A failed check panics: the code is not emitted. `gax-gen/tests/representation.rs` adds every
+  signature up to 8D in both orders of the basis (and five of 9D), whole and even, seven null
+  bases, and the programs run over `Fp` at random points against the algebra's product with
+  `gax-core`'s formulas for the entries.
+* **As code** `φ` is one Walsh–Hadamard transform per coset of the group of the `t_j`:
+  `k 2ⁿ` additions and subtractions (64 for CGA3D, 192 for CSTA; 448 as plain sums), no
+  multiplication. A null pair adds three operations per pair of coefficients it mixes, one of
+  them a halving. `φ⁻¹` is the same transform and one multiplication of each coefficient by a
+  power of two. A kind that holds only some blades gets the program with its zeros folded.
+  Both are private functions of the kind, `matrix_form` and `of_matrix_form`.
+* **The inverse** is `φ⁻¹(φ(x)⁻¹)`, with `gax-core`'s new `division::inverse`: LU with
+  partial pivoting over `T`, `Complex<T>` or `Quaternion<T>` (the trait `Division<T>`: the
+  inverse and the size of an entry, over `Entry<T>`, the sums and products that any coefficient
+  type has and `division::matmul` needs). It
+  keeps the lane contract of `linalg` (ADR-017): branches on the data only for a scalar
+  coefficient, selects otherwise, the same pivot rule and operation order in both, so each
+  lane has the scalar's bits (`solver_lanes`, also on nearly singular matrices). Pivots compare
+  by the sum of the magnitudes of an entry's parts; the multipliers stand on the left and the
+  pivots' inverses are applied from the left, so that the factorization is one over the
+  quaternions too; an entry's inverse scales by its largest part first, so nothing is squared
+  that could overflow, and `x` needs no scaling beforehand.
+* **`try_inverse`** keeps its contract (ADR-037): `None` where a coefficient of the residual
+  `x x⁻¹ − 1` is above `√ε` in any lane, or the inverse is not finite. The residual is that of
+  the matrices, `φ(x) φ(x)⁻¹ − 1`, taken back by `φ⁻¹`.
+* **The statement.** `matrix inverse;` in a declaration replaces the general inverse, and only
+  it: a kind with a closed form keeps it (CGA3D's `Even`, 61 ns), and so does a kind whose
+  product closure is not held exactly by the whole algebra's kind or its even part, or whose
+  metric has no representation. It applies to every kind whose inverse lies in such a kind,
+  the sparse ones included (with the statement, CSTA's `Bivector`, `Trivector`, `Quadvector`
+  and `Odd` would take it too): Shirokov runs in the closure and costs them what it costs the
+  dense kind, so they gain as much. Law N covers the kinds as before (`inverse_general`).
+* **Measured** (performance.md, "The inverse in matrices"): in `f64`, CGA3D's `Multivector`
+  from 2.31 µs to 128 ns (18 times), CSTA's `Even` from 2.65 µs to 121 ns (22 times), CSTA's
+  `Multivector` from 14.6 µs to 282 ns (52 times); `try_inverse` 12 to 27 times; in `f32` 15 to
+  62 times; the even parts of R(7,0) and R(8,0) 87 and 254 times (178 µs to 700 ns). The error
+  by LU is 2 to 5 `ε` times the condition at the median, up to a condition of 10¹⁴;
+  Shirokov's with its Newton–Schulz step is as accurate up to a condition of about 30 and has
+  no correct digit from 10⁴ (30 in `f32`).
+* **Considered.** The regular representation (left multiplication on the algebra itself,
+  `2ⁿ × 2ⁿ` real): 32³ or 64³ operations, slower than Shirokov. Complex and quaternion
+  matrices as real ones of twice and four times the size: eight and sixty-four times the
+  work of the factorization. QR instead of LU: about twice the cost, for a stability that
+  partial pivoting already has in practice at these sizes. More Newton–Schulz steps for
+  Shirokov: they converge only from a residual below one, which the recursion does not reach
+  at a condition of `10⁴`. Matrices as the kinds' storage: a different library (the blades are
+  what the kinds are named for).
 
 ## Hypotheses
 
@@ -2986,7 +3075,7 @@ their conditions are in performance.md, "High dimensions (Phase 14)".
 | # | hypothesis | verdict | evidence / decision |
 |---|---|---|---|
 | H1 | Blade products on demand change no generated byte and make `gax-regen` no slower (time, peak memory, all algebras) | **bytes and memory confirmed; time refuted by 1.4 %** | ADR-059. `gax-regen --check` passes with the new generator, and the 75 `algebra!` declarations of the tests, benches and examples emit identical modules. Peak memory 0.996 ± 0.060 of before. One algebra on one thread: 1.013 ± 0.002 (`cga2d`) and 1.015 ± 0.003 (`sta`) of the time before; the full run on 16 threads (1.014 ± 0.064 in CPU) cannot show it. Kept: the table is what limited the dimension |
-| H2 | Algebras of 10D to 16D that declare few grades generate, compile and pass their laws within the memory cap, in a CI time like the 9D tests' | **confirmed** | ADR-060. R(10,0), Cl(9,1) on a null basis, Cl(10,1), Cl(11,3), R(16,0): generated in 0.2 to 1.1 s and at most 0.4 GB, built and tested in 4 to 6 s and at most 1.2 GB each in debug (a dense 9D algebra: minutes, 2.5 to 4.5 GB), laws L and S over `Fp` and so(n)'s bracket laws pass, on half a test thread's stack |
-| H3 | An LU inverse in the minimal matrix representation: CSTA `Multivector` from 15 µs to under 1 µs, CSTA `Even` and CGA3D `Multivector` under 0.5 µs, no less accurate than Shirokov with Newton–Schulz | open | WP3 |
+| H2 | Algebras of 10D to 16D that declare few grades generate, compile and pass their laws within the memory cap, in a CI time like the 9D tests' | **confirmed** | ADR-060. R(10,0), Cl(9,1) on a null basis, Cl(10,1), Cl(11,3), R(16,0): generated in 0.2 to 1.1 s and at most 0.4 GB, built and tested in 4 to 6 s and at most 1.2 GB each in debug (a dense 9D algebra: minutes, 2.5 to 4.5 GB), laws L and S over `Fp` and so(n)'s bracket laws pass, on half a test thread's stack. CI's job for the algebras of 7D and up took 6 min 38 s with the five new test files (7 min 58 s on `main` a month before, without them: the runners differ by more than the tests add) |
+| H3 | An LU inverse in the minimal matrix representation: CSTA `Multivector` from 15 µs to under 1 µs, CSTA `Even` and CGA3D `Multivector` under 0.5 µs, no less accurate than Shirokov with Newton–Schulz | **confirmed** | ADR-061, behind `matrix inverse;` (no standard algebra declares it yet: the gate). CSTA `Multivector` 14.6 µs → 282 ns, CSTA `Even` 2.65 µs → 121 ns, CGA3D `Multivector` 2.31 µs → 128 ns in `f64` (three repeats within 4 %), `f32` faster still, `try_inverse` 209 to 599 ns. More accurate, not less: the error is 2 to 5 `ε` times the condition up to 10¹⁴, where Shirokov's has no correct digit from a condition of 10⁴; equal residuals on random values. The even parts of R(7,0) and R(8,0): 87 and 254 times faster (performance.md, "The inverse in matrices") |
 | H4 | Opt-in matrix products: 9D `Even * Even` from 43 µs to under 5 µs; a loss below about 6D | open | WP4 |
 | H5 | Schemes with fewer multiplications lose on `f32` and `f64` and win on expensive coefficient types | open | WP7 |
