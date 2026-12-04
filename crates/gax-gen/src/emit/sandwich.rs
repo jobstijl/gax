@@ -581,6 +581,54 @@ impl Emitter<'_> {
         );
         let mut s = String::new();
         let value = self.sandwich_value(&sw, &direct, &map, plain.as_ref(), &helper, &mut s);
+        // `adjoint kernels;`: for a coefficient type that records calls (a tape's), the
+        // sandwich of a value is one call with a generated adjoint (ADR-070). A plain
+        // sandwich (two table loops) has no program to transpose and stays as it is.
+        let recorded = if plain.is_none() {
+            let name = format!(
+                "Sandwich{}{}{}AdjointKernel",
+                if unit { "Unit" } else { "" },
+                sw.vn,
+                sw.xn
+            );
+            let doc = format!(
+                "`v x ~v` for a {}`{}` v and a `{}` x",
+                if unit { "unit " } else { "" },
+                sw.vn,
+                sw.xn
+            );
+            crate::adjoints::sandwich(self.spec, &name, &doc, &direct, sw.nv + sw.nxv)
+        } else {
+            None
+        };
+        let value = match recorded {
+            None => value,
+            Some((before, stat)) => {
+                s.push_str(&before);
+                let call = format!(
+                    "<T as Coef>::recorded_call::<{}, {}, {}>(&[{}, {}])",
+                    stat.name,
+                    stat.inputs,
+                    stat.outputs,
+                    (0..sw.nv)
+                        .map(|k| format!("v[{k}]"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    (0..sw.nxv)
+                        .map(|k| format!("xv[{k}]"))
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                );
+                let result = sw.result(
+                    "S",
+                    &format!("gx::slots::from_values::<S, T, {}>(c)", sw.nout),
+                );
+                self.stats.adjoints.push(stat);
+                format!(
+                    "            if const {{ <T as Coef>::RECORDS_CALLS }} {{\n                let c = {call};\n                return {result};\n            }}\n{value}"
+                )
+            }
+        };
         let m = MapEntries::new(&sw, &map, &entries, &helper);
         sandwich_transforms(&sw, &check, &value, &m, &mut s);
         let prep_ty = sandwich_prepared(&sw, &check, &m, &mut s);

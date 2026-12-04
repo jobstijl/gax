@@ -4,6 +4,7 @@
 //! source. It is used by the `algebra!` proc macro, by build-time tracing, and by the tool
 //! that regenerates the standard algebras shipped in the `gax` crate.
 
+pub mod adjoints;
 pub mod algebra;
 pub mod bounds;
 pub mod cse;

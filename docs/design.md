@@ -3776,17 +3776,9 @@ gate's question (below).*
   * A coupled function of a field goes to the tape from the smallest field measured:
     against `field::gradient` 1.14 at 8 sites (24 inputs), 4.2 at 32, 16.7 at 128, 66 at
     512.
-  * **Proposed at the gate** (waiting for the owner): `field::gradient` and
-    `field::hessian` keep their method, their bits and their signatures. Their closures
-    are typed on jets (`f: FnMut(&Field<A<Jet>>)`), so another method cannot hide behind
-    the same function: it is another function, and those exist now. The two stay the
-    general path over every coefficient type (`Fp`, lanes, complex numbers) and the oracle
-    of laws T and U; their docs send a sum of local terms to `gradient_of_sum` and
-    `hessian_of_sum` and a coupled function of more than eight sites to
-    `tape::field_gradient`. A whole Hessian of a coupled function by columns of
-    `field_hvp` would pass `field::hessian` between 8 and 32 sites (22 µs against 14.6 µs
-    at 8, 352 µs against 865 µs at 32, 92 ms against 3.5 s at 512): not built, proposed
-    with the colouring of ADR-071.
+  * **At the gate** it was proposed that `field::gradient` and `field::hessian` keep their
+    method, their bits and their signatures, with the new functions beside them. The owner
+    left the decision open and compatibility out of it, and it went the other way: ADR-072.
 * **Verdicts on H3 and H4.** **H3 refuted on its factor and on its
   crossover; H4 confirmed.** H3 was a gradient under 30 values in `f64` at 32 bytes an
   operation or less, with forward mode winning below about 12 inputs. The entry is 32
@@ -3888,6 +3880,415 @@ existing changes.*
   object with a `step` method (to watch or interleave): `minimize_watched` calls back after
   every accepted step, which is what the ports need.
 
+## ADR-070: Generated adjoint kernels: one tape entry per kernel call (an experiment)
+*Status: an experiment (Phase 15, WP6), behind the statement `adjoint kernels;`, which no
+standard algebra declares. Adopted nowhere; ADR-071 says what adopting it would cost.*
+
+* **The problem.** The tape of ADR-068 records what a kernel does one multiplication at a
+  time: a motor product is 88 entries, each written to memory and read back by the sweep at
+  4 to 6 ns, where the kernel itself runs twenty operations a nanosecond in vector
+  registers (ADR-068, H3: a gradient of 115 to 123 values on the camera's misfit). The
+  kernel is a polynomial that the generator holds as a straight-line program. Its transpose
+  is a polynomial too.
+* **The transpose of a program** (`gax-gen/src/adjoints.rs`). For a kernel with outputs
+  `p_o` of inputs `x_i`, the adjoint takes the inputs and a seed `w_o` per output and
+  returns `x̄_i = Σ_o w_o ∂p_o/∂x_i`. It is made by the reverse sweep of the kernel's
+  program (`reverse_sweep`: each instruction hands its adjoint to its operands, last to
+  first, signs kept apart so that a difference costs a difference) and then, for an adjoint
+  of at most 400 terms, the usual compilation of its polynomials (`cse::compile_best`, the
+  seeds factored as a sandwich's argument is), whichever is cheaper. Both are proved when
+  the code is generated: the swept program and the compiled one expand into
+  `Σ_o w_o ∂p_o/∂x_i`, computed by differentiating the kernel's own polynomials term by
+  term (`adjoint_polys`, which knows nothing of sweeps), exactly. A generation that fails
+  the proof panics.
+* **The hook is ADR-065's.** `Coef` gains a hidden constant `RECORDS_CALLS` (false but for
+  `tape::Var`) and a hidden function `recorded_call`. Under the statement a kernel opens
+  with `if const { T::RECORDS_CALLS } { return … }`: for every other coefficient type the
+  branch is not compiled and the kernel's code is what it was (the statement only adds
+  lines to the module: `gax-gen`'s `tests/adjoint_kernels.rs`; the standard algebras do not
+  declare it and `gax-regen --check` finds their modules unchanged). For tape values the
+  kernel runs once on the plain values (the same kernel, so the value has the bits it has
+  in `f64`) and the tape records one leaf per output and one entry for the call, with the
+  inputs' numbers and values in a side list. The sweep, reaching the call's entry, hands
+  the outputs' adjoints to the generated adjoint, on plain numbers, and adds its results to
+  the inputs' adjoints. Under second derivatives (`Var<Dual<_, 1>>`) the adjoint runs on
+  dual numbers, the same code.
+* **Which kernels.** The binary products and the value path of the sandwiches (by a plain
+  versor and by a `Unit` one, whose drift-tolerant program is the one transposed). A
+  product with open slots is a call per pair of slot entries. A kernel that is smaller on
+  the tape as it is stays as it is (`adjoints::pays`: a scalar multiple, a product of a few
+  terms), and so do the sandwiches of maps (their entries are not a program of values) and
+  the large sandwiches that are two loops over tables.
+* **Scope.** Generated and proved: every such kernel of the standard PGA3D and
+  CGA3D with the statement added to their specs (`gax-gen`'s `tests/adjoint_kernels.rs`): 506 of
+  PGA3D's 1 315 products and 176 of its 196 sandwiches, 577 of CGA3D's 889 products and 87
+  of its 88 sandwiches; the others are smaller as they are, or are loops over tables.
+  Compiled and run: PGA3D's ten kinds, and CGA3D's even part (`Scalar`, `Vector`,
+  `Bivector`, `Motor`, `Even`, without a multivector), each declared twice in
+  `gax/tests/adjoint_kernels.rs` and in `gax-bench`'s `benches/adjoint_kernels.rs`, without the statement
+  and with it. The whole of CGA3D twice more in one test binary was not tried: its module
+  is 5.7 MB of source without the statement and 13.2 MB with it.
+* **Which adjoints are kernels the algebra already has** (`adjoints::existing`, law G's
+  pairings; a check, not used by the generated code). The adjoint
+  of a product in one argument is a bilinear function of the seed and the other argument.
+  It counts as a kernel the algebra has when the table of some product of two operand
+  kinds is its table, the coefficients read through a pairing: per coefficient a sign
+  (which covers the reverse and the metric's signs), and for the blades either the same
+  blade (the scalar product's pairing; in CGA3D's null basis the blade with `eo` and `ei`
+  exchanged) or the complement (the pairing through `&`); the result may be projected onto
+  the argument's kind. The signs are solved as a linear system over the field of two
+  elements. Found, of two adjoints per product: VGA3D 1 452 of 1 490 (all but 38 of the
+  `Dot` product's), PGA3D 2 436 of 2 630 (1 606 of them through complements, as its
+  degenerate metric leaves no other pairing), CGA3D 1 600 of 1 778. Those of the geometric
+  product: 200 of 200, 368 of 374, 230 of 242, most by the geometric product itself (152,
+  308, 198). The missing ones looked at lack a kind, not a product: the adjoint of
+  `Scalar * Translator` in its scalar pairs a translator's four coefficients with
+  themselves, which in PGA3D only the complement does, and no kind holds the complement of
+  a translator's blades.
+* **Checks.** At generation, every adjoint against its definition, exactly (above).
+  `gax/tests/adjoint_kernels.rs`: over `Fp`, the tape's gradient of a polynomial of 26 inputs
+  through products of five operations, sandwiches (by a motor, a `Unit` motor, a line and a
+  plane), a map with an open slot and its application is the same with the statement as
+  without it and is the jets'; so are the rows of a Jacobian and the second derivatives
+  (`Var<Dual<Fp, 1>>`); the same for 37 inputs in CGA3D's even part. In `f64` the value has
+  the bits of the kernel in `f64`, the gradients agree to `1e-13` of the largest, and jets
+  (which do not record) return the same bits from both modules. A chain of 99 motor
+  products records 79 entries fewer per product. `gax-core`'s tape tests: a call is one
+  entry and the same gradient, under second derivatives too, and a call that does not fit
+  fills the tape as an operation does.
+* **Measured** (performance.md, "Adjoint kernels"). Old and new in one
+  binary, three repeats. A chain of a thousand PGA3D motor products (8 000 inputs): the
+  gradient in 92.8 µs for the tape's 521 µs, 5.6 times faster (5.59 to 5.65), 15 values
+  for 85; 17 007 entries for 95 928, 0.90 MB for 3.84 MB (4.3 times). The same of CGA3D's
+  even versors (16 000 inputs): 282 µs for 3.40 ms, 12.1 times (12.0 to 12.2); 1.73 MB
+  for 20.5 MB (11.8 times). The camera's misfit, of 6 and of 48 inputs: 13.1 µs for
+  18.4 µs and 105 µs for 148 µs, 1.40 and 1.41 times; 2 074 entries for 3 184, 1.45 times
+  fewer bytes: its exponential, its sandwiches of maps, the maps applied, the division and
+  the distances are not calls.
+* **Verdict on H6.** "At least 3 times faster than the tape through the same kernels and 5
+  times fewer bytes": **confirmed in time where the function is kernels (5.6 and 12
+  times), the bytes 4.3 times for PGA3D's motors and 11.8 for CGA3D's even versors;
+  refuted on the camera's misfit (1.4 times in both)**, two thirds of whose record are
+  operations outside the hooked kernels. "In a non-degenerate algebra the adjoint of a
+  product is a product that exists already, with a reverse": **confirmed for the geometric
+  product in VGA3D (200 of 200, signs and projections allowed), and for 230 of 242 in
+  CGA3D; not for every product** (38 of VGA3D's `Dot` adjoints are no kernel); the missing ones
+  looked at in CGA3D and PGA3D (`Scalar * Twist`, `Scalar * Translator`) need an argument
+  kind the algebra does not declare.
+* **Not adopted, and why it is a statement.** The module grows 1.6 times
+  (PGA3D, 4.08 to 6.54 MB of source) to 2.3 times (CGA3D, 5.72 to 13.20 MB), and a build
+  that declares the algebra takes 2.3 to 2.6 times as long for PGA3D's kinds and 1.2 times
+  for CGA3D's even part, for every user of the algebra, with a tape or without. What it
+  buys is for functions that are products and sandwiches of values end to end; among the
+  ports the nearest is the camera's misfit, which gains 1.4 times. Two things are
+  not done and would have to be before a standard algebra declared it: the unary
+  operations, the casts, the maps applied (`of`) and the sandwiches of maps are not calls,
+  and the sweep that bounds the rounding (`tape::gradient_with_bound`, numerics.md) passes
+  through a call with the call's signs, so the stated bound is not computed under the
+  statement.
+* **Considered.** Recording a call as one entry with a boxed closure: an allocation per
+  kernel call; a function pointer to the monomorphized pullback and a side list of plain
+  values need none. The adjoint by the tape itself, recorded once per kernel and replayed
+  (a "super-node"): it keeps the entries' memory traffic that the generated code removes.
+  An associated type `Coef::Plain` for the value under a tape value: associated type
+  defaults are not stable, and every implementation of `Coef` would have to name it; the
+  hidden function takes the kernel as a type with two generic methods instead. Calling the
+  existing kernels for the adjoints where the algebra has them: 90 to 97 of a hundred do
+  (below), through sign changes and projections that differ per kernel; the transposed
+  program needs no case analysis and is proved the same way for every kernel.
+
+## ADR-071: Beyond the tape as built: rules for solvers, checkpoints, coloured Hessians, lanes (a proposal)
+*Status: proposed (Phase 15, WP7). Design only: nothing here is built. Each piece is sized on
+the derivatives ADR-066 put in class 3 and on the ports' own loops and solves.*
+
+* **What the tape of ADR-068 lacks.** It records scalar operations (and, in ADR-070's
+  experiment, a kernel as one call), so a factorization inside a function is recorded
+  operation by operation, a time loop grows the tape without bound, a whole Hessian is a
+  sweep per input (ADR-072) whatever its pattern, and a lane type is not a value type it
+  knows. Four extensions, each independent of the others.
+
+### 1. Solvers by their implicit rules
+
+* **A rule is one call with its own pullback, and the call is built.** ADR-070's experiment
+  put it on the tape: beside the entries (two derivatives, three operands, unchanged) a list
+  of *calls*, each a function pointer, a run of plain values in a side list and the entry
+  numbers of its inputs; the outputs are leaves, and a marker entry after them (the third
+  operand `u32::MAX − 1`) is where the sweep, coming from the end, meets the call: every
+  later use of the outputs has been swept, so their adjoints are complete. The sweep's
+  inner loop makes the one comparison it already made for `GUARDED`. No allocation per
+  call. ADR-070 keeps a kernel's inputs in the side list; a solver's rule keeps there what
+  its pullback needs: the solution, and the factors it would otherwise compute again.
+* **The public form**: none at first. The rules are written in gax-core beside the solvers
+  and reached as ADR-070's kernels are, through `Coef::RECORDS_CALLS` and an `if const` at
+  the head of the solver, so `f32` and `f64` code is what it is today, bit for bit. A
+  solver's inputs are not an array of a size known to the type, so the hidden function
+  beside `Coef::recorded_call` takes slices. A public `tape::rule` follows when a port
+  needs a rule of its own (a fixed-point iteration, a root find).
+* **Which functions get one**, with the rule:
+
+  | function | value | pullback of `x̄` (one call) | replaces |
+  |---|---|---|---|
+  | a map's `solve`, `SparseMap::solve_direct`, `SparseLu::solve`, `BlockLu`'s | `x = A⁻¹ b` | `λ = A⁻ᵀ x̄` with the factors kept in the side list; `b̄ += λ`, `Ā −= λ ⊗ x` on the cells `A` has | the factorization's operations, `O(fill)` |
+  | `SparseMap::cg`, `solve`, `lsqr` (iterative) | `x ≈ A⁻¹ b` | the same, the transposed solve by the same iteration to the same tolerance | every iteration, and a derivative of the iteration instead of the solution's |
+  | `lstsq` at full column rank | `x = A⁺ b` | `λ = (AᵀA)⁻¹ x̄`; `b̄ += A λ`, `Ā += (b − A x) ⊗ λ − (A λ) ⊗ x` | the QR or the normal equations |
+  | `inverse` of a map or of a kind by LU (`matrix inverse;`) | `Y = A⁻¹` | `Ā −= Yᵀ Ȳ Yᵀ` | the LU's operations |
+  | `eigh` of a map (Jacobi) | `A = U Λ Uᵀ` | `Ā = U (diag(λ̄) + F ∘ (Uᵀ Ū)) Uᵀ`, `F_ij = 1 / (λ_j − λ_i)`, zero on the diagonal | the Jacobi sweeps |
+
+  `exp` and `log` get none. In up to 5D they are closed forms of straight-line code, the
+  size of a few kernels (the camera's misfit, an exponential and thirty points, records
+  3 166 operations in all), and above that ADR-035's closed form is an `eigh` of a small
+  matrix plus straight-line code: its rule comes with `eigh`'s. The solves by type of ADR-017 (a 3 × 3 or 6 × 6 closed form) get none either:
+  they are the size of one kernel.
+* **What a rule must say.** `eigh`'s rule divides by differences of eigenvalues: at a
+  repeated eigenvalue the derivative of the vectors does not exist (that of a function of
+  the whole eigenspace does), and the rule has to say what it returns there and its test
+  has to cover it; the recorded Jacobi sweeps return the derivative of the rotations they
+  happened to take. An iterative solve's
+  rule is exact for the solution and accurate to the solver's tolerance, where the
+  recorded iteration is exact for the iterate: stated in numerics.md with the tier of the
+  solver. A rule's `Ā` is written only on the cells the map has (a `SparseMap`'s
+  couplings), so the cost of the pullback is one transposed solve and one pass over the
+  cells.
+* **Checked** as law T is: over `Fp` for the direct solves (the rule against the recorded
+  elimination, exactly), against jets within the bound otherwise.
+
+* **Sized on the ports.** One function among them has a solve inside a derivative of many
+  inputs: electrostriction's energy through its dipoles (ADR-066: J4, J7, J9, J11 in its
+  tests, H3 at run time). 38 inputs; the response couples every pair of the 19 dipoles, so
+  the factorization is a dense 38 × 38 LU: `38³ / 3`, about 18 000 multiply-subtract pairs,
+  two entries each.
+  * As built (ADR-072, measured in the port's tests): one evaluation records 54 234
+    operations, 2.2 MB, of which the elimination is by that count about two thirds. The
+    gradient is one sweep, 0.38 to 0.40 ms (2.65 to 2.78 ms on jets, 19 evaluations); the
+    Hessian 38 sweeps, 21.6 to 22.0 ms (77.6 to 81.7 ms on jets of jets, 190 evaluations).
+    The port's own chain rule at run time (one factorization, 38 solves, `−Jᵀ R⁻¹ J`) takes
+    0.60 to 0.64 ms for the Hessian: 35 times less than the tape's.
+  * With the rule (an estimate, not built): the elimination's entries become 38 outputs and
+    a call, the tape shrinks to about a third, the factorization runs on plain numbers
+    (where it vectorizes) and the sweep does one transposed solve of 38 unknowns and one
+    pass over the 361 cells. That is a gradient and a Hessian column about three times
+    cheaper, so a Hessian of about 7 ms: still ten times the port's by hand, because the
+    tape factors once per column and the hand-written rule once in all. The rule that
+    closes that gap is the second-order one (the Hessian of an energy at a solved
+    equilibrium is `−Jᵀ R⁻¹ J` plus the explicit part), which is a function of its own,
+    `field::hessian_through(solve)`, and not an entry of the tape.
+
+  The other solves inside differentiated functions are of one small kind and stay as they
+  are: `geometry_multiview`'s 4 × 4 quadric solve per landmark (12 inputs; what hurts
+  there is the second-order jet of 169 numbers on a 256 MiB stack, which `tape::hvp`
+  removes: twelve sweeps on `Var<Dual<f64, 1>>`), freeform's 4 × 4 moment solve (3
+  inputs, by hand), `surfaces_developability`'s 3 × 3 `eigh` per vertex (a sum of local
+  terms: ADR-067's tool, jets through `eigh`). So: the rule for the direct solves first,
+  when electrostriction is ported again; `lstsq`, `inverse` and `eigh` have no caller
+  among the ports and wait for one.
+
+### 2. Long time loops
+
+* **Growth.** The tape grows by the operations of a step, 32 bytes each in `f64`, and the
+  sweep needs the whole record. The ports' integrators, none of
+  which is differentiated today (ADR-066), with the multiplications of a step counted from
+  their kernels (estimates: a motor product 48, a sandwich about 40, a 6 × 6 map 36):
+
+  | port | state | a step records (est.) | steps | the whole run on the tape |
+  |---|---|---|---|---|
+  | `mechanics_tippe_top` (one body, RK4) | 14 numbers | 1 000 entries, 32 kB | 40 000 | 1.3 GB |
+  | `mechanics_xpbd` (10 links, RK4 and projections) | 140 | 16 000 entries, 0.5 MB | 600 | 300 MB |
+  | `mechanics_elastica` (29 pieces) | 406 | 45 000 entries, 1.4 MB | 2 800 | 4 GB |
+  | `mechanics_rattleback` (RKMK4) | 11 | 1 500 entries, 48 kB | 500 | 24 MB |
+
+  Three of the four overrun the default capacity of 256 MiB.
+* **Checkpoints.** `tape::rollout(step, x0, steps, every)`: the forward pass runs on plain
+  values and keeps every `every`-th state; the reverse pass takes the segments from the
+  last to the first, records one (`every` steps on the tape), sweeps it with the adjoint of
+  its end state as the seed (`pullback` is that operation already), and clears the tape.
+  Memory is `steps / every` states plus one segment's tape, time is two forward passes and
+  one sweep. The two terms balance at `every ≈ √(steps · state / step's record)`:
+  for the tippe top every 12 steps, 3 300 states (0.4 MB) and a segment of 0.4 MB instead
+  of 1.3 GB; for the elastica every 3 steps or, to save states, every 50: 56 states
+  (0.2 MB) and a segment of 70 MB. The binomial schedule of Griewank and Walther (revolve)
+  gets `log steps` memory for `log steps` times the time, and is not needed at these
+  sizes. The parameters of the step (a stiffness,
+  a control) are inputs of every segment and their adjoints add up over the segments.
+* **The step's signature** is `Fn(S<T>, &P<T>) -> S<T>` generic over `T: Real`, as every
+  differentiated function is; a state is a kind, a field, or a tuple of them through a
+  small trait (`Variable` of ADR-069 has the two functions it needs, to and from
+  coefficients).
+* **An implicit step** (a solve per step) takes section 1's rule inside the segment.
+
+### 3. Sparse Hessians that are not sums of local terms
+
+* **When.** `hessian_of_sum` (ADR-067) is the tool when the function is a sum of local
+  terms. A function coupled through something global but sparse in its second derivative
+  (a constraint eliminated by a solve gives a dense Hessian and does not qualify; a
+  staggered stencil, a term through a per-site `eigh`, a mesh energy written as one loop
+  over a half-edge structure instead of as terms) has a sparse Hessian whose pattern is
+  known and whose terms are not at hand.
+* **Colouring `field::hessian`'s sweeps.** `field::hessian` (ADR-072) takes a sweep per
+  input, each 0.9 of a `field::hvp`, which costs 1.4 to 1.7 gradients (H4). Columns that share no row may share a product: colour the sites so that
+  two sites of one colour are never both coupled to a third (a distance-two colouring of
+  the pattern's graph; for a symmetric matrix a star colouring needs fewer), apply the
+  Hessian to the sum of the basis steps of one colour, and read each column's blocks off
+  the rows only it reaches. `colours · A::N` products instead of `n · A::N`.
+  `field::hessian_in(f, &x, &pattern)` with `pattern: &SparseMap<_>` or a list of pairs
+  returns ADR-067's `SparseMap` layout. The colouring is greedy in the order of the sites
+  (largest degree first as an option), deterministic, `O(couplings · degree)`.
+* **The pattern** is the caller's, or found once: a tape of `Fp` values run at a random
+  point gives the pattern exactly with probability `1 − 1/p` per cell (the dependency of
+  each gradient coefficient on each input, by the sweeps of `jacobian` over the recorded
+  gradient): the "which sites does the function read" that ADR-067 left to the tape.
+
+* **Sized on the ports: no caller.** Their second derivatives of more than ten inputs are
+  dense (electrostriction through its solve, 38 inputs; `geometry_multiview`, 12 and 18),
+  sums of local terms (`mechanics_hanging_chain`, `surfaces_weighted_dual`'s barrier rows,
+  koebe's `JᵀJ` from a sparse Jacobian: ADR-067) or never formed (`geometry_odometry`
+  solves its pose graph by conjugate gradients on Hessian-vector products, which
+  `field::hvp` is). On the chain of 512 sites, taken as if its terms were not at hand:
+  three colours of sites, nine sweeps of 61 µs, 0.55 ms, against 103 µs for
+  `hessian_of_sum`, 84 ms for `field::hessian` as built (1 536 sweeps) and 3.49 s for
+  `hessian_forward`: the colouring costs five to six assembled Hessians, does not grow with
+  the field, and is 150 times less than the sweeps it replaces. Worth building when a port
+  has such a function; until then `field::hessian`'s docs name `hessian_of_sum` for the
+  sums, and `field::hvp` serves the matrix-free solvers.
+
+### 4. Lanes and batches
+
+* **A tape of lanes, not lanes of tapes.** `Var<f64x4>`: the entry holds lanes of
+  derivatives and one set of operand numbers, so the control flow and the record are
+  shared and the sweep runs on lanes: four functions for the bookkeeping of one. It needs
+  `Recorded` for the lane types of `wide` (two more lines of the macro each, behind the
+  `wide` feature, the tape's thread-locals in gax where the feature lives or the macro
+  exported hidden) and nothing else: `select_lt` on lanes is a blend and records the
+  blend's derivatives (`da` = the mask as ones and zeros), where the scalar `select_lt`
+  returns a handle. The guard for infinite derivatives is already written with
+  `select_lt`. Entries are 80 bytes for `f64x4` (two lanes of four and three numbers),
+  20 bytes a lane-operation against 32.
+* **`gax::batch`** (structure-of-arrays kernels over slices) computes on lanes inside and
+  has plain slices outside: a batch kernel on tape values is the lane tape above when the
+  whole function is batched, and otherwise one rule per batch call (section 1's
+  mechanism) whose pullback is the batch kernel's adjoint: that is ADR-070's generated
+  adjoint at batch width, and waits for it.
+
+* **Sized on the ports: no caller.** No port uses lanes; they spread work over threads
+  (`par_map`, freeform's bands of 64 samples), and a tape per thread serves that already.
+  No test combines lanes with jets either: the sentence in `jet`'s docs that
+  `Dual<f64x4, N>` differentiates four problems at once has no check (a finding for
+  TODO.md, whatever becomes of the tape). The lane tape is a day's work and waits for a
+  batch of problems that wants reverse mode: many camera fits at once would be one.
+
+### 5. If the generated adjoints gain
+
+ADR-070 measured them: 5.6 and 12 times on chains of products, 1.4 times on the camera's
+misfit, for a module 1.6 to 2.3 times larger and a build 1.2 to 2.6 times longer.
+
+* **Declared in a standard algebra as it is, it does not pay.** Every user of `pga3d`
+  would compile 2.5 MB more of source (its ten kinds declared alone build in 4 s without
+  the statement and in 10 s with it) for a gain the ports' functions do not see: the nearest to a deep one
+  built of kernels is the camera's misfit, a third products and sandwiches of values and
+  two thirds everything else.
+* **What would change that**, by what the rest of the camera's record consists of: the
+  maps applied (`of`: a matrix on a vector, the same transposition as a product), the
+  sandwiches of maps (a call per slot entry, as the products with open slots are), the
+  unary operations and casts folded into the neighbouring call, and `exp` and `log` by
+  their closed forms' programs (straight-line code with square roots and divisions: the
+  sweep needs the rules of those instructions, which `reverse_sweep` refuses today). With
+  those the camera's misfit would be calls end to end, and the estimate from the chain's
+  ratio is 5 times, not 1.4. Until that is built and measured the estimate is only that.
+* **A feature, not a statement of the spec.** The price is paid at compile time by users
+  who never record, so the choice belongs to the user of the algebra and not to its spec:
+  a cargo feature of `gax` (`adjoint-kernels`, off by default) that adds the statement to
+  the standard specs when they are generated, as `batch` and `check-units` gate what they
+  add. `gax-regen --check` then has two outputs per algebra to keep.
+* **Before that**: the bound of numerics.md through a call (the adjoint generated a second
+  time on absolute values, or the bound stated per kernel from its program, which the
+  generator already computes for the forward kernels), and law T generated with the
+  feature on, so that every kernel's call is checked against the jets as every kernel's
+  record is today.
+* **Sized on the ports.** The six derivatives of class 3 (ADR-066) are electrostriction's
+  five (dominated by its solve: section 1's rule, not kernels) and the Riccati port's
+  costate sweep over nine steps of 3 × 3 maps, written by hand. None is a chain of
+  products of versors. So: not now; the experiment stays behind its statement, and the
+  first piece worth building is `of` as a call, measured on the camera's misfit.
+
+## ADR-072: A field's plain derivatives are reverse mode (the gate of Phase 15)
+*Status: built (Phase 15, after WP5). It changes `field::gradient` and `field::hessian`: the
+names, the method and the last bits. Decided by the owner's word at the gate: "backwards
+compatibility is not important, ending up with the best library is".*
+
+* **The problem.** After WP2 and WP3 a function of a field had three gradients:
+  `field::gradient` (ADR-046: jets, one evaluation of the function per site),
+  `field::gradient_of_sum` (ADR-067) and `tape::field_gradient` (ADR-068). The plain name
+  was the slow one from eight sites on (66 times slower at 512), and a caller who took the
+  obvious function got the answer at the worst price. The gate's first proposal kept it so,
+  for the sake of its callers and its bits (ADR-068).
+* **Chosen: the plain name is the method that suits the shape.** A field is the case of
+  many inputs, so:
+  * `field::gradient(f, &x)` is reverse mode: `f` recorded once on the tape, one sweep
+    back (what `tape::field_gradient` was). `field::try_gradient` returns a full tape as
+    an error.
+  * `field::hessian(f, &x)` is new: one forward-over-reverse sweep per coefficient of the
+    field (`Var<Dual<T, 1>>`), a column each, into the same sparse map of the blocks that
+    are not zero. The blocks above the diagonal are the transposes of those below, and the
+    diagonal blocks' lower halves of their upper ones, so the map is symmetric to the last
+    bit (the columns agree with their transposes only within rounding).
+  * `field::hvp(f, &x, &v)` is the Hessian applied to a field of steps
+    (`tape::field_hvp`).
+  * `field::gradient_forward` and `field::hessian_forward` are the jets' versions under
+    the name of their method: over every coefficient type (lanes, complex numbers, the
+    tracer's symbols; the tape has `f32`, `f64`, `Strict` and `Fp`), nestable, without a
+    tape and its capacity, the reference of laws T and U, and the faster ones on a field
+    of a few sites.
+  * A value of one small kind keeps the reverse choice: `jet::gradient` is forward and
+    right up to about 27 inputs, `tape::gradient` is beside it (ADR-068).
+  All derivatives of a field are in `gax::field`; `gax::tape` keeps the functions of a
+  value, the type `Var` and the tape's settings. A function written generic over `Real`
+  runs under each without a change, so a caller that passed such a function compiles as it
+  was and takes the new method (electrostriction's tests did).
+* **What a caller gives up with the plain name**, and gets back with `_forward`: the
+  coefficient types without a tape; nesting on one tape (a `field::gradient` inside a
+  function that `field::gradient` differentiates panics with a message that says so); a
+  memory bound (the tape is limited in bytes, 256 MiB by default, and a function that
+  overruns it panics with the size and the three ways out); and the last bits.
+* **A bug it found: a recorded zero compared equal to the constant zero.** `Var` was equal
+  to another when their values were. The sparse factorization skips entries that compare
+  equal to zero, so on the tape it dropped every entry that is zero at the point and not
+  nearby, with its derivative. Electrostriction's energy through its dipole solve has such
+  entries (sites on an axis): the tape's gradient was off by `1.2e-4` where the gradient is
+  zero to `4e-16`, and the port's test of that caught it the moment `field::gradient`
+  became the tape. Jets do not have the problem: their equality compares the derivatives
+  too. `Var` is now equal to another only as the same entry or as two constants, which is
+  the jets' equality as far as a tape can know it (law T, with a test through
+  `SparseMap::solve_direct` that fails without it). The sentence of ADR-068 that every
+  solver runs on the tape unchanged was not checked before; it is now, for the direct
+  solve.
+* **Measured** (performance.md, "A field's Hessian on the tape"). On the bench's
+  chain, three repeats: the gradient on the tape meets the jets' at 8 sites (24 inputs) and
+  is 4.2 times faster at 32, 16 at 128 and 65 at 512 (35.6 µs against 2.33 ms). The Hessian
+  by a sweep per input is 0.72 of the jets' speed at 8 sites and then faster: 2.6 times at
+  32, 10.7 at 128, 41 at 512 (84 ms against 3.49 s); each sweep is 0.9 of a `field::hvp`.
+  Where the terms are at hand `hessian_of_sum` is 13 to 820 times faster still (103 µs at
+  512), so the docs of both point there first. Electrostriction's energy through its dense
+  solve, 38 inputs: the gradient 0.38 to 0.40 ms against 2.65 to 2.78 ms forward, the
+  Hessian 21.6 to 22.0 ms against 77.6 to 81.7 ms.
+* **Checks.** Law T: `field::hessian` is `field::hessian_forward` cell for cell, exactly
+  over `Fp`; in `f64` the same cells within rounding and symmetric bit for bit; through a
+  solver that skips zeros. Law U's reference is the forward pair, by name. The ports:
+  electrostriction's nine tests pass on the new functions unchanged; the hanging chain's
+  reference and the minimizer's tests name the forward ones where their expected numbers
+  were made with them.
+* **Names in the earlier records.** ADR-066 to ADR-069, the hypotheses H1 to H5 and the
+  first tables of performance.md's "Derivatives of many inputs" were written before this:
+  where they say `field::gradient` and `field::hessian` they mean the jets' (now
+  `_forward`), `tape::field_gradient` is now `field::gradient`, and `tape::field_hvp`
+  `field::hvp`.
+* **Considered.** Keeping the names and pointing to the new functions in the docs (the
+  first proposal): the obvious call stays the slow one, and the docs are read after the
+  profile. One function that picks the method by the size of the field: a closure has one
+  coefficient type, so the choice cannot be made behind one signature. Keeping
+  `tape::field_gradient` as a second name: two names for one function. Dropping the forward
+  versions: they are the reference, the only path for lanes and symbols, and faster on
+  small fields. Averaging a column with its transpose for symmetry: it costs arithmetic and
+  over `Fp` a division; taking the upper triangle is exact and free.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
@@ -3918,7 +4319,10 @@ their conditions are in performance.md, "High dimensions (Phase 14)".
 ### Phase 15
 
 Stated before the work (`.claude/briefs/phase-15.md`), with what was measured. Timings and
-their conditions are in performance.md, "Derivatives of many inputs".
+their conditions are in performance.md, "Derivatives of many inputs". The rows name the
+functions as they were when measured: since ADR-072 the `field::gradient` and
+`field::hessian` of H2, H3 and H5 are `field::gradient_forward` and
+`field::hessian_forward`, and `tape::field_gradient` is `field::gradient`.
 
 | # | hypothesis | verdict | evidence / decision |
 |---|---|---|---|
@@ -3928,3 +4332,4 @@ their conditions are in performance.md, "Derivatives of many inputs".
 | H4 | A Hessian on a step, forward over reverse, costs under 3 tape gradients | **confirmed** | ADR-068. 1.35 on the camera's misfit, 1.64 to 1.68 on the chain; reverse over forward 3.15 |
 | H5, first half | A minimizer in gax reproduces freeform's step for step and reaches scipy's minima | **confirmed** | ADR-069, `gax::minimize`. Freeform's iteration transcribed against it: the same steps, bit for bit without fused multiply-adds and within `7.5e-13` with them. scipy's L-BFGS-B on a quadratic form, a curved valley and a chain: the same minima (states to `1e-8`), in 0.95 to 1.06 of its iterations and 1.01 to 1.18 of its evaluations |
 | H5, second half | Freeform with its forces from WP2 or WP3 is at most 2 times slower per time step | **refuted: 3.2 times by the tape, 35 by sums of terms** | Measured in the port (performance.md, "The ports"): 6.3 ms a step with the stress by hand, 20.2 to 20.6 ms with `tape::field_gradient` per band of samples, 225 ms with `gradient_of_sum` (a sample reads all 36 controls, so its jets run 108 directions). The port keeps its stress, which is two geometric terms (the adjoint's adjugate and the cofactor) and reads well; the tape's gradient of the energy alone is a test of it at `1e-13`. What would win here is the chain rule through the nine coefficients of the local deformation, which gax has no function for (TODO.md, findings of WP5) |
+| H6 | Generated adjoint kernels are at least 3 times faster than the tape through the same kernels and record 5 times fewer bytes; in a non-degenerate algebra the adjoint of a product is a product that exists already, with a reverse | **confirmed in time where the function is kernels (5.6 and 12 times), the bytes 4.3 and 11.8 times; refuted on the camera's misfit (1.4 times in both). The second half holds for the geometric product, not for every product** | ADR-070, behind `adjoint kernels;`, adopted nowhere. A chain of a thousand motor products: 92.8 µs for 521 µs, 0.90 MB for 3.84 MB; of CGA3D's even versors: 282 µs for 3.40 ms, 1.73 MB for 20.5 MB; the camera's misfit 13.1 µs for 18.4 µs (the calls replace 35 of a hundred entries). The price: the module 1.6 (PGA3D) to 2.3 times (CGA3D) larger, a build 1.2 to 2.6 times longer. Of two adjoints per product, a product of the algebra read through a pairing (signs, complements, a projection) computes 1 452 of 1 490 in VGA3D, 1 600 of 1 778 in CGA3D and 2 436 of 2 630 in PGA3D; of the geometric product's 200 of 200, 230 of 242 and 368 of 374 |

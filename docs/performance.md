@@ -1067,3 +1067,85 @@ commits: `8a3a9ca`, `415880f`, `d904e95`, `521f7f7`.
 * Freeform's potential runs its bands on threads it starts at every evaluation, so every
   evaluation allocates its tapes anew (the tape is per thread); the 3.2 includes that.
 
+### A field's Hessian on the tape (ADR-072)
+
+After the gate `field::gradient` and `field::hessian` are the tape's, and the jets' are
+`field::gradient_forward` and `field::hessian_forward`. (The tables above keep the names of
+their commit: their `field::gradient` and `field::hessian` are the forward ones, and their
+`tape::field_gradient` and `tape::field_hvp` are today's `field::gradient` and
+`field::hvp`.) The chain of `benches/derivatives.rs` again, every method in the one binary:
+commit `13aa734`, three repeats, the 1-minute load 1.41, 1.28 and 1.38 at their starts and
+1.89, 1.84 and 2.04 at their ends (a desktop session; the bench itself is one of it).
+
+| sites (inputs) | energy | `field::gradient` (tape) | `gradient_forward` (jets) | forward / tape |
+|---|---|---|---|---|
+| 8 (24) | 15 ns (14.9 to 15.2) | 586 ns (542 to 667) | 626 ns (619 to 634) | 1.08 (0.94 to 1.15) |
+| 32 (96) | 72.9 ns (72.4 to 73.4) | 2.23 µs (2.17 to 2.3) | 9.32 µs (9.29 to 9.34) | 4.19 (4.04 to 4.29) |
+| 128 (384) | 316 ns (316 to 317) | 8.89 µs (8.83 to 9) | 146 µs (146 to 147) | 16.5 (16.4 to 16.5) |
+| 512 (1536) | 1.3 µs (1.29 to 1.31) | 35.6 µs (35.4 to 35.8) | 2.33 ms (2.32 to 2.35) | 65.5 (65.1 to 66.3) |
+
+| sites (inputs) | `field::hessian` (tape, a sweep per input) | `hessian_forward` (jets of jets) | forward / tape | `hessian_of_sum` (the terms at hand) | tape / assembled | a sweep / `field::hvp` |
+|---|---|---|---|---|---|---|
+| 8 (24) | 20.5 µs (20.1 to 20.9) | 14.7 µs (14.7 to 14.7) | 0.72 (0.70 to 0.73) | 1.6 µs (1.58 to 1.63) | 12.8 (12.3 to 13.2) | 0.90 (0.83 to 0.96) |
+| 32 (96) | 331 µs (325 to 334) | 864 µs (858 to 869) | 2.61 (2.59 to 2.64) | 6.36 µs (6.29 to 6.46) | 52.0 (51.3 to 53.0) | 0.92 (0.91 to 0.93) |
+| 128 (384) | 5.18 ms (5.13 to 5.22) | 55.5 ms (54.7 to 56.6) | 10.7 (10.5 to 10.9) | 25.6 µs (25.3 to 26.1) | 202 (197 to 205) | 0.89 (0.88 to 0.90) |
+| 512 (1536) | 84.4 ms (83.1 to 85.8) | 3.49 s (3.46 to 3.53) | 41.4 (41.0 to 42.0) | 103 µs (100 to 105) | 821 (804 to 842) | 0.90 (0.89 to 0.92) |
+
+* The gradient: the tape and the jets meet at 8 sites (24 inputs), and the tape's cost per
+  input stays where it is (23 to 24 ns) while the jets' grows with the field.
+* The Hessian: a recording and a sweep per input, each 0.9 of a `field::hvp` (which is
+  60.8 µs at 512 sites, 1.7 gradients). The jets of jets are faster at
+  8 sites (1.4 times) and slower from about a dozen: 2.6 times at 32, 41 times at 512.
+* Where the terms are at hand `hessian_of_sum` does not grow with the field and is 13 to
+  820 times faster than the tape's columns: `field::hessian` is for the function that is
+  not a sum of local terms, or whose terms nobody has written apart.
+* On electrostriction's energy through its dense solve (38 inputs, in the port's test
+  binary, release, three runs): the gradient 0.38 to 0.40 ms on the tape and 2.65 to
+  2.78 ms forward; the Hessian 21.6 to 22.0 ms and 77.6 to 81.7 ms; the chain rule the port
+  writes by hand (one factorization, 38 solves) 0.60 to 0.64 ms; one recording is 54 234
+  operations, 2.2 MB.
+
+### Adjoint kernels (ADR-070, an experiment)
+
+`benches/adjoint_kernels.rs`: the tape's gradient with every multiplication of a kernel recorded
+(`tape`) and with a product or a sandwich of values as one call whose adjoint is generated
+code (`calls`, the statement `adjoint kernels;`). PGA3D's kinds and CGA3D's even part are
+declared twice in the binary, without the statement and with it, and each function is
+written once for both. Hypothesis H6. The working tree after `13aa734` (the commit of this
+section), three repeats, the 1-minute load 1.27, 1.43 and 1.17 at their starts and 1.69,
+1.17 and 1.04 at their ends.
+
+| function | value | tape | calls | tape / calls | tape / value | calls / value | recorded: tape | calls | bytes: tape | calls | bytes, tape / calls |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| a camera's misfit, 6 inputs | 184 ns (183 to 185) | 18.4 µs (18.4 to 18.5) | 13.1 µs (13.1 to 13.2) | 1.40 (1.40 to 1.41) | 100 (100 to 101) | 71.5 (70.8 to 72.0) | 3 184 | 2 074 | 127 360 | 88 000 | 1.45 |
+| eight cameras' misfit, 48 inputs | 1.47 µs (1.46 to 1.48) | 148 µs (148 to 149) | 105 µs (105 to 105) | 1.41 (1.41 to 1.42) | 101 (100 to 102) | 71.6 (71.0 to 72.0) | 25 417 | 16 537 | 1 016 680 | 701 800 | 1.45 |
+| a thousand PGA3D motors' product, 8 000 inputs | 6.15 µs (6.15 to 6.15) | 521 µs (520 to 521) | 92.8 µs (92.2 to 93.2) | 5.61 (5.59 to 5.65) | 84.7 (84.6 to 84.8) | 15.1 (15.0 to 15.2) | 95 928 | 17 007 | 3 837 120 | 896 064 | 4.28 |
+| a thousand CGA3D even versors' product, 16 000 inputs | 35.8 µs (35.7 to 35.9) | 3.4 ms (3.38 to 3.44) | 282 µs (281 to 282) | 12.1 (12.0 to 12.2) | 95.1 (94.6 to 95.8) | 7.87 (7.84 to 7.88) | 511 536 | 33 015 | 20 461 440 | 1 728 192 | 11.84 |
+
+* **A chain of products is where it gains**: every operation but the last sum is inside a
+  call. A PGA3D motor product is 88 entries on the tape and 9 as a call (8 outputs and the
+  call), 5.6 times faster for the whole gradient; a product of CGA3D's even versors (16
+  coefficients, 256 multiplications) is 496 entries or 17, 12 times faster. The gradient
+  then costs 15 and 8 values where the tape's costs 85 and 95.
+* **In bytes** the PGA3D chain is 4.3 times smaller, not 9.8: a call keeps its sixteen
+  inputs' values and entry numbers beside the entries (192 bytes), and the entries are 40
+  bytes with the sweep's adjoint. The CGA3D chain is 11.8 times smaller.
+* **The camera's misfit gains 1.4 times**, in time and in bytes: the calls (the sandwiches
+  of values and the larger products) replace 35 of a hundred of its entries; the exponential, the
+  sandwiches of maps, the maps applied to the points, the division by the weight and the
+  distances are recorded as before.
+* **The price.** The module of the standard PGA3D with the statement is 6.54 MB of source
+  for 4.08 MB (1.60 times: 506 of its 1 315 products and 176 of its 196 sandwiches get an
+  adjoint), CGA3D's 13.20 MB for 5.72 MB (2.31 times: 577 of 889 and 87 of 88);
+  generating PGA3D's takes 1.0 s for 0.2 s (a debug build of the generator, the second
+  emission in one process; CGA3D's 10.7 s after 11.7 s for the first, so its share is
+  inside what the generator caches). A binary that declares the algebra, takes one
+  gradient through a product and prints it, built three times each (rustc 1.99.0, four
+  jobs, the load 1.0 to 4.1):
+
+  | the algebra declared | debug, without | with | release, without | with |
+  |---|---|---|---|---|
+  | PGA3D's ten kinds | 3.9 s (3.88 and 3.88; a first build with the dependencies left out) | 10.0 s (9.91 to 10.05) | 4.2 s (4.09 to 4.40) | 9.5 s (9.28 to 9.85) |
+  | CGA3D's even part (five kinds) | 14.0 s (13.97 to 14.05) | 17.5 s (17.34 to 17.59) | 13.2 s (12.97 to 13.52) | 15.6 s (15.28 to 15.87) |
+
+  2.6 and 2.3 times the build for PGA3D, 1.25 and 1.2 times for CGA3D's even part.

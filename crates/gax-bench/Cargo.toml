@@ -56,5 +56,9 @@ harness = false
 name = "derivatives"
 harness = false
 
+[[bench]]
+name = "adjoint_kernels"
+harness = false
+
 [lints]
 workspace = true

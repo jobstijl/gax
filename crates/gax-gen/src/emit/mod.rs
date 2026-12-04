@@ -13,6 +13,7 @@ mod sandwich;
 pub(crate) use kinds::hodge_map;
 pub use kinds::{complement_pairs, reciprocal_frame};
 pub use oracle_tests::emit_tests;
+pub(crate) use products::product_kernel;
 
 use crate::spec::{AlgebraSpec, KindSpec};
 use crate::table::{BinOp, UnOp};
@@ -52,6 +53,8 @@ pub struct Stats {
     /// The kinds whose geometric product with itself has a scheme of fewer multiplications
     /// for the coefficient types it is for (`schemes;`, ADR-065).
     pub schemes: Vec<String>,
+    /// The kernels with a generated adjoint (`adjoint kernels;`, ADR-070).
+    pub adjoints: Vec<crate::adjoints::AdjointStat>,
     /// Every generated unary impl: `(op, kind, output)`.
     pub unary: Vec<(UnOp, String, String)>,
     /// Every sandwich kernel.

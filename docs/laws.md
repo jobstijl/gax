@@ -531,7 +531,7 @@ Generated per algebra from the kinds that have a Hodge dual (ADR-009, amended 20
 * [sym] On blades of complementary grades, `a ^ b == (a & b) I`, with `I` the product of the
   basis vectors (metric free), in the algebras with a pseudoscalar kind.
 
-### T. Reverse mode is forward mode (`tape_derivatives`, `tests/tape.rs`)
+### T. Reverse mode is forward mode (`tape_derivatives`, `tests/tape.rs`, `tests/adjoint_kernels.rs`)
 
 The tape of ADR-068 (`gax::tape`) and the jets of ADR-043 compute the same derivative. For a
 polynomial kernel that is an identity of polynomials, and it is checked exactly; for the
@@ -546,11 +546,29 @@ functions of `Real` it holds up to the rounding of two different orders of summa
   to a uniform step, equals the derivative along the step that a jet `Dual<Fp, 1>` carries;
   the values are equal as well. Two different gradients agree on a uniform step with
   probability `1/p`.
-* [sample] `tape::gradient`, `jacobian` (by rows), `pullback`, `gradient_array`,
-  `field_gradient` and the second derivatives `hvp` and `field_hvp` equal `jet::gradient`,
-  `jet::jacobian`, `field::gradient` and `field::hessian` applied to the step, exactly over
-  `ℤ/p`, on a polynomial of a twist and on a field of planes (`exact_over_the_prime_field`,
-  `fields_exactly`).
+* [sample] `tape::gradient`, `jacobian` (by rows), `pullback`, `gradient_array`, the
+  field's `field::gradient` and the second derivatives `tape::hvp` and `field::hvp` equal
+  `jet::gradient`, `jet::jacobian`, `field::gradient_forward` and `field::hessian_forward`
+  applied to the step, exactly over `ℤ/p`, on a polynomial of a twist and on a field of
+  planes (`exact_over_the_prime_field`, `fields_exactly`).
+* [sample] `field::hessian`, a forward-over-reverse sweep per coefficient of the field, is
+  `field::hessian_forward`, cell for cell, exactly over `ℤ/p` (`fields_exactly`); in `f64`
+  it has the same cells within rounding and is symmetric to the last bit
+  (`the_hessian_by_columns_in_floats`).
+* [prop] A recorded number is not the constant of its value: through a sparse direct solve
+  whose cells are zero at the point and not nearby, which a factorization skips where they
+  compare equal to zero, the tape's gradient and Hessian are the forward ones
+  (`through_a_solver_that_skips_zeros`; with equality by value alone the gradient is wrong
+  and the test fails). `Var`'s equality is the jets': equal values and equal derivatives,
+  which the tape can only know of one entry or of two constants.
+* [sample] With the statement `adjoint kernels;` (ADR-070, an experiment that no standard
+  algebra declares), where a product or a sandwich of values is one call of the tape with a
+  generated adjoint: the tape's gradient, the rows of its Jacobian and its second
+  derivatives are those without the statement and the jets', exactly over `ℤ/p`, through
+  products of five operations, sandwiches by plain and `Unit` versors, even and odd, and a
+  map with an open slot, in PGA3D and in the even part of CGA3D declared again
+  (`tests/adjoint_kernels.rs`). Each adjoint is the transpose of its kernel's polynomials, proved
+  when it is generated (`gax_gen::adjoints`).
 * [prop] In `f64`, on a misfit through `exp`, sandwiches, a square root and a quotient: the
   value has the jets' bits, and the gradient is within the stated bound of the jets'
   (`within_the_bound_in_floats`). `Strict` values have the bits of the plain ones and are
@@ -570,7 +588,7 @@ functions of `Real` it holds up to the rounding of two different orders of summa
 For a function of a field that is a sum of local terms (ADR-067):
 
 * [sample] `field::gradient_of_sum` and `hessian_of_sum` (and `hessian_of_sum_by_columns`)
-  equal `field::gradient` and `field::hessian` of the summed function, exactly over `ℤ/p`
+  equal `field::gradient_forward` and `field::hessian_forward` of the summed function, exactly over `ℤ/p`
   for polynomial terms, and [prop] within `64 ε` of the terms' sizes in `f64`.
 * [sample] The Hessian's cells are the pairs of sites that share a term, whatever the values
   (a block that is zero is kept); a term that reads a site twice adds its derivatives along

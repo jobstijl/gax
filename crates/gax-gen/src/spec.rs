@@ -105,6 +105,9 @@ pub struct AlgebraSpec {
     /// `schemes;`: which coefficient types take a scheme of fewer multiplications for the
     /// products that have one (ADR-065).
     pub schemes: Schemes,
+    /// `adjoint kernels;`: a product or a sandwich called on tape values is one entry of the
+    /// tape, with a generated adjoint (ADR-070, an experiment).
+    pub adjoint_kernels: bool,
 }
 
 /// Which coefficient types take a scheme of fewer multiplications, for the products of an
@@ -311,6 +314,7 @@ impl AlgebraSpec {
         let mut matrix_inverse = false;
         let mut matrix_products = MatrixProducts::Off;
         let mut schemes = Schemes::Off;
+        let mut adjoint_kernels = false;
         while let Some(tok) = p.next() {
             let Tok::Ident(word) = tok else {
                 return Err(AlgebraError(format!(
@@ -460,6 +464,16 @@ impl AlgebraSpec {
                     };
                     p.expect_punct(';')?;
                 }
+                // `adjoint kernels;`: one tape entry per kernel call (ADR-070).
+                "adjoint" => {
+                    if !p.eat_ident("kernels") {
+                        return Err(AlgebraError(
+                            "`adjoint`: only `adjoint kernels;` is known".into(),
+                        ));
+                    }
+                    p.expect_punct(';')?;
+                    adjoint_kernels = true;
+                }
                 other => return Err(AlgebraError(format!("unknown declaration `{other}`"))),
             }
         }
@@ -601,6 +615,7 @@ impl AlgebraSpec {
             matrix_inverse,
             matrix_products,
             schemes,
+            adjoint_kernels,
         })
     }
 
@@ -717,6 +732,10 @@ mod tests {
             Schemes::Always
         );
         assert!(parse("schemes never;").is_err());
+        assert!(!plain.adjoint_kernels);
+        assert!(parse("adjoint kernels;").expect("parse").adjoint_kernels);
+        assert!(parse("adjoint;").is_err());
+        assert!(parse("adjoint products;").is_err());
     }
 
     /// A `part` is never chosen as a result type, even where it is the smallest kind that fits.

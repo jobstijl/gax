@@ -176,9 +176,9 @@ where
 /// An energy that is a sum of local terms (the springs of a string, the elements of a mesh)
 /// has a sparse Hessian that [`hessian_of_sum`](super::hessian_of_sum) assembles term by
 /// term, at a cost that does not grow with the field: take that where it applies. On a field
-/// of fewer than about sixteen sites, or over a coefficient type without a tape,
-/// [`hessian_forward`] is the faster one (docs/performance.md, "Derivatives of many
-/// inputs").
+/// of fewer than about a dozen sites of three coefficients, or over a coefficient type
+/// without a tape, [`hessian_forward`] is the faster one (docs/performance.md, "A field's
+/// Hessian on the tape").
 ///
 /// ```
 /// use gax::field::{hessian, Field};
@@ -340,8 +340,9 @@ where
 ///
 /// It runs over every coefficient type and without a tape, as [`gradient_forward`] does, and
 /// is the reference the other Hessians are checked against. It suits small fields: below
-/// about sixteen sites it is the faster one, and on a chain of 512 sites [`hessian`] is
-/// some forty times faster (docs/performance.md, "Derivatives of many inputs").
+/// about a dozen sites of three coefficients it is the faster one, and on a chain of 512
+/// sites [`hessian`] is 41 times faster (docs/performance.md, "A field's Hessian on the
+/// tape").
 ///
 /// ```
 /// use gax::field::{hessian_forward, Field};
