@@ -103,6 +103,7 @@ the bound `A: Slots<Cat<B> = A>`. Don't add it: it only holds when `B` is `()`.
 Composition is filling a slot with a map:
 
 ```rust
+use gax::ApproxEq;
 use gax::pga3d::{Motor, Point};
 
 let t = Motor::translation(Point::direction(1.0, 0.0, 0.0));
@@ -110,9 +111,7 @@ let axis = Point::xyz(1.0, 0.0, 0.0) & Point::xyz(1.0, 0.0, 1.0); // a vertical 
 let r = Motor::rotation(axis, 0.3);
 let move_then_turn: Point<(Point,)> = (r >> Point::slot()).of(t >> Point::slot());
 let p = Point::xyz(0.0, 1.0, 0.0);
-let [a, b, c] = move_then_turn.of(p).to_euclidean();
-let [x, y, z] = (r >> (t >> p)).to_euclidean();
-assert!((a - x).abs() < 1e-6 && (b - y).abs() < 1e-6 && (c - z).abs() < 1e-6);
+assert!(move_then_turn.of(p).approx_eq(&(r >> (t >> p)), 1e-6)); // the same point
 ```
 
 Binding a smaller kind embeds it, and composing a smaller kind's slot into a larger slot narrows
@@ -255,14 +254,14 @@ the reflection in `a` followed by the reflection in `b`. Its square root is the 
 carries `a` onto `b`, and the same holds for lines and points:
 
 ```rust
+use gax::ApproxEq;
 use gax::pga3d::{Motor, Point};
 
 let (p, q, r) = (Point::xyz(0.0, 0.0, 0.0), Point::xyz(1.0, 0.0, 0.0), Point::xyz(0.0, 1.0, 0.0));
 let m = Motor::between(p & q, p & r); // the x axis onto the y axis: a quarter turn about z
 let t = Motor::between(p, q);         // the translation from p to q
-let [x, y, _]: [f64; 3] = (m >> q).to_euclidean();
-assert!(x.abs() < 1e-12 && (y - 1.0).abs() < 1e-12);
-assert_eq!((t >> p).to_euclidean(), [1.0, 0.0, 0.0]);
+assert!((m >> q).approx_eq(&r, 1e-12)); // q, on the x axis, lands on r
+assert_eq!(t >> p, q);
 ```
 
 For unit elements, `(b / a).sqrt()` is the same motor, as the formula reads. `Motor::between`
@@ -922,8 +921,7 @@ through it, because that is what the product structure says. A unit versor conve
 `widen()`, where the conversion keeps `x ~x = 1`:
 
 ```rust
-use gax::{pga2d, pga3d};
-use gax::Unit;
+use gax::{ApproxEq, Unit, pga2d, pga3d};
 
 let m2 = pga2d::Motor::<(), f64>::rotation(pga2d::Point::xy(1.0, 0.0), 0.5);
 let m3: Unit<pga3d::Motor<(), f64>> = m2.widen(); // a turn about the vertical line through (1, 0)
@@ -932,7 +930,7 @@ let p = pga2d::Point::xy(0.0, 2.0);
 // point is.
 let a: pga3d::intrinsic::Line<(), f64> = (m2 >> p).into();
 let b = m3 >> pga3d::intrinsic::Line::from(p);
-assert!(a.c.iter().zip(b.c).all(|(x, y)| (x - y).abs() < 1e-12));
+assert!(a.approx_eq(&b, 1e-12));
 ```
 
 The impls are generic over slots, so a map converts too, and `pga3d::intrinsic::Line::from(pga2d::Point::slot())`
@@ -941,7 +939,7 @@ is the conversion itself as a map. Maps may also go between algebras of your cho
 `z`, from PGA3D points to PGA2D points, composed with a motion of space, is one matrix:
 
 ```rust
-use gax::{pga2d, pga3d};
+use gax::{ApproxEq, pga2d, pga3d};
 
 let drop_z = pga2d::Point::<(pga3d::Point,), f64>::from_images([
     pga2d::Point::new(1.0, 0.0, 0.0), // e032 (x) to x
@@ -951,8 +949,8 @@ let drop_z = pga2d::Point::<(pga3d::Point,), f64>::from_images([
 ]);
 let m = pga3d::Motor::<(), f64>::translation(pga3d::Point::direction(1.0, 2.0, 3.0));
 let view: pga2d::Point<(pga3d::Point,), f64> = drop_z.of(m >> pga3d::Point::slot());
-let [x, y] = view.of(pga3d::Point::xyz(0.5, 0.5, 9.0)).to_euclidean();
-assert!((x - 1.5).abs() < 1e-12 && (y - 2.5).abs() < 1e-12);
+let seen = view.of(pga3d::Point::xyz(0.5, 0.5, 9.0));
+assert!(seen.approx_eq(&pga2d::Point::xy(1.5, 2.5), 1e-12));
 ```
 
 What is not a homomorphism is spelled out as a function: a Euclidean point as a CGA round
@@ -1143,7 +1141,7 @@ representation and uses the fast path where there is one (ADR-044):
 
 ```rust
 use gax::pga3d::{Forque, Line, PrincipalInertia};
-use gax::SquareLinearMap;
+use gax::{ApproxEq, SquareLinearMap};
 
 /// The twist a momentum gives the body, for any representation of its inertia: from momenta
 /// (intrinsic lines, `Forque`) to twists (extrinsic, `Line`).
@@ -1155,7 +1153,7 @@ let body = PrincipalInertia::new(2.0, [0.5, 0.75, 1.0]);
 let f = Forque::from_coeffs([1.0, 0.0, -1.0, 0.5, 0.25, 2.0]);
 let fast = twist(body, f); // four reciprocals and six products
 let dense = twist(body.to_dense(), f); // LU on the 6 × 6
-assert!((fast - dense).c.iter().all(|x| x.abs() < 1e-15));
+assert!(fast.abs_diff_eq(&dense, 1e-15));
 
 // It binds into dense maps and forms as they are, with no `to_dense()`:
 let energy = Line::slot() & body.of(Line::slot()); // the kinetic energy form, Scalar <- (Line, Line)
@@ -1235,8 +1233,8 @@ let (d2, grad) = gradient_array(
     |[a, tx]: [D; 2]| {
         let m = Motor::translation(Point::direction(tx, c(0.0), c(0.0)))
             * Motor::rotation_about(Point::direction(c(0.0), c(0.0), c(1.0)), a);
-        let [x, y, z] = (m >> Point::xyz(c(1.0), c(0.0), c(0.0))).to_euclidean();
-        (x - c(1.0)) * (x - c(1.0)) + (y - c(1.0)) * (y - c(1.0)) + z * z
+        let moved = m >> Point::xyz(c(1.0), c(0.0), c(0.0));
+        (moved - Point::xyz(c(1.0), c(1.0), c(0.0))).ideal_norm_squared()
     },
     [0.0, 0.0],
 );
@@ -1433,13 +1431,13 @@ nalgebra's `coords`), translations `[x, y, z]`, and matrices column-major `[[T; 
 `from_cols_array_2d`, nalgebra's storage, WGSL's `mat4x4`):
 
 ```rust
+use gax::ApproxEq;
 use gax::pga3d::{Motor, Point, Rotor};
 
 let h = std::f64::consts::FRAC_PI_4;
 let q = [0.0, 0.0, h.sin(), h.cos()]; // a quarter turn about z
 let m = Motor::from_rotation_translation(q, [1.0, 2.0, 3.0]); // rotate, then translate
-let [x, y, _] = (m >> Point::xyz(1.0, 0.0, 0.0)).to_euclidean();
-assert!((x - 1.0).abs() < 1e-12 && (y - 3.0).abs() < 1e-12);
+assert!((m >> Point::xyz(1.0, 0.0, 0.0)).approx_eq(&Point::xyz(1.0, 3.0, 3.0), 1e-12));
 
 let (q2, t) = m.to_rotation_translation(); // back (q up to its sign)
 let cols = m.to_matrix(); // cols[3] is the translation
