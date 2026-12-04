@@ -501,6 +501,55 @@ where
     (out, fits)
 }
 
+/// Law T: whether the tape's derivative of a function of `x` is the jets', exactly, over
+/// `ℤ/p`. The function's coefficients are summed with uniform weights to a scalar; the tape's
+/// gradient of it, applied to a uniform step, must be the derivative along that step that a
+/// jet carries, and the values must agree. Two different gradients agree on a uniform step
+/// with probability `1/p`, and two different outputs under uniform weights likewise.
+pub fn tape_agrees<X, P, Q>(
+    rng: &mut FieldRng,
+    x: X,
+    on_tape: impl FnOnce(<X::Kind as Kind>::Mv<(), gax::tape::Var<F>>) -> P,
+    on_jets: impl FnOnce(<X::Kind as Kind>::Mv<(), gax::jet::Dual<F, 1>>) -> Q,
+) -> bool
+where
+    X: Extensor<Slots = (), Coef = F>,
+    P: Extensor<Coef = gax::tape::Var<F>>,
+    Q: Extensor<Coef = gax::jet::Dual<F, 1>>,
+{
+    use gax::jet::Dual;
+    use gax::tape::Var;
+    let seed = rng.next().get();
+    let step: X = random_field(rng);
+    let (value, slope) = gax::tape::gradient(
+        |x| {
+            let mut weights = FieldRng(seed);
+            flat(&on_tape(x))
+                .into_iter()
+                .fold(Var::<F>::zero(), |sum, y| {
+                    sum + y * Var::from(weights.next())
+                })
+        },
+        x,
+    );
+    let lifted = Extensor::from_coeffs(<X::Kind as Kind>::arr_zip(
+        x.coeffs(),
+        step.coeffs(),
+        |&c, &along| Dual::new(c, [along]),
+    ));
+    let mut weights = FieldRng(seed);
+    let total = flat(&on_jets(lifted))
+        .into_iter()
+        .fold(Dual::<F, 1>::zero(), |sum, y| {
+            sum + y * Dual::constant(weights.next())
+        });
+    let along = flat(&slope)
+        .into_iter()
+        .zip(flat(&step))
+        .fold(F::zero(), |sum, (g, v)| sum + g * v);
+    value == total.re && along == total.du[0]
+}
+
 /// An exact unit versor of kind `$bv` over `ℤ/p`: the product of `$count` unit vectors, the
 /// basis vector at `$pos` reflected in uniform random vectors (law L over a prime field).
 macro_rules! sample_versor_field {
@@ -835,6 +884,96 @@ macro_rules! law_suite {
                         concat!("mod p: sampled Unit<", stringify!($wv), "> ", stringify!($wm), " ", stringify!($wa), " ", stringify!($wb)),
                     );
                 }
+            })();)*
+        }
+
+        /// T: reverse mode against forward mode. The tape's derivative of every product,
+        /// sandwich, cast and unary operation of the algebra is the jets', exactly, over
+        /// `ℤ/p` with uniform arguments (docs/laws.md, law T; `law_suite::tape_agrees`):
+        /// with respect to each argument in turn.
+        #[test]
+        #[allow(clippy::redundant_closure_call)] // each block is a closure call, to bound the stack frame
+        #[allow(unused_imports, unused_mut, unused_variables)] // an algebra without such lists
+        fn tape_derivatives() {
+            use gax::jet::Dual;
+            use gax::tape::Var;
+            use law_suite::{F, FieldRng, random_field, tape_agrees};
+            let mut rng = FieldRng(0x7a9e_0015_d1ff);
+            $((|| {
+                let name = concat!("tape: ", stringify!($pm), " of ", stringify!($pa), " and ", stringify!($pb));
+                let (a, b): ($pa<(), F>, $pb<(), F>) = (random_field(&mut rng), random_field(&mut rng));
+                law(
+                    tape_agrees(
+                        &mut rng,
+                        a,
+                        |a| gax::$ptr::$pm(a, b.map_coefs(Var::from)),
+                        |a| gax::$ptr::$pm(a, b.map_coefs(Dual::constant)),
+                    ),
+                    name,
+                );
+                law(
+                    tape_agrees(
+                        &mut rng,
+                        b,
+                        |b| gax::$ptr::$pm(a.map_coefs(Var::from), b),
+                        |b| gax::$ptr::$pm(a.map_coefs(Dual::constant), b),
+                    ),
+                    name,
+                );
+            })();)*
+            $((|| {
+                let name = concat!("tape: ", stringify!($um), " of ", stringify!($ua));
+                let x: $ua<(), F> = random_field(&mut rng);
+                law(tape_agrees(&mut rng, x, |x| gax::$utr::$um(x), |x| gax::$utr::$um(x)), name);
+            })();)*
+            $((|| {
+                let name = concat!("tape: ", stringify!($pv), " >> ", stringify!($px));
+                let (v, x): ($pv<(), F>, $px<(), F>) = (random_field(&mut rng), random_field(&mut rng));
+                law(
+                    tape_agrees(
+                        &mut rng,
+                        v,
+                        |v| v >> x.map_coefs(Var::from),
+                        |v| v >> x.map_coefs(Dual::constant),
+                    ),
+                    name,
+                );
+                law(
+                    tape_agrees(
+                        &mut rng,
+                        x,
+                        |x| v.map_coefs(Var::from) >> x,
+                        |x| v.map_coefs(Dual::constant) >> x,
+                    ),
+                    name,
+                );
+            })();)*
+            $((|| {
+                let name = concat!("tape: Unit<", stringify!($sv), "> >> ", stringify!($sx));
+                let (v, x): ($sv<(), F>, $sx<(), F>) = (random_field(&mut rng), random_field(&mut rng));
+                law(
+                    tape_agrees(
+                        &mut rng,
+                        v,
+                        |v| Unit::new_unchecked(v) >> x.map_coefs(Var::from),
+                        |v| Unit::new_unchecked(v) >> x.map_coefs(Dual::constant),
+                    ),
+                    name,
+                );
+                law(
+                    tape_agrees(
+                        &mut rng,
+                        x,
+                        |x| Unit::new_unchecked(v.map_coefs(Var::from)) >> x,
+                        |x| Unit::new_unchecked(v.map_coefs(Dual::constant)) >> x,
+                    ),
+                    name,
+                );
+            })();)*
+            $((|| {
+                let name = concat!("tape: cast ", stringify!($ca), " to ", stringify!($cb));
+                let x: $ca<(), F> = random_field(&mut rng);
+                law(tape_agrees(&mut rng, x, |x| x.cast::<$cb>(), |x| x.cast::<$cb>()), name);
             })();)*
         }
 

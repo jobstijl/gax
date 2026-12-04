@@ -74,6 +74,8 @@ pub mod slots;
 pub mod strict;
 mod study;
 pub mod subalgebra;
+#[cfg(feature = "std")]
+pub mod tape;
 pub mod trace;
 pub mod transpose;
 pub mod unit;
