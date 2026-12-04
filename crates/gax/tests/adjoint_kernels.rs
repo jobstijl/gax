@@ -244,11 +244,32 @@ fn exactly_in_cga() {
     }
 }
 
+/// The 26 inputs in `f64`, the two motors unit: a rotor of unit norm (a Pythagorean quadruple
+/// over its length) times a translator. `carried` takes a sandwich by their product as a
+/// `Unit`, which `check-units` holds to `u ~u = 1` for floats, for jets and on the tape. Over
+/// the prime field nothing is checked and the inputs are any numbers: the kernel is a
+/// polynomial there, unit or not.
+fn float_inputs() -> [f64; 26] {
+    use pga::{Motor, Rotor, Translator};
+    let mut x: [f64; 26] = core::array::from_fn(|k| 0.3 * number(k) + 0.1);
+    let turns = [
+        [1.0, 2.0, 2.0, 4.0].map(|c| c / 5.0),
+        [2.0, 4.0, 5.0, 6.0].map(|c| c / 9.0),
+    ];
+    for (k, turn) in turns.into_iter().enumerate() {
+        let at = 8 * k;
+        let shift = Translator::<(), f64>::from_coeffs([1.0, x[at + 4], x[at + 5], x[at + 6]]);
+        let motor: Motor = Rotor::<(), f64>::from_coeffs(turn) * shift;
+        x[at..at + 8].copy_from_slice(&motor.c);
+    }
+    x
+}
+
 /// In `f64`: the value's bits are the kernel's own, the gradients agree within the rounding
 /// of their sums, and the types that do not record compute what they computed.
 #[test]
 fn in_floats() {
-    let x: [f64; 26] = core::array::from_fn(|k| 0.3 * number(k) + 0.1);
+    let x = float_inputs();
     let (value, with) = tape::gradient_array(calls::polynomial, x);
     let (plain_value, without) = tape::gradient_array(plain::polynomial, x);
     assert_eq!(value, plain_value);
