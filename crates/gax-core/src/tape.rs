@@ -1235,10 +1235,11 @@ mod tests {
 
     #[test]
     fn a_product_rule() {
-        let (y, g) = gradient_array(|[a, b]| a * b + a.sin(), [2.0f64, 3.0]);
-        assert_eq!(y, 6.0 + 2f64.sin());
-        assert_eq!(g, [3.0 + 2f64.cos(), 2.0]);
-        // Two inputs, a product, a sine and a sum.
+        // Exact in every part (Miri gives the transcendental functions other last bits).
+        let (y, g) = gradient_array(|[a, b]| a * b + a.sqrt(), [4.0f64, 3.0]);
+        assert_eq!(y, 14.0);
+        assert_eq!(g, [3.25, 4.0]);
+        // Two inputs, a product, a root and a sum.
         assert_eq!(usage::<f64>().operations, 5);
         assert_eq!(usage::<f64>().bytes, 5 * 40);
     }

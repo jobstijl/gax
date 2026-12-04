@@ -1251,6 +1251,99 @@ derivative with respect to a multivector, `∂_X F = Σ e^J ∂_J F` (for a vect
 calculus), with `divergence`, `curl` and `laplacian` beside it. A kind holding PGA's null `e0`
 has no such derivative. See [calculus.md](calculus.md).
 
+### Many inputs
+
+Forward mode carries one more number per coefficient for every input, so the gradient of a
+function of `n` inputs costs about `n` times the function, and its Hessian `n²` times. Two
+tools take the `n` out (ADR-067 and ADR-068; timings in performance.md, "Derivatives of many
+inputs").
+
+**A sum of local terms.** An energy of springs, triangles or hinges reads a few sites per term.
+`gax::field::gradient_of_sum` evaluates each term on jets along its own sites and adds the
+results into one field of forms, so the cost no longer depends on the size of the field.
+`hessian_of_sum` returns the second derivative as a sparse map with a block for every pair of
+sites that share a term, and `jacobian_of_terms` the sparse Jacobian of a field of residuals.
+The terms are lists of site numbers; the function gets the term's number and its sites' values:
+
+```rust
+use gax::Real;
+use gax::field::{Field, gradient_of_sum, hessian_of_sum};
+use gax::pga3d::Point;
+
+/// A spring of rest length 1 between two beads, and the weight of the first.
+fn link<T: Real>([a, b]: [Point<(), T>; 2]) -> T {
+    let stretch = (a & b).norm() - T::one();
+    stretch * stretch * T::from_f64(50.0) + a.to_euclidean()[2]
+}
+
+let beads: Field<Point> = Field::from_fn(100, |i| Point::xyz(1.1 * i as f64, 0.0, 0.0));
+let links: Vec<[usize; 2]> = (0..99).map(|i| [i, i + 1]).collect();
+
+// force: a field of forms `Scalar <- Point`; stiffness: a sparse map of `Scalar <- (Point, Point)`
+let (energy, force) = gradient_of_sum(&links, |_, ends| link(ends), &beads);
+let (same, _, stiffness) = hessian_of_sum(&links, |_, ends| link(ends), &beads);
+assert!(energy == same && force.len() == 100);
+assert_eq!(stiffness.couplings_len(), 100 + 2 * 99); // each bead with itself and its neighbours
+```
+
+For this chain the assembled gradient takes about 12 times the energy at every length, where
+`field::gradient` takes 150 times the assembled one at 512 beads. A term of more than
+`HESSIAN_TERM_MAX` (12) directions takes its Hessian with `hessian_of_sum_by_columns`. The
+terms may be given in bands and the bands summed, on threads of the caller's choosing.
+
+**Anything else of many inputs: a tape.** `gax::tape` is reverse mode. Its coefficient type
+`Var<T>` records every operation as it runs, and one sweep back over the record gives the
+derivative with respect to all inputs at once, for a small multiple of the function's cost
+whatever their number. The functions mirror the jets':
+
+```rust
+use gax::pga3d::{Line, Point};
+use gax::{ApproxEq, Real, jet, tape};
+
+fn misfit<T: Real>(b: Line<(), T>, pairs: &[(Point<(), f64>, Point<(), f64>)]) -> T {
+    let m = b.exp();
+    let mut sum = T::zero();
+    for (p, q) in pairs {
+        let [x, y, z] = (m >> p.map_coefs(T::from_f64)).to_euclidean();
+        let [u, v, w] = q.to_euclidean().map(T::from_f64);
+        sum = sum + (x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w);
+    }
+    sum
+}
+
+let truth = Line::<(), f64>::new(0.1, -0.2, 0.3, 0.5, 0.0, -0.4);
+let pairs = [Point::xyz(0.0, 0.0, 0.0), Point::xyz(1.0, 0.0, 0.0), Point::xyz(0.0, 2.0, 0.0)]
+    .map(|p| (p, truth.exp() >> p));
+let b = Line::<(), f64>::new(0.0, 0.1, 0.0, 0.2, 0.0, 0.0);
+
+let (value, gradient) = tape::gradient(|b| misfit(b, &pairs), b); // Scalar <- Line
+let (same, forward) = jet::gradient(|b| misfit(b, &pairs), b);
+assert!((value - same).abs() < 1e-12);
+assert!(gradient.approx_eq(&forward, 1e-12));
+```
+
+`tape::field_gradient` does the same for a function of a whole `Field`, `tape::jacobian` and
+`tape::pullback` for functions with more than one output, and `tape::hvp` gives a Hessian
+applied to a step (forward over reverse: `Var<Dual<T, 1>>`), which is what a Newton–Krylov or a
+trust-region method needs.
+
+Which to take:
+
+* a handful of inputs (a twist, a motor, a point): jets. At the six inputs above forward mode
+  is some ten times faster than the tape, because a jet's arithmetic vectorizes and the tape's
+  goes through memory.
+* a sum of local terms, of any size: `gradient_of_sum` and `hessian_of_sum`.
+* a coupled function of more than about thirty inputs (a solve, a long chain or a loop inside):
+  the tape.
+
+The tape is per thread and per coefficient type (`f32`, `f64`, `Strict` of them, `Fp`, and
+`Dual` of those), allocated on first use and kept. It is limited in bytes
+(`tape::set_capacity`, 256 MiB by default, 32 bytes per operation in `f64` and 8 more during
+the sweep): a function that overruns it panics with the size it reached, or returns
+`Err(TapeFull)` from the `try_` functions. A `Var` is only valid inside the call that recorded
+it; kept beyond it, its next use panics. Over `Fp` the tape's derivatives of polynomial kernels
+are exact and equal the jets' (law T).
+
 ## 16. Other math libraries
 
 Engines and physics libraries speak quaternions and matrices. gax converts to and from plain

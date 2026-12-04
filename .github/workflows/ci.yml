@@ -256,7 +256,10 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          cargo clippy --workspace --all-targets --features gax/all-algebras,gax/wide,gax/batch,gax/wgsl,gax/bytemuck 2>&1 | tee clippy.log || {
+          # Two jobs: `gax` with every algebra takes 6 GB in clippy, its unit tests 6 GB more
+          # and the `products` bench 4.7 GB; four at once do not fit the runner's 16 GB
+          # (the step was killed on 2026-12-04), two peak at 11.7 GB.
+          cargo clippy --jobs 2 --workspace --all-targets --features gax/all-algebras,gax/wide,gax/batch,gax/wgsl,gax/bytemuck 2>&1 | tee clippy.log || {
             sed 's/\x1b\[[0-9;]*m//g' clippy.log | grep -E -A8 "^error|panicked" | head -9 | sed 's/^/::error::/'
             exit 1
           }
