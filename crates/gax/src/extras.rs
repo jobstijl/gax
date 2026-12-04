@@ -308,6 +308,52 @@ mod pga3d_extras {
         }
     }
 
+    impl<T: Real, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The centroid of points: their sum, unitized. For points of weight one it is their
+        /// mean; for other weights the centre of mass, each point counted by its weight (a
+        /// direction among them shifts the result by its share). With no points, or weights
+        /// summing to zero, there is none, and the coefficients are not finite (NaN for no
+        /// points), as [`unitized`](Self::unitized) of a direction.
+        ///
+        /// ```
+        /// use gax::pga3d::Point;
+        /// let corners = [Point::xyz(0.0, 0.0, 0.0), Point::xyz(3.0, 0.0, 0.0), Point::xyz(0.0, 6.0, 3.0)];
+        /// assert_eq!(Point::centroid(corners), Point::xyz(1.0, 2.0, 1.0));
+        /// // Weights are masses: three at the origin and one at x = 4 balance at x = 1.
+        /// let (heavy, light) = (Point::<(), f64>::origin().gp(3.0), Point::xyz(4.0, 0.0, 0.0));
+        /// assert_eq!(Point::centroid([heavy, light]), Point::xyz(1.0, 0.0, 0.0));
+        /// assert!(Point::<(), f64>::centroid([]).e123().is_nan());
+        /// ```
+        #[inline]
+        pub fn centroid(points: impl IntoIterator<Item = Self>) -> Self {
+            points
+                .into_iter()
+                .fold(Self::zero(), |sum, p| sum + p)
+                .unitized()
+        }
+    }
+
+    impl<T: crate::Coef, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The affine combination `(1 − t) p + t q`: for two points of weight one the point of
+        /// weight one a fraction `t` of the way from this one to `q` (the midpoint at
+        /// `t = 0.5`, beyond `q` for `t > 1`), for two directions the direction between them.
+        /// Weights interpolate too, so points of other weights are better
+        /// [`unitized`](Self::unitized) first.
+        ///
+        /// ```
+        /// use gax::pga3d::Point;
+        /// let (p, q) = (Point::<(), f64>::xyz(1.0, 2.0, 3.0), Point::xyz(5.0, 2.0, -1.0));
+        /// assert_eq!(p.lerp(q, 0.25), Point::xyz(2.0, 2.0, 2.0));
+        /// assert_eq!((p.lerp(q, 0.0), p.lerp(q, 1.0)), (p, q));
+        /// assert_eq!(p.lerp(q, 0.5), Point::centroid([p, q]));
+        /// ```
+        #[inline]
+        #[must_use]
+        pub fn lerp(self, q: Self, t: T) -> Self {
+            self.gp(T::one() - t) + q.gp(t)
+        }
+    }
+
     impl<T: Real> Plane<(), T> {
         /// The plane at infinity, `e0`: it contains every direction, and its join with a point is
         /// the point's weight.
@@ -1120,6 +1166,52 @@ mod pga2d_extras {
 
     // Twists: in PGA2D bivectors, the blades of points, extrinsic (ADR-051): a turn about a
     // pivot, where a position is intrinsic. Named `Twist`.
+    impl<T: Real, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The centroid of points: their sum, unitized. For points of weight one it is their
+        /// mean; for other weights the centre of mass, each point counted by its weight (a
+        /// direction among them shifts the result by its share). With no points, or weights
+        /// summing to zero, there is none, and the coefficients are not finite (NaN for no
+        /// points), as [`unitized`](Self::unitized) of a direction.
+        ///
+        /// ```
+        /// use gax::pga2d::Point;
+        /// let corners = [Point::xy(0.0, 0.0), Point::xy(3.0, 0.0), Point::xy(0.0, 6.0)];
+        /// assert_eq!(Point::centroid(corners), Point::xy(1.0, 2.0));
+        /// // Weights are masses: three at the origin and one at x = 4 balance at x = 1.
+        /// let (heavy, light) = (Point::<(), f64>::origin().gp(3.0), Point::xy(4.0, 0.0));
+        /// assert_eq!(Point::centroid([heavy, light]), Point::xy(1.0, 0.0));
+        /// assert!(Point::<(), f64>::centroid([]).e12().is_nan());
+        /// ```
+        #[inline]
+        pub fn centroid(points: impl IntoIterator<Item = Self>) -> Self {
+            points
+                .into_iter()
+                .fold(Self::zero(), |sum, p| sum + p)
+                .unitized()
+        }
+    }
+
+    impl<T: crate::Coef, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The affine combination `(1 − t) p + t q`: for two points of weight one the point of
+        /// weight one a fraction `t` of the way from this one to `q` (the midpoint at
+        /// `t = 0.5`, beyond `q` for `t > 1`), for two directions the direction between them.
+        /// Weights interpolate too, so points of other weights are better
+        /// [`unitized`](Self::unitized) first.
+        ///
+        /// ```
+        /// use gax::pga2d::Point;
+        /// let (p, q) = (Point::<(), f64>::xy(1.0, 2.0), Point::xy(5.0, -2.0));
+        /// assert_eq!(p.lerp(q, 0.25), Point::xy(2.0, 1.0));
+        /// assert_eq!((p.lerp(q, 0.0), p.lerp(q, 1.0)), (p, q));
+        /// assert_eq!(p.lerp(q, 0.5), Point::centroid([p, q]));
+        /// ```
+        #[inline]
+        #[must_use]
+        pub fn lerp(self, q: Self, t: T) -> Self {
+            self.gp(T::one() - t) + q.gp(t)
+        }
+    }
+
     impl<T: Real> extrinsic::Point<(), T> {
         /// The twist (a bivector: in PGA2D, a point) of a translation at the velocity `v`, a
         /// direction of either orientation: `(B * t).exp()` is `Motor::translation(v * t)`.
@@ -2100,6 +2192,114 @@ mod sta2d_extras {
 
 #[cfg(test)]
 mod tests {
+    /// `lerp` exactly, over the prime field: the affine combination, on the line through the
+    /// two points, its weight the combination of theirs.
+    #[cfg(all(feature = "pga3d", feature = "pga2d"))]
+    #[test]
+    fn lerp_is_the_affine_combination_exactly() {
+        use crate::fp::Fp;
+        use crate::{Coef, pga2d, pga3d};
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        let mut next = move || {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            Fp::new(seed >> 3)
+        };
+        for _ in 0..20 {
+            let (p, q) = (
+                pga3d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next())),
+                pga3d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next())),
+            );
+            let t = next();
+            let r = p.lerp(q, t);
+            assert_eq!(r, p + (q - p).gp(t));
+            assert_eq!(r.e123(), (Fp::one() - t) * p.e123() + t * q.e123());
+            assert_eq!((p & q) & r, pga3d::intrinsic::Plane::zero());
+            let (p, q) = (
+                pga2d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next())),
+                pga2d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next())),
+            );
+            let r = p.lerp(q, t);
+            assert_eq!(r, p + (q - p).gp(t));
+            assert_eq!(r.e12(), (Fp::one() - t) * p.e12() + t * q.e12());
+            assert_eq!(((p & q) & r).c, [Fp::zero()]);
+        }
+    }
+
+    /// The centroid: the mean at equal weights, the centre of mass at others, moved by a
+    /// motion as its points are, and not finite where there is none.
+    #[cfg(all(feature = "pga3d", feature = "pga2d"))]
+    #[test]
+    fn the_centroid_is_the_centre_of_mass() {
+        use crate::{ApproxEq, pga2d, pga3d};
+        let points = [
+            pga3d::Point::<(), f64>::xyz(1.0, -2.0, 0.5),
+            pga3d::Point::xyz(0.25, 3.0, -1.0),
+            pga3d::Point::xyz(-2.0, 0.5, 4.0),
+            pga3d::Point::xyz(1.5, 1.5, 1.5),
+        ];
+        let mean = pga3d::Point::centroid(points);
+        assert!(mean.approx_eq(&pga3d::Point::xyz(0.1875, 0.75, 1.25), 1e-15));
+        // Weights are masses, of either sign in all: Σ mᵢ xᵢ / Σ mᵢ.
+        let masses = [2.0, 0.5, -1.0, 3.0];
+        let weighted = pga3d::Point::centroid(points.iter().zip(masses).map(|(p, m)| p.gp(m)));
+        let total: f64 = masses.iter().sum();
+        let by_hand: [f64; 3] = core::array::from_fn(|k| {
+            (points.iter().zip(masses))
+                .map(|(p, m)| m * p.to_euclidean()[k])
+                .sum::<f64>()
+                / total
+        });
+        assert!(weighted.approx_eq(
+            &pga3d::Point::xyz(by_hand[0], by_hand[1], by_hand[2]),
+            1e-15
+        ));
+        assert!((weighted.e123() - 1.0).abs() < 1e-15);
+        // A rigid motion moves the centroid with the points; an extrinsic point's is extrinsic.
+        let m = pga3d::Motor::translation(pga3d::Point::direction(0.5, -1.0, 2.0))
+            * pga3d::Motor::rotation_about(pga3d::Point::direction(1.0, 2.0, -1.0), 0.7);
+        assert!(pga3d::Point::centroid(points.map(|p| m >> p)).approx_eq(&(m >> mean), 1e-14));
+        let meets = points.map(|p| p.with_orientation::<crate::Extrinsic>());
+        assert_eq!(pga3d::extrinsic::Point::centroid(meets).c, mean.c);
+        // No points: NaN. Weights summing to zero: not finite.
+        assert!(
+            pga3d::Point::<(), f64>::centroid([])
+                .c
+                .iter()
+                .all(|c| c.is_nan())
+        );
+        let none = pga3d::Point::centroid([points[0], -points[1]]);
+        assert!(none.c.iter().all(|c| !c.is_finite()));
+
+        let flat = [
+            pga2d::Point::<(), f64>::xy(1.0, -2.0),
+            pga2d::Point::xy(0.25, 3.0),
+            pga2d::Point::xy(-2.0, 0.5),
+            pga2d::Point::xy(1.5, 1.5),
+        ];
+        let mean = pga2d::Point::centroid(flat);
+        assert!(mean.approx_eq(&pga2d::Point::xy(0.1875, 0.75), 1e-15));
+        let weighted = pga2d::Point::centroid(flat.iter().zip(masses).map(|(p, m)| p.gp(m)));
+        let by_hand: [f64; 2] = core::array::from_fn(|k| {
+            (flat.iter().zip(masses))
+                .map(|(p, m)| m * p.to_euclidean()[k])
+                .sum::<f64>()
+                / total
+        });
+        assert!(weighted.approx_eq(&pga2d::Point::xy(by_hand[0], by_hand[1]), 1e-15));
+        let m = pga2d::Motor::rotation(pga2d::Point::xy(0.5, -1.0), 0.7);
+        assert!(pga2d::Point::centroid(flat.map(|p| m >> p)).approx_eq(&(m >> mean), 1e-14));
+        assert!(
+            pga2d::Point::<(), f64>::centroid([])
+                .c
+                .iter()
+                .all(|c| c.is_nan())
+        );
+        let none = pga2d::Point::centroid([flat[0], -flat[1]]);
+        assert!(none.c.iter().all(|c| !c.is_finite()));
+    }
+
     /// A VGA vector as a PGA point is its inclusion (ADR-057) plus `e0`, dualized, with no
     /// sign; the direction along it is the inclusion's dual, and the homomorphism's plane's
     /// normal. Back: `to_vector` and `ideal_vector`. The orientation flips, as a dual's does.
