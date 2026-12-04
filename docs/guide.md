@@ -1001,6 +1001,12 @@ in `pga3d`, `sta`, `stap`, `cga3d`, `csta`; `pga2d` in `pga3d`, `stap`; `pga3d` 
 `sta2d` in `sta`, `stap`, `csta`; `sta` in `stap`, `csta`; `cga2d` in `cga3d`, `csta`; `cga3d` in
 `csta`.
 
+A Euclidean vector as a position is the inclusion followed by the dual, and has names of its
+own: `pga3d::Point::from_vector(v)` is the point of weight one at the tip of the `vga3d` vector `v` (the
+dual of `e0` plus `v`'s `OriginPlane`), `Point::along(v)` the direction along it, and back
+`p.to_vector()` divides the weight out and `p.ideal_vector()` reads the ideal part; the same
+between `pga2d` and `vga2d`. The orientation flips, as a dual's does: a vector gives a position.
+
 ## 13. Generic over the kind
 
 The functions of section 2 are generic over the slots. They can be generic over the kind as

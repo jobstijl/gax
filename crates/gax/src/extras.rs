@@ -1575,6 +1575,152 @@ mod vga3d_extras {
     // metric).
 }
 
+// A VGA vector as a PGA point, and back (Phase 16): the inclusion of ADR-057 followed by the
+// dual, as numga places coordinates (`(vector(coordinates) + w).dual()`). The orientation
+// flips as a dual's does (ADR-051): the default vector gives the default point.
+#[cfg(all(feature = "pga3d", feature = "vga3d"))]
+mod pga3d_vga3d_extras {
+    use crate::orientation::Flip;
+    use crate::pga3d::oriented::Point;
+    use crate::vga3d::oriented::Vector;
+    use crate::{Orientation, Real};
+
+    impl<T: Real, O: Orientation> Point<(), T, O> {
+        /// The point of weight one at the tip of the vector `v` from the origin: the dual of
+        /// `e0` plus `v`'s plane through the origin (its inclusion,
+        /// `OriginPlane::from_subalgebra(v)`), so the orientation flips, and a vector (extrinsic)
+        /// gives a position (intrinsic).
+        ///
+        /// ```
+        /// use gax::{pga3d::Point, vga3d::Vector};
+        /// let v = Vector::<(), f64>::new(1.0, 2.0, 3.0);
+        /// assert_eq!(Point::from_vector(v), Point::xyz(1.0, 2.0, 3.0));
+        /// assert_eq!(Point::from_vector(v).to_vector(), v);
+        /// ```
+        #[inline]
+        pub fn from_vector(v: Vector<(), T, Flip<O>>) -> Self {
+            Self::from_coeffs([v.e1(), v.e2(), v.e3(), T::one()])
+        }
+
+        /// The direction along the vector `v`, a point at infinity (weight zero) of `v`'s
+        /// length: the dual of `v`'s plane through the origin, so the orientation flips as for
+        /// [`from_vector`](Self::from_vector). `Point::from_vector(v) + Point::along(w)` is `Point::from_vector(v + w)`.
+        ///
+        /// ```
+        /// use gax::{pga3d::{Motor, Point}, vga3d::Vector};
+        /// let v = Vector::<(), f64>::new(1.0, 2.0, 2.0);
+        /// assert_eq!(Point::along(v), Point::direction(1.0, 2.0, 2.0));
+        /// assert_eq!(Point::along(v).ideal_norm(), v.norm());
+        /// assert_eq!(Motor::translation(Point::along(v)) >> Point::origin(), Point::from_vector(v));
+        /// ```
+        #[inline]
+        pub fn along(v: Vector<(), T, Flip<O>>) -> Self {
+            Self::from_coeffs([v.e1(), v.e2(), v.e3(), T::zero()])
+        }
+
+        /// The vector from the origin to this point, the weight divided out: the inverse of
+        /// [`from_vector`](Self::from_vector), for a point of any weight but zero (not finite for a direction,
+        /// as [`to_euclidean`](Self::to_euclidean); see [`ideal_vector`](Self::ideal_vector)).
+        ///
+        /// ```
+        /// use gax::{pga3d::Point, vga3d::Vector};
+        /// let p = Point::<(), f64>::new(2.0, 4.0, 6.0, 2.0);
+        /// assert_eq!(p.to_vector(), Vector::new(1.0, 2.0, 3.0));
+        /// ```
+        #[inline]
+        pub fn to_vector(self) -> Vector<(), T, Flip<O>> {
+            let r = self.e123().recip();
+            Vector::from_coeffs([self.e032() * r, self.e013() * r, self.e021() * r])
+        }
+
+        /// The ideal part of this point as a vector, the weight ignored: for a direction the
+        /// inverse of [`along`](Self::along), and the vector whose norm is
+        /// [`ideal_norm`](Self::ideal_norm).
+        ///
+        /// ```
+        /// use gax::{pga3d::Point, vga3d::Vector};
+        /// let (p, q) = (Point::<(), f64>::xyz(1.0, 2.0, 3.0), Point::xyz(2.0, 2.0, 5.0));
+        /// assert_eq!((q - p).ideal_vector(), Vector::new(1.0, 0.0, 2.0));
+        /// ```
+        #[inline]
+        pub fn ideal_vector(self) -> Vector<(), T, Flip<O>> {
+            Vector::from_coeffs([self.e032(), self.e013(), self.e021()])
+        }
+    }
+}
+
+// The same in the plane: `pga2d` points and `vga2d` vectors.
+#[cfg(all(feature = "pga2d", feature = "vga2d"))]
+mod pga2d_vga2d_extras {
+    use crate::orientation::Flip;
+    use crate::pga2d::oriented::Point;
+    use crate::vga2d::oriented::Vector;
+    use crate::{Orientation, Real};
+
+    impl<T: Real, O: Orientation> Point<(), T, O> {
+        /// The point of weight one at the tip of the vector `v` from the origin: the dual of
+        /// `e0` plus `v`'s line through the origin (its inclusion,
+        /// `OriginLine::from_subalgebra(v)`), so the orientation flips, and a vector (extrinsic)
+        /// gives a position (intrinsic).
+        ///
+        /// ```
+        /// use gax::{pga2d::Point, vga2d::Vector};
+        /// let v = Vector::<(), f64>::new(1.0, 2.0);
+        /// assert_eq!(Point::from_vector(v), Point::xy(1.0, 2.0));
+        /// assert_eq!(Point::from_vector(v).to_vector(), v);
+        /// ```
+        #[inline]
+        pub fn from_vector(v: Vector<(), T, Flip<O>>) -> Self {
+            Self::from_coeffs([v.e1(), v.e2(), T::one()])
+        }
+
+        /// The direction along the vector `v`, a point at infinity (weight zero) of `v`'s
+        /// length: the dual of `v`'s line through the origin, so the orientation flips as for
+        /// [`from_vector`](Self::from_vector). `Point::from_vector(v) + Point::along(w)` is `Point::from_vector(v + w)`.
+        ///
+        /// ```
+        /// use gax::{pga2d::{Motor, Point}, vga2d::Vector};
+        /// let v = Vector::<(), f64>::new(3.0, 4.0);
+        /// assert_eq!(Point::along(v), Point::direction(3.0, 4.0));
+        /// assert_eq!(Point::along(v).ideal_norm(), v.norm());
+        /// assert_eq!(Motor::translation(Point::along(v)) >> Point::origin(), Point::from_vector(v));
+        /// ```
+        #[inline]
+        pub fn along(v: Vector<(), T, Flip<O>>) -> Self {
+            Self::from_coeffs([v.e1(), v.e2(), T::zero()])
+        }
+
+        /// The vector from the origin to this point, the weight divided out: the inverse of
+        /// [`from_vector`](Self::from_vector), for a point of any weight but zero (not finite for a direction,
+        /// as [`to_euclidean`](Self::to_euclidean); see [`ideal_vector`](Self::ideal_vector)).
+        ///
+        /// ```
+        /// use gax::{pga2d::Point, vga2d::Vector};
+        /// let p = Point::<(), f64>::new(2.0, 4.0, 2.0);
+        /// assert_eq!(p.to_vector(), Vector::new(1.0, 2.0));
+        /// ```
+        #[inline]
+        pub fn to_vector(self) -> Vector<(), T, Flip<O>> {
+            let r = self.e12().recip();
+            Vector::from_coeffs([self.e20() * r, self.e01() * r])
+        }
+
+        /// The ideal part of this point as a vector, the weight ignored: for a direction the
+        /// inverse of [`along`](Self::along), and the vector whose norm is
+        /// [`ideal_norm`](Self::ideal_norm).
+        ///
+        /// ```
+        /// use gax::{pga2d::Point, vga2d::Vector};
+        /// let (p, q) = (Point::<(), f64>::xy(1.0, 2.0), Point::xy(2.0, 5.0));
+        /// assert_eq!((q - p).ideal_vector(), Vector::new(1.0, 3.0));
+        /// ```
+        #[inline]
+        pub fn ideal_vector(self) -> Vector<(), T, Flip<O>> {
+            Vector::from_coeffs([self.e20(), self.e01()])
+        }
+    }
+}
+
 #[cfg(any(feature = "cga2d", feature = "cga3d"))]
 /// Conformal points: the up map from Euclidean space (quadratic, so a function rather than a
 /// homomorphism) and back, spheres, and the PGA point of a round point.
@@ -1954,6 +2100,61 @@ mod sta2d_extras {
 
 #[cfg(test)]
 mod tests {
+    /// A VGA vector as a PGA point is its inclusion (ADR-057) plus `e0`, dualized, with no
+    /// sign; the direction along it is the inclusion's dual, and the homomorphism's plane's
+    /// normal. Back: `to_vector` and `ideal_vector`. The orientation flips, as a dual's does.
+    #[cfg(all(feature = "pga3d", feature = "vga3d"))]
+    #[test]
+    #[allow(clippy::float_cmp)] // coefficients are copied: exact equality
+    fn a_vga3d_vector_is_a_pga3d_point_by_the_dual_of_its_inclusion() {
+        use crate::pga3d::{Direction, OriginPlane, Plane, Point, extrinsic};
+        use crate::vga3d;
+        let v = vga3d::Vector::<(), f64>::new(2.0, -3.0, 5.0);
+        let plane = OriginPlane::from_subalgebra(v);
+        let e0 = Plane::new(0.0, 0.0, 0.0, 1.0);
+        assert_eq!(Point::from_vector(v), (Plane::from(plane) + e0).dual());
+        let ideal: Direction = plane.dual();
+        assert_eq!(Point::along(v), Point::from(ideal));
+        // The detour through the homomorphism (a vector as the plane through the origin).
+        assert_eq!(Point::along(v), Plane::from(v).normal());
+        assert_eq!(Point::from_vector(v).to_vector(), v);
+        assert_eq!(Point::along(v).ideal_vector(), v);
+        assert_eq!(Point::from_vector(v).gp(-4.0).to_vector(), v);
+        assert_eq!(Point::from_vector(v).ideal_vector(), v);
+        // An intrinsic vector gives an extrinsic point with the same coefficients, and back.
+        let w: vga3d::intrinsic::Vector = v.with_orientation();
+        let p = extrinsic::Point::from_vector(w);
+        assert_eq!(p.c, Point::from_vector(v).c);
+        assert_eq!(extrinsic::Point::along(w).c, Point::along(v).c);
+        let back: vga3d::intrinsic::Vector = p.to_vector();
+        assert_eq!((back, p.ideal_vector()), (w, w));
+    }
+
+    #[cfg(all(feature = "pga2d", feature = "vga2d"))]
+    #[test]
+    #[allow(clippy::float_cmp)] // coefficients are copied: exact equality
+    fn a_vga2d_vector_is_a_pga2d_point_by_the_dual_of_its_inclusion() {
+        use crate::pga2d::{Direction, Line, OriginLine, Point, extrinsic};
+        use crate::vga2d;
+        let v = vga2d::Vector::<(), f64>::new(2.0, -3.0);
+        let line = OriginLine::from_subalgebra(v);
+        let e0 = Line::new(0.0, 0.0, 1.0);
+        assert_eq!(Point::from_vector(v), (Line::from(line) + e0).dual());
+        let ideal: Direction = line.dual();
+        assert_eq!(Point::along(v), Point::from(ideal));
+        assert_eq!(Point::along(v), Line::from(v).normal());
+        assert_eq!(Point::from_vector(v).to_vector(), v);
+        assert_eq!(Point::along(v).ideal_vector(), v);
+        assert_eq!(Point::from_vector(v).gp(-4.0).to_vector(), v);
+        assert_eq!(Point::from_vector(v).ideal_vector(), v);
+        let w: vga2d::intrinsic::Vector = v.with_orientation();
+        let p = extrinsic::Point::from_vector(w);
+        assert_eq!(p.c, Point::from_vector(v).c);
+        assert_eq!(extrinsic::Point::along(w).c, Point::along(v).c);
+        let back: vga2d::intrinsic::Vector = p.to_vector();
+        assert_eq!((back, p.ideal_vector()), (w, w));
+    }
+
     #[cfg(feature = "pga3d")]
     #[test]
     #[allow(clippy::float_cmp)] // the same operations in the same order: exact equality
