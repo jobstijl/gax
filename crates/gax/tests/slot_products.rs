@@ -9,12 +9,8 @@
 mod rng;
 use rng::{Draw, rng};
 
+use gax::ApproxEq;
 use gax::csta::{Bivector, Even, Vector};
-
-fn close(a: &[f64], b: &[f64]) -> bool {
-    let scale = a.iter().chain(b).fold(1.0f64, |m, x| m.max(x.abs()));
-    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-12 * scale)
-}
 
 #[test]
 fn large_slot_products_match_the_value_products() {
@@ -26,19 +22,19 @@ fn large_slot_products_match_the_value_products() {
         let v = Vector::<(), f64>::from_coeffs(core::array::from_fn(|_| rng.next_f64()));
         // One slot on either side, and a sandwich through two products.
         let left = p * Bivector::<(), f64>::slot();
-        assert!(close(&left.of(b).c, &(p * b).c));
+        assert!(left.of(b).approx_eq(&(p * b), 1e-12));
         let right = Bivector::<(), f64>::slot() * p;
-        assert!(close(&right.of(b).c, &(b * p).c));
+        assert!(right.of(b).approx_eq(&(b * p), 1e-12));
         let conj = p * Bivector::<(), f64>::slot() * p.reverse();
-        assert!(close(&conj.of(b).c, &(p * b * p.reverse()).c));
+        assert!(conj.of(b).approx_eq(&(p * b * p.reverse()), 1e-12));
         let refl = v * Bivector::<(), f64>::slot() * v;
-        assert!(close(&refl.of(b).c, &(v * b * v).c));
+        assert!(refl.of(b).approx_eq(&(v * b * v), 1e-12));
         // Two slots, first from the left operand.
         let both = Bivector::<(), f64>::slot() * Bivector::<(), f64>::slot();
-        assert!(close(&both.of(b).of(c).c, &(b * c).c));
-        assert!(!close(&both.of(b).of(c).c, &(c * b).c));
+        assert!(both.of(b).of(c).approx_eq(&(b * c), 1e-12));
+        assert!(!both.of(b).of(c).approx_eq(&(c * b), 1e-12));
         // Products of maps with maps keep both slot lists.
         let pair = (p * Bivector::<(), f64>::slot()) * (Bivector::<(), f64>::slot() * p);
-        assert!(close(&pair.of(b).of(c).c, &((p * b) * (c * p)).c));
+        assert!(pair.of(b).of(c).approx_eq(&((p * b) * (c * p)), 1e-12));
     }
 }

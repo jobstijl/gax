@@ -117,6 +117,7 @@ fn a_form_as_a_map() {
 /// maps, slots in order.
 #[test]
 fn of_both_is_the_chain() {
+    use gax::ApproxEq;
     use gax::pga3d::{Motor, Point};
     let mut rng = rng(0x00b0_7400);
     let form = Scalar::<(Line, Line), f64>::from_coeffs([core::array::from_fn(|_| {
@@ -130,9 +131,7 @@ fn of_both_is_the_chain() {
     }));
     let both: Scalar<(Point, Motor), f64> = form.of_both(p, q);
     let chain: Scalar<(Point, Motor), f64> = form.of(p).at::<1>().of(q).swap();
-    for (a, b) in both.c[0].iter().flatten().zip(chain.c[0].iter().flatten()) {
-        assert!((a - b).abs() < 1e-12);
-    }
+    assert!(both.max_abs_diff(&chain) < 1e-12);
     let (x, m) = (
         Point::<(), f64>::xyz(1.0, -2.0, 0.5),
         Motor::<(), f64>::translation(Point::direction(0.3, 0.1, 2.0)).into_inner(),

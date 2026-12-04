@@ -63,14 +63,14 @@ fn stiffness_and_inertia() -> (
     pga2d::Forque<(pga2d::Twist,)>,
     pga2d::Forque<(pga2d::Twist,)>,
 ) {
-    let mut k = pga2d::Forque::<(pga2d::Twist,)>::zero();
-    for (l, w) in [
+    let k = [
         (pga2d::Forque::new(1.0, 0.0, 0.5), 2.0),
         (pga2d::Forque::new(0.0, 1.0, -0.3), 1.0),
         (pga2d::Forque::new(0.6, 0.8, 0.2), 3.0),
-    ] {
-        k += (l * (l & pga2d::Twist::slot())).gp(w);
-    }
+    ]
+    .into_iter()
+    .map(|(l, w)| (l * (l & pga2d::Twist::slot())).gp(w))
+    .fold(pga2d::Forque::<(pga2d::Twist,)>::zero(), |a, b| a + b);
     let points = [
         pga2d::Point::xy(1.0, 0.0),
         pga2d::Point::xy(-1.0, 0.5),

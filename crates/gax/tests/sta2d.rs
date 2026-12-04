@@ -4,24 +4,20 @@
 
 #![cfg(all(feature = "sta", feature = "sta2d"))]
 
-use gax::{sta, sta2d};
-
-fn close(a: &[f64], b: &[f64]) -> bool {
-    a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-15)
-}
+use gax::{ApproxEq, sta, sta2d};
 
 #[test]
 fn boosts_are_stas() {
     let d = sta2d::Vector::new(0.6, 0.8, 0.0);
     let ours = sta::Even::from(sta2d::Even::boost(d, 0.4).into_inner());
     let theirs = sta::Even::boost(sta::Vector::new(0.6, 0.8, 0.0, 0.0), 0.4);
-    assert!(close(&ours.c, &theirs.c));
+    assert!(ours.max_abs_diff(&theirs) < 1e-15);
     // A boost moves an event as STA's does, through the homomorphism (φ(m >> x) = φ(m) >> φ(x)).
     let b = sta2d::Even::boost(d, 0.4);
     let x = sta2d::Vector::new(0.3, -0.2, 1.5);
     let moved = sta::Vector::from(b >> x);
     let want = sta::Even::boost(sta::Vector::new(0.6, 0.8, 0.0, 0.0), 0.4) >> sta::Vector::from(x);
-    assert!(close(&moved.c, &want.c));
+    assert!(moved.max_abs_diff(&want) < 1e-15);
 }
 
 #[test]

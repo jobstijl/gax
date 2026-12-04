@@ -16,25 +16,20 @@ fn xyz() -> impl Strategy<Value = [f64; 3]> {
 }
 /// A point with a weight away from zero, of either sign.
 fn point() -> impl Strategy<Value = Point<(), f64>> {
-    (xyz(), 0.3f64..2.0, any::<bool>()).prop_map(|([x, y, z], w, neg)| {
-        let w = if neg { -w } else { w };
-        Point::new(x * w, y * w, z * w, w)
-    })
+    (xyz(), 0.3f64..2.0, any::<bool>())
+        .prop_map(|([x, y, z], w, neg)| Point::xyz(x, y, z).gp(if neg { -w } else { w }))
 }
 fn plane() -> impl Strategy<Value = Plane<(), f64>> {
     prop::array::uniform4(-1.0f64..1.0)
-        .prop_filter("a normal", |c| {
-            c[0] * c[0] + c[1] * c[1] + c[2] * c[2] > 0.1
-        })
-        .prop_map(Plane::from_coeffs)
+        .prop_map(Plane::<(), f64>::from_coeffs)
+        .prop_filter("a normal", |p| p.normal().ideal_norm_squared() > 0.1)
 }
 /// A line through two points apart: a simple bivector, with any scale, intrinsic as a join
 /// (ADR-051).
 fn line() -> impl Strategy<Value = intrinsic::Line<(), f64>> {
     (point(), point())
         .prop_filter("apart", |(p, q)| {
-            let (a, b) = (p.to_euclidean(), q.to_euclidean());
-            (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>() > 0.1
+            (q.position() - p.position()).ideal_norm_squared() > 0.1
         })
         .prop_map(|(p, q)| p & q)
 }

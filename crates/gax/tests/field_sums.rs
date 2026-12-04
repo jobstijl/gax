@@ -13,7 +13,7 @@ use gax::field::{
 use gax::fp::Fp;
 use gax::jet::Dual;
 use gax::vga3d::{Scalar, Vector};
-use gax::{Coef, Real};
+use gax::{ApproxEq, Coef, Real};
 
 /// Uniform elements of `ℤ/p` (splitmix64).
 struct FieldRng(u64);
@@ -170,9 +170,10 @@ fn equal_to_the_general_derivatives_within_rounding() {
         .fold(0.0f64, |m, c| m.max(c.abs()));
     for got in [&g, &gc, &gg] {
         for (a, b) in got.iter().zip(slope.iter()) {
-            for k in 0..3 {
-                assert!(close(a.c[0][k], b.c[0][k], size), "{a:?} vs {b:?}");
-            }
+            assert!(
+                a.abs_diff_eq(&b, 64.0 * f64::EPSILON * size),
+                "{a:?} vs {b:?}"
+            );
         }
     }
     let want = dense(&curvature);

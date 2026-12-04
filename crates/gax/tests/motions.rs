@@ -15,11 +15,7 @@ use gax::motions::{Linear, Motions, Pga2d, Pga3d, Vga2d, Vga3d};
 use gax::{Extensor, Of};
 
 fn close<X: Extensor<Slots = (), Coef = f64>>(a: X, b: X, tol: f64) -> bool {
-    a.coeffs()
-        .as_ref()
-        .iter()
-        .zip(b.coeffs().as_ref())
-        .all(|(x, y)| (x - y).abs() < tol)
+    gax::ApproxEq::max_abs_diff(&a, &b) < tol
 }
 
 fn laws<G: Motions<f64>>(seed: u64, euclidean: bool) {

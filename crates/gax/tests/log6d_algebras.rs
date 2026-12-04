@@ -37,19 +37,14 @@ gax::algebra! {
     versor Even = [1, e01, e02, e03, e04, e05, e12, e13, e14, e15, e23, e24, e25, e34, e35, e45, e0123, e0124, e0125, e0134, e0135, e0145, e0234, e0235, e0245, e0345, e1234, e1235, e1245, e1345, e2345, e012345];
 }
 
-fn close(a: &[f64], b: &[f64], tol: f64) -> bool {
-    let scale = a.iter().chain(b).fold(1.0f64, |m, x| m.max(x.abs()));
-    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= tol * scale)
-}
-
 /// The same checks on each algebra, whose kinds share names; `$planes` are three disjoint basis
 /// planes (positions in `Bivector`), rotations first.
 macro_rules! log6d_checks {
     ($alg:ident, $checks:ident, $planes:expr) => {
         mod $checks {
-            use super::$alg::{Bivector, Even};
-            use super::{Draw, Rng, close, rng};
-            use gax::Unit;
+            use super::$alg::Bivector;
+            use super::{Draw, Rng, rng};
+            use gax::{ApproxEq, Unit};
 
             fn bivector(rng: &mut Rng, size: f64) -> Bivector<(), f64> {
                 Bivector::from_coeffs(core::array::from_fn(|_| size * rng.next_f64()))
@@ -64,10 +59,7 @@ macro_rules! log6d_checks {
                         let b = bivector(&mut rng, size);
                         let r = b.exp();
                         let back: Bivector<(), f64> = r.log();
-                        assert!(
-                            close(&back.c, &b.c, 1e-11),
-                            "size {size}: {back:?} vs {b:?}"
-                        );
+                        assert!(back.approx_eq(&b, 1e-11), "size {size}: {back:?} vs {b:?}");
                     }
                 }
             }
@@ -83,12 +75,12 @@ macro_rules! log6d_checks {
                     let b: Bivector<(), f64> = r.log();
                     let again = b.exp();
                     assert!(
-                        close(&again.into_inner().c, &r.into_inner().c, 1e-10),
+                        again.into_inner().approx_eq(&r.into_inner(), 1e-10),
                         "exp(log R) differs from R"
                     );
                     let b2: Bivector<(), f64> = again.log();
                     assert!(
-                        close(&b2.c, &b.c, 1e-10),
+                        b2.approx_eq(&b, 1e-10),
                         "log(exp(log R)) differs from log R"
                     );
                     checked += 1;
@@ -105,7 +97,7 @@ macro_rules! log6d_checks {
                     c[i] = 0.7;
                     let b = Bivector::from_coeffs(c);
                     let back: Bivector<(), f64> = b.exp().log();
-                    assert!(close(&back.c, &b.c, 1e-13), "plane {i}: {back:?}");
+                    assert!(back.approx_eq(&b, 1e-13), "plane {i}: {back:?}");
                     for angle in [
                         core::f64::consts::FRAC_PI_2 - 1e-6,
                         core::f64::consts::FRAC_PI_2 + 0.4,
@@ -115,10 +107,7 @@ macro_rules! log6d_checks {
                         let r = b.exp();
                         if r.into_inner().c[0].abs() < 0.5 {
                             let back: Bivector<(), f64> = r.log();
-                            assert!(
-                                close(&back.c, &b.c, 1e-12),
-                                "plane {i} at {angle}: {back:?}"
-                            );
+                            assert!(back.approx_eq(&b, 1e-12), "plane {i} at {angle}: {back:?}");
                         }
                     }
                 }
@@ -144,7 +133,7 @@ macro_rules! log6d_checks {
                         let got: Bivector<(), f64> = r.log();
                         let again = got.exp();
                         assert!(
-                            close(&again.into_inner().c, &r.into_inner().c, tol),
+                            again.into_inner().approx_eq(&r.into_inner(), tol),
                             "delta {delta}, third {third}: {got:?}"
                         );
                     }
@@ -171,7 +160,7 @@ macro_rules! log6d_checks {
                     let b = Bivector::from_coeffs(c);
                     let r = b.exp();
                     let got: Bivector<(), f64> = r.log();
-                    assert!(close(&got.c, &b.c, 1e-9), "angle {angle}: {got:?}");
+                    assert!(got.approx_eq(&b, 1e-9), "angle {angle}: {got:?}");
                 }
             }
 
@@ -181,10 +170,10 @@ macro_rules! log6d_checks {
                 for _ in 0..50 {
                     let b = bivector(&mut rng, 0.4);
                     let r = b.exp().into_inner();
-                    let r32 = Even::<(), f32>::from_coeffs(core::array::from_fn(|i| r.c[i] as f32));
+                    let r32 = r.map_coefs(|x| x as f32);
                     let got: Bivector<(), f32> = Unit::new_unchecked(r32).log();
-                    let got: [f64; 15] = core::array::from_fn(|i| f64::from(got.c[i]));
-                    assert!(close(&got, &b.c, 2e-4), "{got:?} vs {:?}", b.c);
+                    let got = got.map_coefs(f64::from);
+                    assert!(got.approx_eq(&b, 2e-4), "{got:?} vs {b:?}");
                 }
             }
         }

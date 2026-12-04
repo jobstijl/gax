@@ -9,13 +9,8 @@
 mod rng;
 use rng::{Draw, rng};
 
-use gax::Unit;
 use gax::csta::{Bivector, Even};
-
-fn close<const N: usize>(a: &[f64; N], b: &[f64; N], tol: f64) -> bool {
-    let scale = a.iter().chain(b).fold(1.0f64, |m, x| m.max(x.abs()));
-    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= tol * scale)
-}
+use gax::{ApproxEq, Unit};
 
 #[test]
 fn exp_of_log_is_the_versor() {
@@ -26,7 +21,7 @@ fn exp_of_log_is_the_versor() {
             let b: Bivector<(), f64> = r.log();
             let back = b.exp();
             assert!(
-                close(&back.into_inner().c, &r.into_inner().c, 1e-9),
+                back.into_inner().approx_eq(&r.into_inner(), 1e-9),
                 "size {size}: exp(log R) differs from R"
             );
         }
@@ -42,7 +37,7 @@ fn log_of_exp_is_the_bivector_on_the_principal_branch() {
             let b = rng.value::<Bivector<(), f64>>(size);
             let back: Bivector<(), f64> = b.exp().log();
             assert!(
-                close(&back.c, &b.c, 1e-9),
+                back.approx_eq(&b, 1e-9),
                 "size {size}: log(exp B) differs from B"
             );
         }
@@ -63,7 +58,7 @@ fn large_boosts_and_dilations() {
             let pure = Bivector::from_coeffs(c);
             let back: Bivector<(), f64> = pure.exp().log();
             assert!(
-                close(&back.c, &pure.c, 1e-9),
+                back.approx_eq(&pure, 1e-9),
                 "size {size}: log(exp B) for a boost"
             );
             for k in [0, 1, 2] {
@@ -72,7 +67,7 @@ fn large_boosts_and_dilations() {
             let r = Bivector::from_coeffs(c).exp();
             let again = r.log().exp();
             assert!(
-                close(&again.into_inner().c, &r.into_inner().c, 1e-9),
+                again.into_inner().approx_eq(&r.into_inner(), 1e-9),
                 "size {size}: exp(log R) with a rotation"
             );
         }
@@ -107,7 +102,7 @@ fn coinciding_invariants() {
     ] {
         let b = plane(&parts);
         let back: Bivector<(), f64> = b.exp().log();
-        assert!(close(&back.c, &b.c, 1e-13), "{name}: {back:?} vs {b:?}");
+        assert!(back.approx_eq(&b, 1e-13), "{name}: {back:?} vs {b:?}");
     }
 }
 
@@ -118,7 +113,7 @@ fn towards_a_half_turn() {
     for delta in [0.2, 1e-2, 1e-4, 1e-6, 1e-8] {
         let b = plane(&[("e12", core::f64::consts::FRAC_PI_2 - delta), ("e3i", 0.3)]);
         let back: Bivector<(), f64> = b.exp().log();
-        assert!(close(&back.c, &b.c, 1e-12), "half turn - {delta}");
+        assert!(back.approx_eq(&b, 1e-12), "half turn - {delta}");
     }
 }
 
@@ -148,7 +143,7 @@ fn past_a_half_turn_and_with_boosts() {
     ] {
         let b = plane(&parts);
         let back: Bivector<(), f64> = b.exp().log();
-        assert!(close(&back.c, &b.c, 1e-12), "{name}: {back:?} vs {b:?}");
+        assert!(back.approx_eq(&b, 1e-12), "{name}: {back:?} vs {b:?}");
     }
 }
 
@@ -164,7 +159,7 @@ fn every_versor() {
             let b: Bivector<(), f64> = r.log();
             let again = b.exp();
             assert!(
-                close(&again.into_inner().c, &r.into_inner().c, 1e-8),
+                again.into_inner().approx_eq(&r.into_inner(), 1e-8),
                 "size {size}: exp(log R) differs from R: {:?} vs {:?}",
                 again.into_inner().c,
                 r.into_inner().c
@@ -185,12 +180,12 @@ fn larger_versors() {
         let b: Bivector<(), f64> = r.log();
         let again = b.exp();
         assert!(
-            close(&again.into_inner().c, &r.into_inner().c, 1e-11),
+            again.into_inner().approx_eq(&r.into_inner(), 1e-11),
             "exp(log R) differs from R"
         );
         let b2: Bivector<(), f64> = again.log();
         assert!(
-            close(&b2.c, &b.c, 1e-11),
+            b2.approx_eq(&b, 1e-11),
             "log(exp(log R)) differs from log R"
         );
         checked += 1;
@@ -216,8 +211,8 @@ fn lanes_mix_the_closed_form_and_turning() {
     }));
     let got: Bivector<(), L> = Unit::new_unchecked(lanes).log();
     for (l, b) in bs.iter().enumerate() {
-        let lane: [f64; 15] = core::array::from_fn(|i| got.c[i].v[l]);
-        assert!(close(&lane, &b.c, 1e-11), "lane {l}");
+        let lane = got.map_coefs(|x| x.v[l]);
+        assert!(lane.approx_eq(b, 1e-11), "lane {l}");
     }
 }
 
@@ -240,9 +235,9 @@ fn in_f32() {
     ]));
     for b in cases {
         let r = b.exp().into_inner();
-        let r32 = Even::<(), f32>::from_coeffs(core::array::from_fn(|i| r.c[i] as f32));
+        let r32 = r.map_coefs(|x| x as f32);
         let got: Bivector<(), f32> = Unit::new_unchecked(r32).log();
-        let got: [f64; 15] = core::array::from_fn(|i| f64::from(got.c[i]));
-        assert!(close(&got, &b.c, 2e-4), "{got:?} vs {:?}", b.c);
+        let got = got.map_coefs(f64::from);
+        assert!(got.approx_eq(&b, 2e-4), "{got:?} vs {b:?}");
     }
 }

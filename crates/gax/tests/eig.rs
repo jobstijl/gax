@@ -4,7 +4,7 @@
 
 #![cfg(all(feature = "vga3d", feature = "sta", feature = "pga3d"))]
 
-use gax::Complex;
+use gax::{ApproxEq, Complex};
 
 fn close(a: Complex<f64>, b: Complex<f64>, tol: f64) -> bool {
     (a - b).abs() < tol
@@ -114,9 +114,6 @@ fn a_symmetric_map_s_eigenpairs() {
     for ((v, a), l) in vectors.iter().zip(&axes).zip(stretch) {
         let want = r >> *a;
         assert!((*v | want).s().abs() > 1.0 - 1e-12);
-        let image = m.of(*v);
-        for (x, y) in image.c.iter().zip(v.c) {
-            assert!((x - l * y).abs() < 1e-12);
-        }
+        assert!(m.of(*v).max_abs_diff(&v.gp(l)) < 1e-12);
     }
 }

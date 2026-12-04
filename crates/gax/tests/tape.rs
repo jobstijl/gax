@@ -10,7 +10,7 @@ use gax::jet::{self, Dual, Jet};
 use gax::pga3d::{Line, Motor, Plane, Point, Scalar};
 use gax::strict::Strict;
 use gax::tape::{self, Var};
-use gax::{Coef, Extensor, Real};
+use gax::{ApproxEq, Coef, Extensor, Real};
 
 /// Uniform elements of `ℤ/p` (splitmix64).
 struct FieldRng(u64);
@@ -176,20 +176,13 @@ fn through_a_solver_that_skips_zeros() {
         .fold(0.0f64, |m, c| m.max(c.abs()));
     assert!(size > 1e-3);
     for (a, b) in slope.iter().zip(forward.iter()) {
-        assert!(
-            a.c[0]
-                .iter()
-                .zip(b.c[0])
-                .all(|(p, q)| (p - q).abs() <= 1e-13 * size)
-        );
+        assert!(a.abs_diff_eq(&b, 1e-13 * size));
     }
     let (_, _, curvature) = field::hessian(settled, &x);
     let (_, _, second) = field::hessian_forward(settled, &x);
     assert_eq!(curvature.couplings_len(), second.couplings_len());
     for ((_, _, cell), (_, _, want)) in curvature.couplings().zip(second.couplings()) {
-        for (row, wanted) in cell.c[0].iter().zip(want.c[0]) {
-            assert!(row.iter().zip(wanted).all(|(p, q)| (p - q).abs() <= 1e-12));
-        }
+        assert!(cell.abs_diff_eq(&want, 1e-12));
     }
 }
 
@@ -213,12 +206,7 @@ fn the_hessian_by_columns_in_floats() {
         .flat_map(|g| g.c[0])
         .fold(0.0f64, |m, c| m.max(c.abs()));
     for (a, b) in slope.iter().zip(g2.iter()) {
-        assert!(
-            a.c[0]
-                .iter()
-                .zip(b.c[0])
-                .all(|(p, q)| (p - q).abs() <= 1e-13 * size)
-        );
+        assert!(a.abs_diff_eq(&b, 1e-13 * size));
     }
     assert_eq!(curvature.couplings_len(), forward.couplings_len());
     let largest = forward
@@ -227,13 +215,7 @@ fn the_hessian_by_columns_in_floats() {
         .fold(0.0f64, |m, c| m.max(c.abs()));
     for ((i, j, cell), (i2, j2, want)) in curvature.couplings().zip(forward.couplings()) {
         assert_eq!((i, j), (i2, j2));
-        for (row, wanted) in cell.c[0].iter().zip(want.c[0]) {
-            assert!(
-                row.iter()
-                    .zip(wanted)
-                    .all(|(p, q)| (p - q).abs() <= 1e-13 * largest)
-            );
-        }
+        assert!(cell.abs_diff_eq(&want, 1e-13 * largest));
         let mirror = curvature
             .couplings()
             .find(|&(r, c, _)| (r, c) == (j, i))

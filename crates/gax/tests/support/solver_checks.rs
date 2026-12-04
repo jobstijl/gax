@@ -39,12 +39,8 @@ macro_rules! square {
             );
             for (k, s) in sigma.iter().enumerate() {
                 let av = a.of(v[k]);
-                let res: Vec<f64> = av.c.iter().zip(u[k].c).map(|(p, q)| p - s * q).collect();
-                assert!(
-                    norm(&res) <= 1e-9 * scale,
-                    "A v{k} ≠ σ{k} u{k}: residual {}",
-                    norm(&res)
-                );
+                let res = norm(&(av - u[k].gp(*s)).c);
+                assert!(res <= 1e-9 * scale, "A v{k} ≠ σ{k} u{k}: residual {res}");
             }
             // The rest needs a well-conditioned matrix.
             let im = matrix(&inv);
@@ -56,12 +52,11 @@ macro_rules! square {
             // A non-finite right-hand side gives a non-finite solution, rightly.
             if cond < 1e8 && b.c.iter().all(|v| v.is_finite()) {
                 let tol = 1e-13 * cond;
-                let res: Vec<f64> = a.of(x).c.iter().zip(b.c).map(|(p, q)| p - q).collect();
+                let res = norm(&(a.of(x) - b).c);
                 let size = norm(&b.c).max(scale * norm(&x.c));
                 assert!(
-                    norm(&res) <= tol * size.max(1e-300),
-                    "solve: residual {} (cond {cond:.1e})",
-                    norm(&res)
+                    res <= tol * size.max(1e-300),
+                    "solve: residual {res} (cond {cond:.1e})"
                 );
                 let dd = det * inv.det();
                 assert!(
@@ -104,8 +99,7 @@ macro_rules! pseudo {
                 if b.c.iter().all(|v| v.is_finite()) {
                     let want = p.of(b);
                     let size = norm(&want.c).max(1e-300);
-                    let diff: Vec<f64> = x.c.iter().zip(want.c).map(|(u, v)| u - v).collect();
-                    assert!(norm(&diff) <= tol * size, "lstsq ≠ pinv · b");
+                    assert!(norm(&(x - want).c) <= tol * size, "lstsq ≠ pinv · b");
                 }
             }
         }

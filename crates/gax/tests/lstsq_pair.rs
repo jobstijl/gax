@@ -53,9 +53,7 @@ fn normal_equations() {
             core::array::from_fn(|_| rng.next_f64())
         }));
         let back = m.lstsq_dyad(m.of_dyad(y));
-        for (a, b) in back.c.iter().flatten().zip(y.c.iter().flatten()) {
-            assert!((a - b).abs() < 1e-10, "{a} vs {b}");
-        }
+        assert!(back.max_abs_diff(&y) < 1e-10, "{back:?} vs {y:?}");
     }
 }
 

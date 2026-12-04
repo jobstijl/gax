@@ -235,7 +235,7 @@ fn linear_elements(points: &[Vec<f64>], tops: &[Vec<usize>]) -> BTreeMap<(usize,
             let g = [g1, g2];
             let vol = area.c[0].abs() / 2.0;
             let mut out = vec![vec![vol]];
-            out.push(vec![-(g1.c[0] + g2.c[0]), -(g1.c[1] + g2.c[1])]);
+            out.push((-(g1 + g2)).c.to_vec());
             out.extend(g.iter().map(|v| vec![v.c[0], v.c[1]]));
             out
         } else {
@@ -252,7 +252,7 @@ fn linear_elements(points: &[Vec<f64>], tops: &[Vec<usize>]) -> BTreeMap<(usize,
             let g3 = ((e1 ^ e2) * inv).grade::<1>();
             let vol = cube.c[0].abs() / 6.0;
             let mut out = vec![vec![vol]];
-            out.push((0..3).map(|i| -(g1.c[i] + g2.c[i] + g3.c[i])).collect());
+            out.push((-(g1 + g2 + g3)).c.to_vec());
             out.extend([g1, g2, g3].iter().map(|v| v.c.to_vec()));
             out
         };
@@ -938,10 +938,12 @@ fn forms_read_as_multivectors() {
     assert!((one.vector(&grads) - field).norm() < 1e-12);
     // The curl of the Whitney 1-form `Σ c (λₐ ∇λ_b − λ_b ∇λₐ)` is `Σ 2 c ∇λₐ ∧ ∇λ_b`.
     let curl: Bivector<(), f64> = mesh.topology().whitney_d(1, &c, 0).bivector(&grads);
-    let mut want = Bivector::<(), f64>::zero();
-    for (e, s) in mesh.topology().simplices(1).enumerate() {
-        want += (grads[s[0]] ^ grads[s[1]]) * (2.0 * c.site(e).s());
-    }
+    let want: Bivector<(), f64> = mesh
+        .topology()
+        .simplices(1)
+        .enumerate()
+        .map(|(e, s)| (grads[s[0]] ^ grads[s[1]]) * (2.0 * c.site(e).s()))
+        .sum();
     assert!((curl - want).norm() < 1e-12);
     // The 3-form of a unit cochain on the solid is one over its volume.
     let unit = Field::from_fn(1, |_| S3::new(1.0));

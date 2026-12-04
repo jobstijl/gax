@@ -410,6 +410,7 @@ fn solve_refuses_an_indefinite_map() {
 /// the block matrix product.
 #[test]
 fn transpose_and_compose() {
+    use gax::ApproxEq;
     let a = ragged(19);
     let b = ragged(19).transpose();
     let x = Field::from_fn(19, |i| Vector::new(1.0, (i as f64).cos(), -2.0));
@@ -418,10 +419,7 @@ fn transpose_and_compose() {
     assert!((left - right).abs() < 1e-12 * left.abs().max(1.0));
     let (ab, seq) = (a.compose(&b).of(&x), a.of(&b.of(&x)));
     for (p, q) in ab.sites().iter().zip(seq.sites()) {
-        assert!(
-            (*p - *q).c.iter().all(|d| d.abs() < 1e-12),
-            "{p:?} vs {q:?}"
-        );
+        assert!(p.max_abs_diff(q) < 1e-12, "{p:?} vs {q:?}");
     }
 }
 

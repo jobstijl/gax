@@ -119,7 +119,7 @@ fn jacobian_of_a_join() {
     let plane = |x: [f64; 3]| {
         let p =
             Point::xyz(x[0], 0.0, 0.0) & Point::xyz(0.0, x[1], 0.0) & Point::xyz(0.0, 0.0, x[2]);
-        let n = (p.e1() * p.e1() + p.e2() * p.e2() + p.e3() * p.e3()).sqrt();
+        let n = p.normal().ideal_norm();
         [p.e1() / n, p.e2() / n, p.e3() / n, p.e0() / n]
     };
     let x0 = [1.0, 2.0, 0.5];
@@ -129,7 +129,7 @@ fn jacobian_of_a_join() {
             let p: intrinsic::Plane<(), Dual<f64, 3>> = Point::xyz(x[0], c(0.0), c(0.0))
                 & Point::xyz(c(0.0), x[1], c(0.0))
                 & Point::xyz(c(0.0), c(0.0), x[2]);
-            let n = (p.e1() * p.e1() + p.e2() * p.e2() + p.e3() * p.e3()).sqrt();
+            let n = p.normal().ideal_norm();
             [p.e1() / n, p.e2() / n, p.e3() / n, p.e0() / n]
         },
         x0,
@@ -280,8 +280,7 @@ fn jets_over_site_fields() {
         let q = Point::xyz(0.0, 1.0, 0.5).map_coefs(T::from_f64);
         let a = twists.site(0).exp() >> p;
         let b = twists.site(1).exp() >> q;
-        let d: [T; 3] = core::array::from_fn(|i| a.to_euclidean()[i] - b.to_euclidean()[i]);
-        d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+        (a - b).ideal_norm_squared()
     }
     let unit = |i: usize, h: f64| {
         let mut c = [0.0; 12];

@@ -277,9 +277,7 @@ pub fn top_coefficient<M: Extensor>(m: &M) -> M::Coef {
 
 /// Relative closeness of two f64 extensors (for the property tests against solvers).
 pub fn close<M: Extensor<Coef = f64>>(a: &M, b: &M, tol: f64) -> bool {
-    let (a, b) = (flat(a), flat(b));
-    let scale = a.iter().chain(&b).fold(1.0f64, |m, x| m.max(x.abs()));
-    a.iter().zip(&b).all(|(x, y)| (x - y).abs() <= tol * scale)
+    gax::ApproxEq::approx_eq(a, b, tol)
 }
 
 /// A pseudo-random f64 map or value.
