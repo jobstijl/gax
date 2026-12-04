@@ -15,18 +15,16 @@
     feature = "csta"
 ))]
 
-use gax::{Extensor, Kind, Unit};
+use gax::{ApproxEq, Extensor, Kind, Unit};
 use proptest::prelude::*;
 
 const EPS: f64 = f64::EPSILON;
 
 /// The largest coefficient difference, and the largest coefficient of either.
 fn diff<M: Extensor<Slots = (), Coef = f64>>(a: &M, b: &M) -> (f64, f64) {
+    // `max_abs_diff` keeps a NaN, which a fold with `f64::max` would drop.
+    let d = a.max_abs_diff(b);
     let (a, b) = (a.coeffs().as_ref(), b.coeffs().as_ref());
-    let d = a
-        .iter()
-        .zip(b)
-        .fold(0.0f64, |m, (x, y)| m.max((x - y).abs()));
     let s = a.iter().chain(b).fold(0.0f64, |m, x| m.max(x.abs()));
     (d, s)
 }
@@ -49,11 +47,13 @@ where
         .iter()
         .enumerate()
         .fold(0.0f64, |s, (i, c)| {
-            s.max(if blades[i] == "1" {
+            // A NaN stays the error (`f64::max` would drop it).
+            let d = if blades[i] == "1" {
                 (c - 1.0).abs()
             } else {
                 c.abs()
-            })
+            };
+            if d.is_nan() || d > s { d } else { s }
         });
     e / (scale * scale)
 }

@@ -641,7 +641,8 @@ fn the_sphere_spectrum_converges() {
             .iter()
             .zip(&exact)
             .map(|(v, e)| (v - e).abs())
-            .fold(0.0, f64::max)
+            // A NaN eigenvalue stays the error (`f64::max` would drop it).
+            .fold(0.0, |m: f64, d| if d.is_nan() || d > m { d } else { m })
     };
     let mut diagonal = Vec::new();
     let mut galerkin = Vec::new();

@@ -10,6 +10,11 @@ use gax::__private::NewtonStep;
 use gax::{Coef, Extensor, Kind, Unit};
 use law_suite::{Sym, T, fresh, reset};
 
+/// The larger of two errors, a NaN kept: `f64::max` drops one, and a NaN error would pass.
+fn worse(m: f64, d: f64) -> f64 {
+    if d.is_nan() || d > m { d } else { m }
+}
+
 /// For any `m` with a norm `n = m ~m` whose powers are self-reverse (a Study number, or a
 /// scalar plus a 4-vector in 5D), the step `r = (3 − n) m / 2` has `r ~r = n (3 − n)² / 4`
 /// exactly, whether or not `n` commutes with `m` (it does not for odd `m` in 4D, where the
@@ -69,7 +74,7 @@ fn five_d_steps_converge_quadratically() {
             n.c.iter()
                 .enumerate()
                 .map(|(i, c)| if i == 0 { (c - 1.0f64).abs() } else { c.abs() })
-                .fold(0.0f64, f64::max)
+                .fold(0.0f64, worse)
         }};
     }
     macro_rules! check {
@@ -122,7 +127,7 @@ fn newton_steps_converge_quadratically() {
         n.c.iter()
             .enumerate()
             .map(|(i, c)| if i == 0 { (c - 1.0).abs() } else { c.abs() })
-            .fold(0.0f64, f64::max)
+            .fold(0.0f64, worse)
     };
     for delta in [1e-2, 1e-4] {
         // Drift in both Study parts: scale and a pseudoscalar component.

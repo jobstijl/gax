@@ -8,6 +8,7 @@
 
 #[path = "support/rng.rs"]
 mod rng;
+use gax::ApproxEq;
 use rng::{Draw, rng};
 
 /// Newton's method with minimum-norm steps on `r(u) = 0`, `r` the components of `u ~u − 1`
@@ -73,7 +74,7 @@ macro_rules! check {
         fn $name() {
             use gax::$alg::{Multivector, $versor, $x};
             let mut rng = rng($seed);
-            let (mut checked, mut worst) = (0, 0.0f64);
+            let mut checked = 0;
             for _ in 0..60 {
                 let start: [f64; <$versor as gax::Kind>::N] =
                     core::array::from_fn(|_| rng.next_f64());
@@ -105,14 +106,13 @@ macro_rules! check {
                     }
                     let scale = full.c.iter().fold(1.0f64, |m, v| m.max(v.abs()));
                     let part: Multivector<(), f64> = typed.cast::<Multivector>();
-                    for (a, b) in part.c.iter().zip(full.c) {
-                        worst = worst.max((a - b).abs() / scale);
-                    }
+                    // Asserted per sandwich: a running `worst.max(..)` would drop a NaN.
+                    let off = part.max_abs_diff(&full) / scale;
+                    assert!(off < 1e-10, "the sandwich left its grade by {off:e}");
                 }
                 checked += 1;
             }
             assert!(checked > 20, "only {checked} projections converged");
-            assert!(worst < 1e-10, "the sandwich left its grade by {worst:e}");
         }
     };
 }

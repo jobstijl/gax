@@ -29,6 +29,10 @@ fn inf_norm<const N: usize>(a: &[[f64; N]; N]) -> f64 {
         .map(|r| r.iter().map(|x| x.abs()).sum::<f64>())
         .fold(0.0, f64::max)
 }
+/// The larger of two errors, a NaN kept: `f64::max` drops one, and a NaN error would pass.
+fn worse(m: f64, d: f64) -> f64 {
+    if d.is_nan() || d > m { d } else { m }
+}
 fn same_bits(a: f64, b: f64) -> bool {
     a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
 }
@@ -100,9 +104,7 @@ fn check_lu<const N: usize>(v: &[f64], deltas: [f64; 4]) {
         // Accuracy of the (shared) algorithm, scaled by the condition number.
         let kappa = inf_norm(m) * inf_norm(&si);
         if kappa.is_finite() && kappa < 1e15 {
-            let err = (0..N)
-                .map(|i| (sx[i] - x_true[i]).abs())
-                .fold(0.0, f64::max);
+            let err = (0..N).map(|i| (sx[i] - x_true[i]).abs()).fold(0.0, worse);
             let size = x_true.iter().fold(0.0f64, |s, x| s.max(x.abs()));
             assert!(
                 err <= 64.0 * N as f64 * EPS * kappa * size,
@@ -117,7 +119,7 @@ fn largest_entry<D, const N: usize>(m: &[[D; N]; N]) -> f64
 where
     D: gax_core::__private::division::Division<f64>,
 {
-    m.iter().flatten().fold(0.0, |s, e| s.max(e.size()))
+    m.iter().flatten().fold(0.0, |s, e| worse(s, e.size()))
 }
 
 /// The inverse is accurate to the condition: the residual `a a⁻¹ − 1`.

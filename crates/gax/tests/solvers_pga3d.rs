@@ -8,24 +8,16 @@ use gax::Unit;
 use gax::pga3d::*;
 
 fn unit_motor(rng: &mut Rng) -> Unit<Motor<(), f64>> {
-    // exp of a random bivector, written out: rotation about an axis through the origin,
-    // then a translation.
-    let (ax, ay, az) = (rng.next_f64(), rng.next_f64(), rng.next_f64());
-    let n = (ax * ax + ay * ay + az * az).sqrt().max(1e-3);
-    let angle = 2.0 * rng.next_f64();
-    let (s, c) = (angle / 2.0).sin_cos();
-    let r = Motor::new(c, s * ax / n, s * ay / n, s * az / n, 0.0, 0.0, 0.0, 0.0);
-    let t = Motor::new(
-        1.0,
-        0.0,
-        0.0,
-        0.0,
+    // A rotation about an axis through the origin, then a translation. The library normalizes
+    // the axis: dividing by `length.max(1e-3)` left a rotor that was not unit for a short draw.
+    let axis = Point::direction(rng.next_f64(), rng.next_f64(), rng.next_f64());
+    let r = Motor::rotation_about(axis, 2.0 * rng.next_f64());
+    let t = Motor::translation(Point::direction(
         rng.next_f64(),
         rng.next_f64(),
         rng.next_f64(),
-        0.0,
-    );
-    Unit::new_unchecked(t * r)
+    ));
+    t * r
 }
 
 #[test]

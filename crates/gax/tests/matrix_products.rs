@@ -29,6 +29,11 @@ use rng::{Draw, rng};
 #[path = "exact/mod.rs"]
 mod exact;
 
+/// The larger of two errors, a NaN kept: `f64::max` drops one, and a NaN error would pass.
+fn worse(m: f64, d: f64) -> f64 {
+    if d.is_nan() || d > m { d } else { m }
+}
+
 /// The sum of the magnitudes of the coefficients.
 fn norm1<const N: usize>(c: &[f64; N]) -> f64 {
     c.iter().map(|x| x.abs()).sum()
@@ -130,11 +135,11 @@ macro_rules! checks {
                     let got = (A::<f32>::from_coeffs(a32) * B::<f32>::from_coeffs(b32)).c;
                     for (got, want) in got.iter().zip(want) {
                         let e = (f64::from(*got) - want).abs() / scale;
-                        worst32 = worst32.max(e / f64::from(f32::EPSILON / 2.0));
+                        worst32 = crate::worse(worst32, e / f64::from(f32::EPSILON / 2.0));
                     }
                     for (got, want) in (a * b).c.iter().zip(want) {
                         let e = (got - want).abs() / scale;
-                        worst64 = worst64.max(e / (f64::EPSILON / 2.0));
+                        worst64 = crate::worse(worst64, e / (f64::EPSILON / 2.0));
                     }
                 }
                 let terms = a_len().min(b_len()) as f64;
@@ -361,7 +366,7 @@ fn unit_rotors_drift_as_with_the_table() {
         let p = r3::Rotor::<(), f64>::from_coeffs(c);
         let mut d = (p * p.reverse()).c;
         d[0] -= 1.0;
-        d.iter().fold(0.0f64, |m, x| m.max(x.abs()))
+        d.iter().fold(0.0f64, |m, x| worse(m, x.abs()))
     };
     let (mut matrices, mut table) = (
         r3_matrices::Rotor::<(), f64>::from_coeffs([1.0, 0.0, 0.0, 0.0]),

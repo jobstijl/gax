@@ -67,6 +67,7 @@ fn main() {
     );
 
     // The three agree (up to rounding: the batch kernels use a prepared map and FMA).
+    let keep = |m: f32, d: f32| if d.is_nan() || d > m { d } else { m };
     let worst = (0..n)
         .map(|i| {
             let (a, b, c) = (
@@ -74,11 +75,12 @@ fn main() {
                 aos[i].to_euclidean(),
                 soa.get(i).to_euclidean(),
             );
+            // A NaN stays the difference (`f32::max` would drop it).
             (0..3)
-                .map(|k| (a[k] - b[k]).abs().max((a[k] - c[k]).abs()))
-                .fold(0.0f32, f32::max)
+                .flat_map(|k| [(a[k] - b[k]).abs(), (a[k] - c[k]).abs()])
+                .fold(0.0f32, keep)
         })
-        .fold(0.0f32, f32::max);
+        .fold(0.0f32, keep);
     println!("largest difference after {frames} frames: {worst:.2e}");
     assert!(worst < 1e-3);
 }

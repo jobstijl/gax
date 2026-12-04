@@ -39,7 +39,8 @@ pub fn worst(a: &[f64], b: &[f64]) -> f64 {
     a.iter()
         .zip(b)
         .map(|(x, y)| (x - y).abs())
-        .fold(0.0, f64::max)
+        // A NaN stays the difference (`f64::max` would drop it, and `close` would pass).
+        .fold(0.0, |m: f64, d| if d.is_nan() || d > m { d } else { m })
         / scale
 }
 

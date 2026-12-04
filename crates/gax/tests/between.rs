@@ -130,26 +130,17 @@ fn between_nearly_opposite_is_precise_in_f32() {
         let (c, s) = (th.cos() as f32, th.sin() as f32);
         let a = Plane::<(), f32>::new(1.0, 0.0, 0.0, 0.3);
         let b = Plane::<(), f32>::new(c, s, 0.0, -0.2);
-        let err = (Motor::between(a, b) >> a)
-            .c
-            .iter()
-            .zip(b.c)
-            .map(|(x, y)| (x - y).abs())
-            .fold(0.0f32, f32::max);
+        // `max_abs_diff` keeps a NaN, which a fold with `f32::max` would drop.
+        let err = (Motor::between(a, b) >> a).max_abs_diff(&b);
         assert!(
-            f64::from(err) < 2e-7 / delta,
+            err < 2e-7 / delta,
             "planes {delta:e} from a half turn: off by {err:e}"
         );
         let a = (Point::<(), f32>::xyz(0.0, 0.0, 1.0) & Point::xyz(1.0, 0.0, 1.0)).normalized();
         let b = (Point::<(), f32>::xyz(0.0, 0.5, 0.0) & Point::xyz(c, 0.5 + s, 0.0)).normalized();
-        let err = (Motor::between(a, b) >> a)
-            .c
-            .iter()
-            .zip(b.c)
-            .map(|(x, y)| (x - y).abs())
-            .fold(0.0f32, f32::max);
+        let err = (Motor::between(a, b) >> a).max_abs_diff(&b);
         assert!(
-            f64::from(err) < 1e-6 / delta,
+            err < 1e-6 / delta,
             "lines {delta:e} from a half turn: off by {err:e}"
         );
     }

@@ -56,9 +56,14 @@ fn coefficients<T: Real>(x: &Field<Vector<(), T>>) -> Vec<T> {
 
 fn farthest(a: &[f64], b: &[f64]) -> f64 {
     assert_eq!(a.len(), b.len());
+    // A NaN stays the distance (`f64::max` would drop it).
     a.iter()
         .zip(b)
-        .fold(0.0, |worst, (x, y)| worst.max((x - y).abs()))
+        .map(|(x, y)| (x - y).abs())
+        .fold(
+            0.0,
+            |worst, d| if d.is_nan() || d > worst { d } else { worst },
+        )
 }
 
 /// scipy's tolerances in the fixture.

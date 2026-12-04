@@ -125,11 +125,8 @@ fn single_precision() {
         let a32 = Line::<(Point,), f32>::from_coeffs(c.map(|r| r.map(|v| v as f32)));
         let (p, p32) = (a.pinv(), a32.pinv());
         let scale = p.c.iter().flatten().fold(1.0f64, |m, v| m.max(v.abs()));
-        let worst =
-            p.c.iter()
-                .flatten()
-                .zip(p32.c.iter().flatten())
-                .fold(0.0f64, |m, (x, y)| m.max((x - f64::from(*y)).abs()));
+        // `max_abs_diff` keeps a NaN, which a fold with `f64::max` would drop.
+        let worst = p.max_abs_diff(&p32.map_coefs(f64::from));
         // Well conditioned in most draws; the error scales with the condition.
         let cond = scale * c.iter().flatten().fold(0.0f64, |m, v| m.max(v.abs()));
         assert!(worst <= 1e-5 * cond * scale, "{worst:e} (cond {cond:.1e})");

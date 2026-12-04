@@ -21,9 +21,12 @@
 mod rng;
 use rng::{Draw, rng};
 
-/// The largest magnitude among coefficients.
+/// The largest magnitude among coefficients; NaN if one is (`f64::max` would drop it, and a
+/// NaN residual would pass).
 fn size<const N: usize>(c: &[f64; N]) -> f64 {
-    c.iter().fold(0.0, |s, x| s.max(x.abs()))
+    c.iter()
+        .map(|x| x.abs())
+        .fold(0.0, |s: f64, x| if x.is_nan() || x > s { x } else { s })
 }
 
 /// An algebra twice: `$plain` as declared, `$matrix` with `matrix inverse;`.

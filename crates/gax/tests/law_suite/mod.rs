@@ -699,7 +699,9 @@ macro_rules! law_suite {
                     let right: $io<(), f64> = (x.cast::<$io>() * inv).cast::<$io>();
                     let left: $io<(), f64> = (inv * x.cast::<$io>()).cast::<$io>();
                     let tol = 1e-9 * cond.max(1.0);
-                    law(size(&(right - one)) < tol && size(&(left - one)) < tol, name);
+                    // `max_abs_diff` keeps a NaN, which the fold in `size` drops.
+                    let off = |m: &$io<(), f64>| gax::ApproxEq::max_abs_diff(m, &one);
+                    law(off(&right) < tol && off(&left) < tol, name);
                 }
             })();)*
         }

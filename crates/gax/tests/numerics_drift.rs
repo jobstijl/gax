@@ -8,6 +8,11 @@
 
 use gax::Unit;
 
+/// The larger of two errors, a NaN kept: `f64::max` drops one, and a NaN error would pass.
+fn worse(m: f64, d: f64) -> f64 {
+    if d.is_nan() || d > m { d } else { m }
+}
+
 /// The worst relative change of pairwise distances between the images of `pts`.
 fn distortion(pts: &[[f64; 3]], moved: &[[f64; 3]]) -> f64 {
     let d = |a: [f64; 3], b: [f64; 3]| {
@@ -17,7 +22,7 @@ fn distortion(pts: &[[f64; 3]], moved: &[[f64; 3]]) -> f64 {
     for i in 0..pts.len() {
         for j in i + 1..pts.len() {
             let (before, after) = (d(pts[i], pts[j]), d(moved[i], moved[j]));
-            worst = worst.max((after - before).abs() / before);
+            worst = worse(worst, (after - before).abs() / before);
         }
     }
     worst
@@ -113,7 +118,7 @@ fn drifted_unit_rotors_scale_vectors_uniformly() {
         let ratios: Vec<f64> = vs.iter().map(|v| (m >> *v).norm() / v.norm()).collect();
         let spread = ratios
             .iter()
-            .fold(0.0f64, |s, r| s.max((r - ratios[0]).abs()));
+            .fold(0.0f64, |s, r| worse(s, (r - ratios[0]).abs()));
         assert!(spread < 1e-12, "δ = {delta}: length ratios {ratios:?}");
     }
 }
