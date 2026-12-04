@@ -269,7 +269,7 @@ Ported examples with new scenarios or checks upstream (origami, rubiks_cube and 
 - [x] README: jeffery, vortices and wing moved to fluids upstream (names kept, as before); maxwell removed upstream (6e38d341, kept at 7dff347)
 
 ## Phase 14: beyond 9D, and the matrix representation (brief `.claude/briefs/phase-14.md`)
-On the branch `phase-14`, for review before it merges. Hypotheses H1 to H5 with their verdicts are in design.md, "Hypotheses"; timings in performance.md, "High dimensions".
+Merged into `main` on 2026-12-04 (built on the branch `phase-14`). Hypotheses H1 to H5 with their verdicts are in design.md, "Hypotheses"; timings in performance.md, "High dimensions".
 
 - [x] WP1, blade products on demand (ADR-059): a closed form for diagonal metrics, the Chevalley recursion remembered per pair otherwise; the eager table kept as the test oracle; every generated module byte-identical (`gax-regen --check`, and the 75 `algebra!` declarations of the repository before and after)
 - [x] WP2, the dimension limited by what is declared (ADR-060): `MAX_DIM` 9 → 32; a budget of 2¹⁸ terms per product kernel, over it a compile error naming the kinds; no implicit `Multivector` above 9D; closures and structure tests that stop early (a refutation modulo `p` before any symbolic expansion); large sandwich kernels not forced inline (the debug stack); `gax-probe`; test algebras R(10,0) (against the Cl(0,9) route), Cl(9,1), Cl(10,1), Cl(11,3), R(16,0) in `gax-highdim-tests`, their laws exact over `ℤ/p`
@@ -282,4 +282,5 @@ On the branch `phase-14`, for review before it merges. Hypotheses H1 to H5 with 
 - [x] CI on Rust 1.100 (main last ran on 1.99, 2026-11-02): four `needless_range_loop` lints of clippy 1.100 rewritten as iterators (7d7ef60); the lint job passes again
 
 ## Decisions for the project owner
+- `matrix products;` for CGA3D and CSTA (Phase 14, WP4, ADR-062): their dense products would be 5 to 15 times faster (performance.md, "Products in matrices"), and coefficients the table leaves exactly zero would become rounding noise (numerics.md, the tier of the matrices). Off as merged.
 - Publishing to crates.io (later). Ready as of 2026-10-06: the names `gax`, `gax-core`, `gax-gen` and `gax-macros` are free; the four crates package and build from their packages (`cargo package -p gax-core -p gax-gen -p gax-macros -p gax`; gax is 3.7 MiB compressed, under the 10 MB limit); each has a README, keywords and categories; docs.rs's feature set documents in 44 s with rustdoc at 2.6 GB. Publishing is `cargo publish -p gax-core -p gax-gen -p gax-macros -p gax` (in dependency order, one command), after `cargo login`.
