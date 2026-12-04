@@ -433,6 +433,8 @@ pub fn value_methods(spec: &AlgebraSpec, k: &KindSpec) -> (String, ValueMethods)
     let rev = symbolic::unop(alg, UnOp::Reverse, &x);
     let norm = symbolic::binop(alg, BinOp::Gp, &x, &rev);
     let mut body = String::new();
+    // What is a polynomial asks `Coef` only (the prime field, a jet's exact coefficients).
+    let mut body_coef = String::new();
     // `exp`, the `log` hint and `sqrt` exist for extrinsic values only (ADR-051): a force has
     // no exponential.
     let mut body_ext = String::new();
@@ -457,9 +459,12 @@ pub fn value_methods(spec: &AlgebraSpec, k: &KindSpec) -> (String, ValueMethods)
         ));
         let (lets, outs) = prog.lets_and_outputs(&x_var, "t");
         let _ = write!(
-            body,
-            "    /// The squared norm: the scalar part of `x ~x`.\n    #[inline(always)]\n    pub fn norm_squared(self) -> T {{\n        let x = self.c;\n{lets}        {}\n    }}\n\n    /// The norm, `sqrt(|norm_squared|)`.\n    #[inline(always)]\n    pub fn norm(self) -> T {{\n        self.norm_squared().abs().sqrt()\n    }}\n\n",
+            body_coef,
+            "    /// The squared norm: the scalar part of `x ~x`.\n    #[inline(always)]\n    pub fn norm_squared(self) -> T {{\n        let x = self.c;\n{lets}        {}\n    }}\n",
             outs[0]
+        );
+        body.push_str(
+            "    /// The norm, `sqrt(|norm_squared|)`.\n    #[inline(always)]\n    pub fn norm(self) -> T {\n        self.norm_squared().abs().sqrt()\n    }\n\n",
         );
     }
 
@@ -623,6 +628,12 @@ pub fn value_methods(spec: &AlgebraSpec, k: &KindSpec) -> (String, ValueMethods)
     }
 
     let mut out = String::new();
+    if !body_coef.is_empty() {
+        let _ = write!(
+            out,
+            "impl<T: gx::Coef, O: gx::Orientation> {name}<(), T, O> {{\n{body_coef}}}\n\n"
+        );
+    }
     if !body.is_empty() {
         let _ = write!(
             out,

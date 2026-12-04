@@ -915,7 +915,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Scalar<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -923,7 +923,9 @@ impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -1940,7 +1942,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Vector<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -1950,7 +1952,9 @@ impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
         let t4 = (-x[2]).mul_add(x[2], t3);
         t4
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -2977,7 +2981,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Bivector<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -2987,7 +2991,9 @@ impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
         let t4 = (-x[2]).mul_add(x[2], t3);
         t4
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -3987,7 +3993,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Pseudoscalar<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -3996,7 +4002,9 @@ impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
         let t1 = -t0;
         t1
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -5007,7 +5015,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Even<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Even<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -5019,7 +5027,9 @@ impl<T: gx::Real, O: gx::Orientation> Even<(), T, O> {
         let t6 = t4 - t5;
         t6
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Even<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -6140,7 +6150,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Odd<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Odd<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -6152,7 +6162,9 @@ impl<T: gx::Real, O: gx::Orientation> Odd<(), T, O> {
         let t6 = t4 - t5;
         t6
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Odd<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -7225,7 +7237,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Multivector<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -7243,7 +7255,9 @@ impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
         let t14 = t10 - t13;
         t14
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -8235,7 +8249,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Spatial<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Spatial<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -8244,7 +8258,9 @@ impl<T: gx::Real, O: gx::Orientation> Spatial<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Spatial<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
@@ -9232,7 +9248,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Temporal<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Temporal<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -9242,7 +9258,9 @@ impl<T: gx::Real, O: gx::Orientation> Temporal<(), T, O> {
         let t3 = -t2;
         t3
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Temporal<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {

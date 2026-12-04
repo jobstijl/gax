@@ -845,7 +845,7 @@ where
     }
 }
 
-impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
+impl<T: gx::Coef, O: gx::Orientation> Multivector<(), T, O> {
     /// The squared norm: the scalar part of `x ~x`.
     #[inline(always)]
     pub fn norm_squared(self) -> T {
@@ -875,7 +875,9 @@ impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
         let t30 = t22 - t29;
         t30
     }
+}
 
+impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
     /// The norm, `sqrt(|norm_squared|)`.
     #[inline(always)]
     pub fn norm(self) -> T {
