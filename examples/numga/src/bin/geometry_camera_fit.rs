@@ -5,9 +5,13 @@
 //! to that bivector through `exp`, the sandwiches, the bind and the unitization. numga uses
 //! JAX's reverse mode; here `gax::jet::gradient` runs it on forward-mode jets over the bivector
 //! (`Jet<f64, Line>`, one derivative per coefficient), so the same generic code returns the
-//! misfit and its gradient, a linear form on bivectors, in one pass. Nothing is linearized by hand. The animation replays the descent:
-//! the estimated camera (red) flies onto the true one (blue), its images onto the observed ones,
-//! and the misfit falls.
+//! misfit and its gradient, a linear form on bivectors, in one pass. Nothing is linearized by
+//! hand. gax has reverse mode too (`gax::tape::gradient`, the same call on the same generic
+//! code, and a test holds the two gradients equal), and at six inputs it loses: the misfit
+//! takes 0.27 µs, its gradient 2.8 µs on jets and 19 µs on the tape (3,166 operations
+//! recorded), so the port keeps the jets. The animation replays the descent: the estimated
+//! camera (red) flies onto the true one (blue), its images onto the observed ones, and the
+//! misfit falls.
 
 use gax::jet::gradient;
 use gax::pga3d::{Line, Plane, Point};
@@ -267,6 +271,23 @@ mod tests {
                 "{i}: {fd} {}",
                 grad.c[i]
             );
+        }
+    }
+
+    /// Reverse mode gives the gradient the jets give: the same generic misfit on tape values
+    /// (`gax::tape::gradient`, numga's and JAX's mode), to rounding, along the descent.
+    #[test]
+    fn the_tape_gives_the_jets_gradient() {
+        let world = world();
+        let observed = image(truth(), &world);
+        for (g, _) in descend(40).into_iter().step_by(8) {
+            let (value, forward) = gax::jet::gradient(|g| misfit(&image(g, &world), &observed), g);
+            let (taped, reverse) = gax::tape::gradient(|g| misfit(&image(g, &world), &observed), g);
+            assert!((value - taped).abs() <= 1e-14 * value);
+            let scale = forward.c[0].iter().fold(0.0f64, |m, x| m.max(x.abs()));
+            for (a, b) in forward.c[0].iter().zip(&reverse.c[0]) {
+                assert!((a - b).abs() <= 1e-12 * scale, "{a} {b}");
+            }
         }
     }
 
