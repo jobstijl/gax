@@ -411,3 +411,107 @@ What cuts across the units:
 | `thermodynamics/ruppeiner` | C F | metric entries and the curvature's three temperature derivatives written in closed form (were nested JAX derivatives of `helmholtz_energy`, which is removed); same numbers; all three math tests dropped … | none |
 | `thermodynamics/state_space` | C F | JAX autodiff of the energy replaced by closed-form covectors (`Vector+` elements paired by `&`, were maps `Scalar <- State`); heating direction by `constraint / (dT ^ constraint).dual()` instead of a stacked two-reading `solve` … | none |
 
+## 7. The new examples
+
+23 units are new at the head (27 directories have no port: the others are `mechanics/hollow_top`,
+which is the port `mechanics_tippe_top` under its new name, and `mechanics/lie_integrators`,
+`mechanics/simplex` and `thermodynamics/rendering`, modules that the ports hold as shared
+files). Each was read whole (`core.py`, `scenarios.py`, other modules that are not drawing, the
+test); the readings are [new-NA.md](numga-2-survey/new-NA.md) (electromagnetism, articulated,
+spinning_wheel), [new-NB.md](numga-2-survey/new-NB.md) (fluids, quantum) and
+[new-NC.md](numga-2-survey/new-NC.md) (thermodynamics, gravitational_waves): what each
+computes, its algebra and kinds in gax's terms, numga's features it uses, what gax lacks, its
+derivatives, its tests with their tolerances, its size against a named port.
+
+| example | what it computes | algebra | what gax lacks | derivatives | tests, assertions |
+|---|---|---|---|---|---|
+| electromagnetism/dynamo | a saturating dynamo in a planetary core: Whitney 1-forms on a tetrahedral ball, a modal flow, Crank–Nicolson induction | `sta` | `shapes.ball` (cone, product), the head's `sphere` | none | 1 test, 5 assertions |
+| electromagnetism/induced_charge | charge relaxing in two isolated conductors in a turning applied field, Gauss's law on linear triangles | own, `x+y+t-w0` | the grid in numga's order | none | 1, 4 |
+| electromagnetism/josephson | the sine-Gordon equation of a wide junction, the phase a unit vector of an internal plane | own, 5D (`x y t` and a plane `a b`) | the grid | none (a torque by hand) | 1, 4 |
+| electromagnetism/magnetic_materials | an axial vector potential over a magnet, an iron frame, a ring and coils | `stap` | the grid | none | 1, 6 |
+| electromagnetism/superconductor | London electrodynamics on a cross-section: a rod cooled through its transition, fluxoid quanta of a ring | `sta` | nothing | none | 1, 5 |
+| mechanics/articulated | Brax's humanoid in reduced coordinates: the joint-rate map forward, its adjugate back | `pga3d` | nothing (`to_dense` is `BlockMap::solve_direct`) | all by hand upstream; here by hand, checked by jets and the tape | 1, 5 |
+| orientation/spinning_wheel | momentum, energy, torque and power of a wheel beside its mirror image, in the plane and in space | `vga2d`, `vga3d` | nothing | none | 1, 8 |
+| fluids/convection | Rayleigh–Bénard convection in a periodic layer, stream function and temperature | own, R(2,0,4) | the periodic strip (`loops × chains`) | none | 2, 1 |
+| fluids/electrokinetics | the double layer at a charged wall, electro-osmotic flow and streaming current | own, R(2,1,2) | the strip | one Newton Jacobian by hand; here checked by jets | 1, 3 |
+| fluids/liquid_crystals | a nematic film, the alignment a symmetric traceless map per vertex, Landau–de Gennes energy | `vga2d` | the grid | two by hand; `gradient_of_sum` checks them | 1, 2 |
+| fluids/mhd_sphere | incompressible MHD on the sphere, vorticity and flux function | `sta` | nothing | none | 1, 1 |
+| fluids/saltfingers | double-diffusive convection, salt fingers | own, R(2,0,5) | the strip | none | 2, 1 (run four times) |
+| fluids/superfluid | helium II as two fluids: first and second sound | own, R(2,0,3) | the grid | none | 3, 6 |
+| quantum/condensate | a stirred Bose–Einstein condensate, damped Gross–Pitaevskii on a disk | own, R(4,0) | nothing | none | 1, 3 |
+| quantum/skyrmions | a chiral magnet on a torus, Landau–Lifshitz–Gilbert as rotor steps | `vga3d` | the torus (`loops × loops`), a count of components | the effective field by hand; `gradient_of_sum` checks it | 1, 3 |
+| thermodynamics/thermocouple | a hairpin of two metals: charge and entropy fluxes by a symmetric response map, backward Euler | own, `x+y+t-w0` with `s0` (5D) | nothing | none | 2, 4 |
+| thermodynamics/flame | a premixed flame on a disc: Arrhenius burning along a reaction direction | own, 6D (`x y w0`, `v0 f0 h0`) | nothing | none | 2, 1 |
+| thermodynamics/rubber_band | an entropic band with a weight, reversible steps and heat exchange | own, 3D (`x y`, `s0`) | nothing | by hand (upstream writes no energy) | 1, 0 |
+| thermodynamics/snowflake | a phase-field snowflake with a six-fold edge energy | own, 6D (`x y w0`, `v0 i0 h0`) | nothing | `edge_slope` by hand; `gradient_of_sum` of the written `edge_free_energy` checks it | 2, 1 |
+| thermodynamics/paramagnetic_salt | adiabatic demagnetization, two-level spins and a lattice | own, 5D as thermocouple's | the grid | first and second derivative of a cell energy in 2 coefficients: jets | 1, 1 (drawing) |
+| thermodynamics/magnetotransport | two carriers under a magnetic field: Hall, Seebeck, Nernst, Righi–Leduc, spin Hall | own, 5D as thermocouple's | nothing (a streak texture, drawing) | none | 6, 17 |
+| thermodynamics/semiconductor_devices | drift and diffusion as thermodynamics of parcels: diode, MOSFET, solar cell | own, 7D and 8D from one body | the grid (a streak texture, drawing) | the Newton Jacobian by hand; `jacobian_of_terms` and `jet::jacobian` check it | 3, 3 |
+| relativity/gravitational_waves | linear waves of a closed universe: the 600-cell in spherical Regge calculus | R(4,0) | the 600-cell's tetrahedra, a 4D convex hull (both from an oracle fixture), the head's `sphere` | the linearised Regge stiffness by hand; `jet::jacobian` per tetrahedron checks it | no test of the physics (3 checks in `main()`, 4 tests of the shader) |
+
+What holds for all 23:
+
+* **Nothing is missing in gax's algebras, fields, sparse maps or solvers.** Every gap is a mesh
+  constructor, a shape or a drawing.
+* **None calls an automatic derivative.** Upstream writes every derivative by hand (it left
+  JAX's `derivative` in the examples between the pin and the head, section 6). Nine examples
+  have one: here jets or sums of local terms take it or check it. None goes through time
+  steps or through a solve, so none needs the tape; `mechanics/articulated`, the deepest chain
+  (17 hinges and a floating root), carries its Jacobian as the joint-rate map and its adjugate.
+* **All run on simplicial meshes**: no cubical mesh, no multichain, no FFT.
+* **Fifteen declare an algebra of their own**, twelve of them degenerate (a spacetime or a plane
+  with null directions for the thermodynamic quantities), up to eight generators. numga's
+  `dual` there is gax's metric-free `dual()` with a sign on blades that hold `t`; whether the
+  7- and 8-generator declarations build in reasonable time is to be measured in WP4.
+* **Physics in a shader: one example.** `relativity/gravitational_waves` has its interior ray
+  walk, camera, retardation and aberration in WGSL only; a port writes them as CPU functions.
+  Its only checks of the wave physics are three in `scenarios.main()`.
+* **A probable upstream defect, found by reading:** `fluids/convection` and
+  `fluids/saltfingers` pair a closed strip with an opened one by face index, while
+  `Simplicial.product` sorts the seam's edge, so the `2(m − 1)` seam triangles have mismatched
+  corners. No upstream test notices. To be confirmed on the oracle in WP4.
+
+## 8. What the new examples need, by the number that need it
+
+Lacking, in the strict sense:
+
+| feature | layer | examples |
+|---|---|---|
+| numga's product triangulations in numga's order (`Simplicial.product`: the grid `chains × chains`, the periodic strip `loops × chains`, the torus `loops × loops`; `shapes.box`, `flat_torus`) | gax-core `Topology`, the shapes in the example crate | 11: induced_charge, josephson, magnetic_materials, convection, saltfingers, electrokinetics, liquid_crystals, superfluid, skyrmions, paramagnetic_salt, semiconductor_devices |
+| a streak texture for a vector field (upstream's is a WGSL pass) | example crate, drawing only | 5: induced_charge, liquid_crystals, electrokinetics, magnetotransport, semiconductor_devices |
+| the sphere as the head builds it (`polytope((3, 5))` subdivided; the ports' icosphere is the pin's) | example crate | 3: dynamo, mhd_sphere, gravitational_waves (no test depends on it; the numbers of `main()` do) |
+| the tetrahedral ball (`cone`, `product` of a sphere with a chain) | gax-core `cone` and `product`, the shape in the example crate | 1: dynamo |
+| the 600-cell's tetrahedra, and a 4D convex hull | example crate (a fixture from the oracle) | 1: gravitational_waves |
+| the count of connected components | gax-core `Topology` | 1: skyrmions (`main()` only) |
+
+Present, but under a longer spelling than numga's, and taken because many examples meet it:
+
+| feature | examples | decision |
+|---|---|---|
+| `off[n, 0]`, the vertices facing each corner (today by `incidence(n, 0).pick`) | 12 | take (`Topology::off`) |
+| `antinorm` outside PGA's points and directions (today `norm()`, `hodge().norm()` or `dual().norm()` by the algebra) | 11, three of them in drawing only | take (generated, section 5) |
+| the spatial part of a spacetime's vector as a kind (`within(Algebra("x+y+"))`) | 3 | take with WP2's inclusions |
+| `Simplicial.subset` | 3 | take |
+| `SparseMap::diagonal()` | 2 | take |
+| one body for two algebras (`examples.instantiate`) | 2 | a macro in the port |
+| `neighbours` (the simplex across each facet) | 1 | in the port |
+| a leading batch axis on fields, maps and solves | most | no: loops and `par_map`, the kinds stay in the types |
+| factors cached on the operator | most with a solve | no: `factor()` kept by the caller |
+
+**Verdict on H2: the count confirmed, the half refuted by a little.** H2 said at most 8 new
+gax features, and at least half of the 23 needing none. Six things are lacking, and one of them
+is in gax itself (the product triangulations, with `cone`): well under 8. But that one is
+needed by 11 examples, so 10 of 23 need nothing (superconductor, articulated, spinning_wheel,
+mhd_sphere, condensate, thermocouple, flame, rubber_band, snowflake, magnetotransport), not
+half. Phase 13's 57 examples needed about 15 features, among them `adjugate`, parts and two
+spacetimes; this time the library is ahead of the examples and the meshes are behind.
+
+**The order of WP4** (each feature met by its simplest port first):
+
+1. Nothing lacking: spinning_wheel, mhd_sphere, thermocouple, flame, rubber_band, snowflake,
+   superconductor, condensate, magnetotransport.
+2. After the product triangulations: skyrmions (torus), superfluid, induced_charge,
+   magnetic_materials, josephson, liquid_crystals, paramagnetic_salt (grid), convection,
+   saltfingers, electrokinetics (strip), semiconductor_devices.
+3. Last: dynamo (the ball), articulated (after the pairings: its signs depend on them most),
+   gravitational_waves (the 600-cell from a fixture).
