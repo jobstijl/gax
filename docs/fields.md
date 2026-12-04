@@ -28,12 +28,13 @@ the sites.
 ```rust
 # use gax::field::Field;
 # use gax::vga3d::{Bivector, Vector};
+# use gax::ApproxEq;
 # let positions: Field<Vector<(), f64>> = (0..4).map(|i| Vector::new(i as f64, 0.0, 0.0)).collect();
 let turn = Bivector::<(), f64>::new(0.0, 0.0, 0.25).exp();
 let turned = positions.map(|p| turn >> p); // one turn of the whole string
 let centre = positions.mean();
 assert_eq!(centre, Vector::new(1.5, 0.0, 0.0));
-assert!((turned.mean() - (turn >> centre)).c.iter().all(|d| d.abs() < 1e-15));
+assert!(turned.mean().abs_diff_eq(&(turn >> centre), 1e-15));
 ```
 
 ## Field maps couple sites
@@ -53,6 +54,7 @@ bead also tied to its rest position:
 ```rust
 # use gax::field::{Field, SparseMap};
 # use gax::vga3d::{Scalar, Vector};
+# use gax::ApproxEq;
 # let positions: Field<Vector<(), f64>> = (0..4).map(|i| Vector::new(i as f64, 0.0, 0.0)).collect();
 let s = Scalar::<(), f64>::new;
 let ends = SparseMap::new(
@@ -69,7 +71,7 @@ let stiffness = &(&(&ends.reverse() * &ends) + &anchors) * Vector::slot(); // ce
 let loads = Field::from_fn(4, |i| Vector::new(0.0, 0.0, if i == 1 || i == 2 { -1.0 } else { 0.0 }));
 let forces = stiffness.of(&loads);
 let displacements = stiffness.solve(&loads); // the coupled system over every site and blade
-assert!((displacements.site(1).e3() + 2.0 / 3.0).abs() < 1e-15);
+assert!(displacements.site(1).abs_diff_eq(&Vector::new(0.0, 0.0, -2.0 / 3.0), 1e-15));
 assert!((stiffness.of(&displacements) - &loads).dot(&(stiffness.of(&displacements) - &loads)) < 1e-28);
 # let _ = forces;
 ```
@@ -137,11 +139,12 @@ keeps, with `of_into` (map cells) and `mul_into` (multivector cells), and alloca
 # let ends = SparseMap::new(vec![s(-1.0), s(1.0), s(-1.0), s(1.0), s(-1.0), s(1.0)], vec![0, 0, 1, 1, 2, 2], vec![0, 1, 1, 2, 2, 3], (3, 4));
 # let anchors = SparseMap::from_diagonal(&Field::from_fn(4, |_| s(1.0)));
 # let stiffness = &(&(&ends.reverse() * &ends) + &anchors) * Vector::slot();
+# use gax::ApproxEq;
 let lu = stiffness.factor().expect("the anchored string is nonsingular");
 for step in 1..=3 {
     let loads = Field::from_fn(4, |_| Vector::new(0.0, 0.0, -f64::from(step)));
     let sag = lu.solve(&loads); // no new factorization
-    assert!((sag.site(0).e3() - sag.site(3).e3()).abs() < 1e-15); // symmetric under the load
+    assert!(sag.site(0).abs_diff_eq(&sag.site(3), 1e-15)); // symmetric under the load
 }
 ```
 
@@ -188,11 +191,13 @@ residual.
 # use gax::vga3d::{Scalar, Vector};
 # let s = Scalar::<(), f64>::new;
 # let ends = SparseMap::new(vec![s(-1.0), s(1.0), s(-1.0), s(1.0), s(-1.0), s(1.0)], vec![0, 0, 1, 1, 2, 2], vec![0, 1, 1, 2, 2, 3], (3, 4));
+# use gax::ApproxEq;
 // The string from its springs' stretches alone: the beads' positions up to a translation,
 // which the least-norm solution leaves at zero (the beads centred on the origin).
 let stretches = Field::from_fn(3, |_| Vector::new(1.0, 0.0, 0.0));
 let beads = (&ends * Vector::slot()).lstsq(&stretches);
-assert!((beads.site(0).e1() + 1.5).abs() < 1e-12 && (beads.site(3).e1() - 1.5).abs() < 1e-12);
+assert!(beads.site(0).abs_diff_eq(&Vector::new(-1.5, 0.0, 0.0), 1e-12));
+assert!(beads.site(3).abs_diff_eq(&Vector::new(1.5, 0.0, 0.0), 1e-12));
 ```
 
 ### Eigenproblems
@@ -278,7 +283,7 @@ other is the coupled Newton step of the whole string:
 ```rust
 # use gax::field::{Field, SparseMap};
 # use gax::vga3d::{Scalar, Vector};
-use gax::Real;
+use gax::{ApproxEq, Real};
 
 /// The springs' energy less the work of the loads, `½ Σ x·K x − Σ load·x`.
 fn energy<T: Real>(x: &Field<Vector<(), T>>) -> T {
@@ -303,7 +308,8 @@ let (_, gradient, curvature) = gax::field::hessian(energy, &rest);
 let step = -&curvature
     .map_cells(Scalar::as_map) // the forms' cells as maps, Vector <- Vector
     .solve(&gradient.map(|g| Vector::from_coeffs(g.c[0])));
-assert!((step.site(1).e3() + 2.0 / 3.0).abs() < 1e-15); // the displacements: the energy is quadratic
+// The displacements: the energy is quadratic.
+assert!(step.site(1).abs_diff_eq(&Vector::new(0.0, 0.0, -2.0 / 3.0), 1e-15));
 ```
 
 `hessian` evaluates the function once per pair of sites, `n (n + 1) / 2` times on jets of jets, and
@@ -331,6 +337,7 @@ over the shared ones, and the dense solvers (`solve`, `inverse`, `det`, `eigh`, 
 whole coupled system, here one `12 × 12` block matrix.
 
 ```rust
+use gax::ApproxEq;
 use gax::sites::{SiteField, Sites};
 use gax::vga3d::{Bivector, Vector};
 
@@ -341,7 +348,7 @@ let stiffness: SiteField<Vector, 4, (Sites<Vector, 4>,)> =
     SiteField::from_blocks(|i, j| Vector::slot().gp(w[i][j]));
 let pulls = Beads::from_sites([Vector::new(0.0, 0.0, -1.0); 4]);
 let x = stiffness.solve(pulls);
-assert!((stiffness.of(x) - pulls).c.as_ref().iter().all(|d| d.abs() < 1e-14));
+assert!(stiffness.of(x).abs_diff_eq(&pulls, 1e-14));
 
 // Products act site by site; a turn turns every bead.
 let turn = Bivector::<(), f64>::new(0.0, 0.0, 0.3).exp();

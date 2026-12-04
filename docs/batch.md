@@ -27,7 +27,7 @@ work for every pair of kinds that the algebra's `>>` supports:
 ```rust
 use gax::batch::{BatchTransform, Soa};
 use gax::pga3d::{Motor, Point};
-use gax::Unit;
+use gax::{ApproxEq, Unit};
 
 let m = Motor::<(), f32>::rotation_about(Point::direction(0.0, 0.0, 1.0), 0.5);
 let points: Vec<Point<(), f32>> = (0..100).map(|i| Point::xyz(i as f32, 1.0, 0.0)).collect();
@@ -35,15 +35,14 @@ let points: Vec<Point<(), f32>> = (0..100).map(|i| Point::xyz(i as f32, 1.0, 0.0
 // Array of structs: the motor's action is prepared once, then applied 8 points at a time.
 let mut moved = vec![Point::zero(); points.len()];
 m.transform_slice(&points, &mut moved);
-let d = moved[7].to_euclidean()[0] - (m >> points[7]).to_euclidean()[0];
-assert!(d.abs() < 1e-5);
+assert!(moved[7].abs_diff_eq(&(m >> points[7]), 1e-5));
 
 // Struct of arrays: no transposes, so this is the fastest layout.
 let soa: Soa<Point> = points.iter().copied().collect();
 let mut out: Soa<Point> = Soa::new();
 m.transform_soa(&soa, &mut out);
 assert_eq!(out.len(), 100);
-assert!((out.get(7).to_euclidean()[0] - moved[7].to_euclidean()[0]).abs() < 1e-6);
+assert!(out.get(7).abs_diff_eq(&moved[7], 1e-6));
 
 // One motor per point.
 let motors: Vec<Unit<Motor<(), f32>>> = (0..100)
@@ -68,6 +67,7 @@ values with `BatchOf`. It is the batch form of `m.of(x)`, for any extensor with 
 | `map.of_soa(&xs, &mut out)` | struct of arrays |
 
 ```rust
+use gax::ApproxEq;
 use gax::batch::BatchOf;
 use gax::pga3d::{Motor, Plane, Point};
 
@@ -79,7 +79,8 @@ let view: Point<(Point,), f32> = (eye & (cam << Point::slot())) ^ screen;
 let points: Vec<Point<(), f32>> = (0..100).map(|i| Point::xyz(i as f32 * 0.1, 0.0, 10.0)).collect();
 let mut out = vec![Point::zero(); points.len()];
 view.of_slice(&points, &mut out);
-assert!((out[3].to_euclidean()[2] - 1.0).abs() < 1e-5);
+// The point (0.3, 0, 10) is (0.3, -1, 15) to the camera, and lands on the screen at z = 1.
+assert!(out[3].unitized().abs_diff_eq(&Point::xyz(0.02, -1.0 / 15.0, 1.0), 1e-5));
 ```
 
 It is as fast as the prepared action of a single motor ([performance.md](performance.md)).

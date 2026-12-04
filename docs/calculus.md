@@ -58,7 +58,7 @@ to an event, and the electromagnetic field is a bivector `F`. Maxwell's four equ
 
 ```rust
 use gax::calculus::{laplacian, nabla};
-use gax::sta::{Scalar, Vector};
+use gax::sta::{Bivector, Odd, Scalar, Vector};
 
 let k = Vector::<(), f64>::new(1.0, 0.0, 0.0, 1.0); // along x at the speed of light
 let a = Vector::<(), f64>::new(0.0, 1.0, 0.0, 0.0); // polarized along y
@@ -69,8 +69,8 @@ let wave = |x: Vector<(), _>| {
 };
 let event = Vector::<(), f64>::new(0.2, -0.1, 0.3, 0.5);
 let (f, maxwell) = nabla(wave, event);
-assert!(f.c.iter().any(|&c| c != 0.0));
-assert!(maxwell.c.iter().all(|&c| c == 0.0));
+assert_ne!(f, Bivector::zero());
+assert_eq!(maxwell, Odd::zero());
 
 // The same profile satisfies the wave equation □φ = 0.
 // Constants enter a function of jets of jets with `Coef::from_f64`.
@@ -115,10 +115,10 @@ let t = Simplex([Point::<(), f64>::xyz(0.0, 0.0, 0.0), Point::xyz(2.0, 0.0, 0.0)
 let area = t.measure().norm(); // the measure is the plane through it, over 2
 assert!((area - 2f64.sqrt()).abs() < 1e-15);
 // The mean of z² over it, exact for polynomials up to the rule's degree: 1/6.
-let z2 = t.mean(Rule::degree(2), |p| Scalar::new(p.c[1] * p.c[1]));
+let z2 = t.mean(Rule::degree(2), |p| Scalar::new(p.e021() * p.e021()));
 assert!((z2.s() - 1.0 / 6.0).abs() < 1e-15);
 // ∫ z² dA is the mean times the area.
-assert!((t.integral(Rule::degree(2), |p| Scalar::new(p.c[1] * p.c[1])).s() - 2f64.sqrt() / 6.0).abs() < 1e-15);
+assert!((t.integral(Rule::degree(2), |p| Scalar::new(p.e021() * p.e021())).s() - 2f64.sqrt() / 6.0).abs() < 1e-15);
 ```
 
 (In PGA3D, `p.c[1]` is a point's `e013` coefficient, its `y`, and for this triangle `z = y`.)
@@ -161,12 +161,12 @@ for polynomial fields.
 use gax::calculus::contract;
 use gax::simplex::{Rule, Simplex};
 use gax::vga3d::{Scalar, Vector};
-use gax::Coef;
+use gax::{ApproxEq, Coef};
 
 // Green's theorem for F = x y² on a triangle: the derivative over the area equals the field
 // around its edges.
 fn f<T: Coef>(x: Vector<(), T>) -> Scalar<(), T> {
-    Scalar::new(x.c[0] * x.c[1] * x.c[1])
+    Scalar::new(x.e1() * x.e2() * x.e2())
 }
 let v = [Vector::<(), f64>::new(0.0, 0.0, 0.0), Vector::new(1.0, 0.0, 0.0), Vector::new(0.0, 2.0, 0.0)];
 let t = Simplex(v);
@@ -175,7 +175,7 @@ let inside = t.mean(Rule::degree(2), |p| contract(f, p, |up, column| up.lc(dx) *
 let around = Simplex([v[1], v[2]]).directed(Rule::degree(3), f)
     - Simplex([v[0], v[2]]).directed(Rule::degree(3), f)
     + Simplex([v[0], v[1]]).directed(Rule::degree(3), f);
-assert!((inside - around).c.iter().all(|c| c.abs() < 1e-15));
+assert!(inside.abs_diff_eq(&around, 1e-15));
 ```
 
 ## Meshes
