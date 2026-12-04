@@ -58,8 +58,16 @@ jobs:
           }
       - name: deterministic results across SIMD levels
         run: cargo test -p gax --features batch,deterministic --test determinism
+      # Every test binary runs (one failure hid the binaries after it), and the failures are
+      # annotations, as in the steps above.
       - name: certified kernels only see units (check-units)
-        run: cargo test -p gax --features check-units -- --skip compile_fail
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --no-fail-fast -p gax --features check-units -- --skip compile_fail 2>&1 | tee units.log || {
+            grep -E -A3 "panicked|^error|FAILED" units.log | head -40 | sed 's/^/::error::/'
+            exit 1
+          }
       - name: no_std build of the core
         run: cargo build -p gax-core --no-default-features
 
