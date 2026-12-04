@@ -28,6 +28,7 @@ pub mod plot;
 pub mod points;
 pub mod rng;
 pub mod scene3;
+pub mod shapes;
 /// What families of the examples share beyond drawing: the physics or the geometry of a few
 /// examples each (the doc of each module names them).
 pub mod shared {

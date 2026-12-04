@@ -62,6 +62,13 @@ numga has since folded its stress-energy into `constitutive` (6e38d341).
   dual are written with gax's orientation predicates; koebe's `least_squares` and BFGS are
   Gauss-Newton steps of sparse least-squares solves and Newton's method on gax's derivatives;
   weighted dual's `linprog` and SLSQP are a log barrier on gax's sparse solves.
+  numga's stock shapes at its head (`examples/util/shapes.py`) are `src/shapes.rs`: `box2`,
+  `box3`, `disk`, `torus`, `flat_torus`, `sphere`, `ball`, on gax's constructors
+  (`Topology::grid`, `torus`, `rings`, `cone`, `product`), which number vertices and simplices
+  as numga's `Simplicial` does, so a port on one of them compares with a fixture entry by entry
+  (`fixtures/numga_shapes.txt`). The shapes whose simplices come out of scipy (the Delaunay
+  disks, the convex hulls, the polytopes) keep the ports' own order; the sphere's icosahedron
+  is listed as the oracle printed it.
 * **Missing tools in gax** are written locally: polynomial roots (cyclides), quadrature (lensing,
   curvature, spin transformations), an L-BFGS and a Halton sequence (freeform); TODO.md's
   Phase 13 lists what gax should take over. Taken over since: Kirchhoff's Gauss–Legendre rule

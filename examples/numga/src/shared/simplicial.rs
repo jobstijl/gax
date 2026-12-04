@@ -12,7 +12,7 @@
 use gax::Extensor;
 use gax::field::Field;
 use gax::mesh::Topology;
-use gax::vga3d::{Bivector, Vector};
+use gax::vga3d::Vector;
 use std::collections::VecDeque;
 
 /// The sign of the permutation that sorts `v`: `+1` for an even order of distinct indices.
@@ -153,28 +153,20 @@ pub fn spanning_tree<const N: usize>(t: &Topology<N>) -> (Vec<usize>, Vec<usize>
     (children, tree)
 }
 
-/// A closed torus about the `z` axis (numga's `Mesh.torus`): a circle of radius `minor` in the
-/// `xz` plane, `major` from the axis, turned about it; vertex `u · minor_count + v` at the `u`-th
-/// turn about the axis and the `v`-th about the tube, and two triangles to each cell, all the
+/// A closed torus about the `z` axis as numga's pin lists it (`Mesh.torus`): the vertices of
+/// [`shapes::torus`](crate::shapes::torus), vertex `u · minor_count + v` at the `u`-th turn
+/// about the axis and the `v`-th about the tube, and two triangles to each cell, all the
 /// `[00, 10, 11]` ones first, then the `[00, 11, 01]` ones, counter-clockwise from outside.
+/// numga's head lists the same surface by `Simplicial.torus`, the triangles in another order
+/// and cut along the other diagonal: `shapes::torus`. This one stays for the port of
+/// `surfaces/connections`, whose numbers were taken on it.
 pub fn torus(
     major: f64,
     minor: f64,
     major_count: usize,
     minor_count: usize,
 ) -> (Topology<3>, Field<Vector>) {
-    let turn = |plane: Bivector, share: f64| (plane * (-core::f64::consts::PI * share)).exp();
-    let (xz, xy) = (Bivector::new(0.0, -1.0, 0.0), Bivector::new(0.0, 0.0, 1.0));
-    let x = Vector::new(1.0, 0.0, 0.0);
-    let tube: Vec<Vector> = (0..minor_count)
-        .map(|v| x * major + (turn(xz, v as f64 / minor_count as f64) >> (x * minor)))
-        .collect();
-    let vertices = (0..major_count)
-        .flat_map(|u| {
-            let around = turn(xy, u as f64 / major_count as f64);
-            tube.iter().map(move |&p| around >> p)
-        })
-        .collect();
+    let vertices = crate::shapes::torus_vertices(major, minor, major_count, minor_count);
     let at = |u: usize, v: usize| (u % major_count) * minor_count + v % minor_count;
     let cells = || (0..major_count).flat_map(|u| (0..minor_count).map(move |v| (u, v)));
     let first = cells().map(|(u, v)| [at(u, v), at(u + 1, v), at(u + 1, v + 1)]);

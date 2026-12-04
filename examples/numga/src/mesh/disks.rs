@@ -44,17 +44,11 @@ impl Mesh<Vector3> {
             .collect();
 
         // Each sector starts with a centre triangle; successive rings add two triangles.
-        let at = |ring: usize, sector: usize| 1 + ring * sectors + sector % sectors;
-        let fan = (0..sectors).map(|s| [0, at(0, s), at(0, s + 1)]);
-        let quads = |rule: fn(usize, usize, usize, usize) -> [usize; 3]| {
-            (1..rings).flat_map(move |r| {
-                (0..sectors)
-                    .map(move |s| rule(at(r - 1, s), at(r, s), at(r, s + 1), at(r - 1, s + 1)))
-            })
-        };
-        let first = quads(|inner, outer, outer_next, _| [inner, outer, outer_next]);
-        let second = quads(|inner, _, outer_next, inner_next| [inner, outer_next, inner_next]);
-        Mesh::new(vertices, fan.chain(first).chain(second).collect())
+        let faces = gax::mesh::Topology::rings(rings, sectors);
+        Mesh::new(
+            vertices,
+            faces.simplices(2).map(|f| [f[0], f[1], f[2]]).collect(),
+        )
     }
 
     /// Staggered circular rings with nearly equilateral cells: `boundaries` are increasing
