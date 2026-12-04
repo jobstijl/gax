@@ -226,8 +226,8 @@ mod pga3d_moments {
             let [a, b, _] = vectors;
             let c = super::cross3(a, b);
             let rotation = super::rotor_from_frame([a, b, c]);
-            let [x, y, z] = self.centroid().to_euclidean();
-            let frame = Motor::translation(Point::direction(x, y, z)) * rotation;
+            // From the origin to the centre of mass, a point of weight one.
+            let frame = Motor::translation(self.centroid() - Point::origin()) * rotation;
             let mass = self.volume() * density;
             (PrincipalInertia::new(mass, values), frame)
         }

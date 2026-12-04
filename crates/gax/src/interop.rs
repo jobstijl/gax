@@ -24,12 +24,12 @@ mod pga3d_interop {
         /// length is fine.
         ///
         /// ```
+        /// use gax::ApproxEq;
         /// use gax::pga3d::{Motor, Point, Rotor};
         /// let h = std::f64::consts::FRAC_PI_4; // half of a quarter turn about z
         /// let r = Rotor::from_quaternion([0.0, 0.0, h.sin(), h.cos()]);
         /// let m: gax::Unit<Motor> = r.widen();
-        /// let [x, y, _] = (m >> Point::xyz(1.0, 0.0, 0.0)).to_euclidean();
-        /// assert!(x.abs() < 1e-12 && (y - 1.0).abs() < 1e-12);
+        /// assert!((m >> Point::xyz(1.0, 0.0, 0.0)).approx_eq(&Point::xyz(0.0, 1.0, 0.0), 1e-12));
         /// ```
         #[inline]
         pub fn from_quaternion(q: [T; 4]) -> Unit<Self> {
@@ -60,11 +60,11 @@ mod pga3d_interop {
         /// and nalgebra's `Isometry3::from_parts` (the quaternion is normalized).
         ///
         /// ```
+        /// use gax::ApproxEq;
         /// use gax::pga3d::{Motor, Point};
         /// let h = std::f64::consts::FRAC_PI_4;
         /// let m = Motor::from_rotation_translation([0.0, 0.0, h.sin(), h.cos()], [1.0, 2.0, 3.0]);
-        /// let [x, y, z] = (m >> Point::xyz(1.0, 0.0, 0.0)).to_euclidean();
-        /// assert!((x - 1.0).abs() < 1e-12 && (y - 3.0).abs() < 1e-12 && (z - 3.0).abs() < 1e-12);
+        /// assert!((m >> Point::xyz(1.0, 0.0, 0.0)).approx_eq(&Point::xyz(1.0, 3.0, 3.0), 1e-12));
         /// ```
         #[inline]
         pub fn from_rotation_translation(q: [T; 4], t: [T; 3]) -> Unit<Self> {
