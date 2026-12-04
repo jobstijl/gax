@@ -13,7 +13,7 @@
 //! expanded into polynomials again, is exactly the table.
 //!
 //! The dual quaternions' scheme is emitted as three uses of a function of the quaternions'
-//! (and its program is built the same way, [`of_halves`]). For a coefficient type of many
+//! (and its program is built the same way, in `of_halves`). For a coefficient type of many
 //! numbers, a jet of jets, the three are calls: as one function of 24 products it is
 //! compiled badly (2.5 times slower). For a small type they are inlined: there the calls
 //! are what costs ([`APART_ABOVE`]; docs/performance.md, "Fewer multiplications").
