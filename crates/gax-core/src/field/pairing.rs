@@ -13,8 +13,10 @@ use crate::kind::{Extensor, Kind};
 /// * a map of a kind to itself, `K <- K`, pairs by the coefficients, `Σₖ yₖ xₖ` (a stiffness, a
 ///   mass, a Laplacian);
 /// * a correlation, a map of a kind to its complement `C(K) <- K`, pairs by the regressive
-///   product, `⟨y ∨ x⟩₀`, the output on the left ([`Complement`]): a conductance from potentials
-///   to amounts (numga's `Amount- <- Scalar+`), a mobility from forces to velocities (PGA2D's
+///   product with the extrinsic factor first, `⟨x ∨ y⟩₀` for an extrinsic input and `⟨y ∨ x⟩₀`
+///   for an intrinsic one ([`Complement`]; the pairing in which a correlation that equals its
+///   adjugate is symmetric): a conductance from potentials to amounts (numga's
+///   `Amount- <- Scalar+`), a mobility from forces to velocities (PGA2D's
 ///   `Direction <- OriginLine`), the energy forms of DEC between primal and dual cochains.
 ///
 /// Each blade of the input pairs with one blade of the output, to `±1`. Implemented for every

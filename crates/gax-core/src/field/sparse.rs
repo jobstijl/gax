@@ -271,9 +271,10 @@ impl<C: Copy> SparseMap<C> {
         self.transpose_with(Reverse::reverse)
     }
 
-    /// The adjugate: the couplings run back and each map cell's adjugate taken, so that
-    /// `(m.adjugate().of(c) & x)₀` summed over the sites equals `(c & m.of(x))₀` summed
-    /// (numga's `adjugate` on a sparse extensor; see [`Adjugate`]). It moves a field map on
+    /// The adjugate: the couplings run back and each map cell's adjugate taken, so that the
+    /// pairing of `m.adjugate().of(c)` with `x`, summed over the sites, equals that of `c` with
+    /// `m.of(x)`, each read with the extrinsic factor first (`(plane & point)₀` below; numga's
+    /// `adjugate` on a sparse extensor; see [`Adjugate`]). It moves a field map on
     /// one kind to the complement kinds without a metric: the boundary of a mesh's points to
     /// its planes, a strain to its stress.
     ///

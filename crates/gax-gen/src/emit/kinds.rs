@@ -517,8 +517,9 @@ unsafe {IMPL_O} gx::FlatKind for {marker} {{}}
                 let _ = write!(
                     self.out,
                     r"    /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)₀ == (c & m.of(a))₀`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `⟨m.adjugate().of(c), a⟩ == ⟨c, m.of(a)⟩`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -1130,35 +1131,54 @@ fn scalar_product_of_blades(spec: &AlgebraSpec, a: u32, b: u32) -> i64 {
 }
 
 /// The declared kind holding exactly the complements of `kind`'s blades, and per blade of
-/// `kind` the position of its complement there and whether their pairing
-/// `⟨complement ∨ blade⟩₀` (complement on the left, layout orientations included) is `−1`.
-pub fn complement_pairs<'a>(
-    spec: &'a AlgebraSpec,
-    kind: &KindSpec,
-) -> Option<(&'a KindSpec, Vec<(usize, bool)>)> {
+/// `kind` the position of its complement there and whether their pairing (layout orientations
+/// included) is `−1`, in both orders of the regressive product.
+pub struct ComplementPairs<'a> {
+    /// The complement kind.
+    pub complement: &'a KindSpec,
+    /// `⟨blade ∨ complement⟩₀`, the kind on the left: the reading of an extrinsic kind.
+    pub kind_first: Vec<(usize, bool)>,
+    /// `⟨complement ∨ blade⟩₀`, the complement on the left: the reading of an intrinsic kind,
+    /// whose complement is extrinsic.
+    pub complement_first: Vec<(usize, bool)>,
+}
+
+/// The complement kind of `kind` and its pairing table ([`ComplementPairs`]), if a declared
+/// kind holds exactly the complements of its blades.
+pub fn complement_pairs<'a>(spec: &'a AlgebraSpec, kind: &KindSpec) -> Option<ComplementPairs<'a>> {
     let alg = &spec.algebra;
     let full = alg.pseudoscalar();
     let support: BTreeSet<u32> = kind.layout.blades.iter().map(|(m, _)| full ^ m).collect();
     let c = spec.kinds.iter().find(|c| c.layout.support() == support)?;
-    let pairs = kind
-        .layout
-        .blades
-        .iter()
-        .map(|&(m, s)| {
-            let (j, t) = c.layout.position(full ^ m).expect("the complement's blade");
-            let v = crate::table::blade_binop(alg, BinOp::Vee, full ^ m, m)
-                .get(&0)
-                .copied()
-                .unwrap_or(0);
-            let sign = s * t * v;
-            assert!(
-                sign == 1 || sign == -1,
-                "a blade pairs with its complement to ±1"
-            );
-            (j, sign < 0)
-        })
-        .collect();
-    Some((c, pairs))
+    let pairs = |kind_first: bool| -> Vec<(usize, bool)> {
+        kind.layout
+            .blades
+            .iter()
+            .map(|&(m, s)| {
+                let (j, t) = c.layout.position(full ^ m).expect("the complement's blade");
+                let (left, right) = if kind_first {
+                    (m, full ^ m)
+                } else {
+                    (full ^ m, m)
+                };
+                let v = crate::table::blade_binop(alg, BinOp::Vee, left, right)
+                    .get(&0)
+                    .copied()
+                    .unwrap_or(0);
+                let sign = s * t * v;
+                assert!(
+                    sign == 1 || sign == -1,
+                    "a blade pairs with its complement to ±1"
+                );
+                (j, sign < 0)
+            })
+            .collect()
+    };
+    Some(ComplementPairs {
+        complement: c,
+        kind_first: pairs(true),
+        complement_first: pairs(false),
+    })
 }
 
 /// `KindEq` for every pair of kinds: whether they are the same type.
@@ -1187,14 +1207,27 @@ pub(super) fn kind_eqs(spec: &AlgebraSpec, out: &mut String) {
 pub(super) fn kind_tables(spec: &AlgebraSpec, out: &mut String) {
     for a in &spec.kinds {
         reciprocal_impl(spec, a, out);
-        if let Some((c, pairs)) = complement_pairs(spec, a) {
-            let pairs: Vec<String> = pairs.iter().map(|(j, f)| format!("({j}, {f})")).collect();
+        if let Some(pairs) = complement_pairs(spec, a) {
+            // The pairing is read with the extrinsic factor first (ADR-053, amended): an
+            // extrinsic kind stands before its complement, an intrinsic one after it. One table
+            // where the two orders agree (an odd dimension, or blades of even grade only).
+            let render = |pairs: &[(usize, bool)]| {
+                let pairs: Vec<String> = pairs.iter().map(|(j, f)| format!("({j}, {f})")).collect();
+                format!("&[{}]", pairs.join(", "))
+            };
+            let table = if pairs.kind_first == pairs.complement_first {
+                render(&pairs.kind_first)
+            } else {
+                format!(
+                    "if <O as gx::Orientation>::SIGN > 0 {{\n        {}\n    }} else {{\n        {}\n    }}",
+                    render(&pairs.kind_first),
+                    render(&pairs.complement_first)
+                )
+            };
             let _ = writeln!(
                 out,
-                "{IMPL_O} gx::Complement for {}<(), f64, O> {{\n    type Out = {}<(), f64, gx::orientation::Flip<O>>;\n    const PAIRS: &'static [(usize, bool)] = &[{}];\n}}\n",
-                a.name,
-                c.name,
-                pairs.join(", ")
+                "{IMPL_O} gx::Complement for {}<(), f64, O> {{\n    type Out = {}<(), f64, gx::orientation::Flip<O>>;\n    const PAIRS: &'static [(usize, bool)] = {table};\n}}\n",
+                a.name, pairs.complement.name,
             );
         }
         for b in &spec.kinds {

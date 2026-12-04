@@ -504,8 +504,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Scalar<(A, B), T
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Scalar<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -1595,8 +1596,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Vector<(A, B), T
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Vector<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -2603,8 +2605,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Pseudoscalar<(A,
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Pseudoscalar<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -3618,8 +3621,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Rotor<(A, B), T,
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Rotor<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -4667,8 +4671,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A, 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -5271,7 +5276,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Vector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Vector<(), f64, O> {
     type Out = Vector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(1, true), (0, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(1, false), (0, true)]
+    } else {
+        &[(1, true), (0, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Vector<(), f64, O> {
@@ -5374,7 +5383,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Multivector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Multivector<(), f64, O> {
     type Out = Multivector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(3, false), (2, true), (1, false), (0, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(3, false), (2, false), (1, true), (0, false)]
+    } else {
+        &[(3, false), (2, true), (1, false), (0, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Scalar<(), f64, O>> for Multivector<(), f64, O> {

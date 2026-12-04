@@ -11,7 +11,7 @@ mod products;
 mod sandwich;
 
 pub(crate) use kinds::hodge_map;
-pub use kinds::{complement_pairs, reciprocal_frame};
+pub use kinds::{ComplementPairs, complement_pairs, reciprocal_frame};
 pub use oracle_tests::emit_tests;
 pub(crate) use products::product_kernel;
 

@@ -12,7 +12,6 @@ law_suite::law_suite! {
     scalar: Scalar,
     slot: Line,
     other: Point,
-    dimension: 3,
     products: [
         (Gp, gp, Scalar, Scalar),
         (Gp, gp, Scalar, Line),

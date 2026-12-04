@@ -108,13 +108,14 @@ keeps, with `of_into` (map cells) and `mul_into` (multivector cells), and alloca
   * a map of a kind to itself, `K <- K`, pairs by the coefficients: a stiffness, a mass matrix or
     a Laplacian with anchors;
   * a correlation, a map of a kind to its complement `C(K) <- K`, pairs by the regressive
-    product, `⟨y ∨ x⟩₀`: a conductance from potentials to amounts (numga's `Amount- <- Scalar+`),
+    product with the extrinsic factor first (`⟨x ∨ y⟩₀` for an extrinsic input, `⟨y ∨ x⟩₀` for
+    an intrinsic one): a conductance from potentials to amounts (numga's `Amount- <- Scalar+`),
     a mobility from forces to velocities (PGA2D's `Direction <- OriginLine`), the energy forms
     of DEC between primal and dual cochains. The right-hand side is a field of the output kind
     (amounts), the solution one of the input kind (potentials): no dual is taken.
 
-  Either sign: a negative definite map (a conductance whose pairing puts the current before the
-  gradient) is solved as its negative. If the iteration fails, `solve` panics rather than return
+  Either sign: a negative definite map (minus a conductance) is solved as its negative. If the
+  iteration fails, `solve` panics rather than return
   a wrong answer; `try_solve` returns `None` instead ([guide.md §6](guide.md#6-solving-eigenproblems-and-pairings)
   states the failure policy).
 * `cg(b, tolerance, max_iterations)` is the same iteration, and reports its iterations, its

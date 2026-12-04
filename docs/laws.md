@@ -165,9 +165,13 @@ method (ADR-013).
 * [sym] `trace_at::<I>` agrees with binding the other slots and taking the trace:
   `m.trace_at::<1>().of(y) == m.of(y).trace()`.
 * [sym] The traces of two inputs are a map's trace (`paired_traces`, ADR-014 amended
-  2026-11-01): through `∨`, `(C::slot() & f).trace_inputs() == f.trace()` for every kind `K`
-  with a complement `C` and `f: K <- K`; through the metric, `K::slot().metric(f).contract() ==
-  f.trace()` for every kind with a reciprocal frame.
+  2026-11-01 and again with ADR-053 in Phase 16): through `∨`, for every kind `K` with a
+  complement `C` and `f: K <- K`, the form that reads `f` against `C` with the extrinsic factor
+  first traces to `f.trace()`: `(f & C::slot()).trace_inputs()` for an extrinsic `K`,
+  `(C::slot() & f).trace_inputs()` for an intrinsic one. Through the metric,
+  `K::slot().metric(f).contract() == f.trace()` for every kind with a reciprocal frame.
+* [sym] Through `∨` the two slots trace alike in either order:
+  `m.swap().trace_inputs() == m.trace_inputs()` for every form `m` on `(C, K)`.
 
 ### G. Transposes through a pairing (`adjugates`, `adjoints`, `adjoint_laws`)
 
@@ -177,14 +181,24 @@ complement (maps into itself and into its complement) and every kind with a reci
 (maps into itself), with at most 8 coefficients:
 
 * [sym] the defining identities, through the generated products, not the tables:
-  `(t.adjugate().of(c) & a)₀ == (c & t.of(a))₀` and
-  `t.adjoint().of(b).scalar_product(a) == b.scalar_product(t.of(a))`;
+  `⟨t.adjugate().of(c), a⟩ == ⟨c, t.of(a)⟩` and
+  `t.adjoint().of(b).scalar_product(a) == b.scalar_product(t.of(a))`. The pairing `⟨x, y⟩` of
+  a kind with its complement is the scalar part of `&` with **the extrinsic factor first**:
+  `(x & y)₀` when `x` is the extrinsic one of the two, `(y & x)₀` when `y` is (numga's rule
+  since its `4e5f35cc`; before Phase 16 the complement stood on the left whatever the
+  orientations);
 * [sym] both reverse composition, `(t ∘ s)ᵃ == sᵃ ∘ tᵃ`, and fix the identity;
-* [sym] the adjoint is an involution; the adjugate applied twice is `t` times
-  `(−1)^(k(n−k))` for the grade `k` of each output and input blade (the sign of swapping a
-  blade's pairing with its complement);
-* [prop] the pairing's `solve` agrees in f64: `(C(A) & A)₀` solved against `(C(B) & t)₀`, and
-  `A·A` against `B·t`.
+* [sym] both are involutions: `t.adjugate().adjugate() == t` in every dimension (with the
+  complement always on the left it was `t` times `(−1)^(k(n−k))` for the grade `k` of each
+  output and input blade, the grade involution on both sides in an even dimension);
+* [sym] a form pulls back to its values on the images: for a correlation `m` on `B` and
+  `p = t.adjugate() ∘ m ∘ t`, `⟨p(a), a⟩ == ⟨m(t a), t a⟩`, so a positive form pulls back to a
+  positive one (a conductivity through a gradient to a positive conductance);
+* [sym] the adjugate of a correlation `n: C(A) <- A` is its form with the arguments exchanged,
+  `⟨n.adjugate()(x), y⟩ == ⟨n(y), x⟩`: a correlation symmetric in the pairing is its own
+  adjugate, as `n + n.adjugate()` is, whose form is symmetric;
+* [prop] the pairing's `solve` agrees in f64: the pairing of `C(A)` with `A` solved against
+  that of `C(B)` with `t`, each read extrinsic first, and `A·A` against `B·t`.
 
 `adjoint_laws` keeps the closed form `P tᵀ Pᵀ` of a pairing solve for every scalar pairing
 whose matrix `P` is a constant signed permutation (the vee, dot, wedge and scalar pairings the
@@ -197,9 +211,10 @@ generator finds), and proves:
 * [prop] `Pairing::solve` agrees with the closed form in f64.
 
 `tests/adjugate.rs` adds [prop] the classical adjugate of outermorphisms,
-`adj(t_k) ∘ t_(n−k) = det t · id` in PGA3D and VGA3D, numga's docstring statements (a
-`Point <- Line`'s adjugate twice is its negative, a correlation's adjugate has its own type, a
-rotation's adjoint is its inverse) and the transposes of field maps.
+`adj(t_k) ∘ t_(n−k) = det t · id` in PGA3D and VGA3D, numga's statements (a `Point <- Line`'s
+adjugate twice is itself, a sphere's polarity and a sum of dyads are their own adjugates, a
+positive form on PGA3D's planes and VGA2D's Euclidean metric pull back through a gradient to
+positive forms, a rotation's adjoint is its inverse) and the transposes of field maps.
 
 **Which pairing.** In PGA the metric is degenerate (`e0 · e0 = 0`), so the inner product `|` is
 singular, and so is the scalar product on any kind holding `e0`: no adjoint there. The join `&`

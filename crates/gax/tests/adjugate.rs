@@ -73,15 +73,18 @@ fn the_adjugate_of_an_outermorphism_is_the_classical_adjugate() {
     }
 }
 
-/// numga's docstring: in PGA3D the adjugate of the adjugate of a `Point <- Twist` is its
-/// negative (the pairing of a point with a plane changes sign when swapped, a line's does
-/// not); in VGA3D, an odd dimension, it is the map itself.
+/// The adjugate is its own inverse in every dimension, each pairing read with the extrinsic
+/// factor first: in PGA3D, an even dimension, a `Point <- Line` too, whose second adjugate
+/// crosses the pairing of a plane with a point (with the complement always on the left it
+/// came back negated); in VGA3D, an odd dimension, there is no order to choose.
 #[test]
-fn twice_is_the_map_up_to_the_swap_sign() {
+fn twice_is_the_map() {
     use gax::{pga3d, vga3d};
     let mut rng = rng(0x0ad2_u64);
     let t: pga3d::Point<(pga3d::Line,), f64> = random_map(&mut rng);
-    assert_eq!(t.adjugate().adjugate(), -t);
+    assert_eq!(t.adjugate().adjugate(), t);
+    let w: pga3d::Plane<(pga3d::Point,), f64> = random_map(&mut rng);
+    assert_eq!(w.adjugate().adjugate(), w);
     let u: pga3d::Line<(pga3d::Line,), f64> = random_map(&mut rng);
     assert_eq!(u.adjugate().adjugate(), u);
     let v: vga3d::Bivector<(vga3d::Vector,), f64> = random_map(&mut rng);
@@ -89,8 +92,7 @@ fn twice_is_the_map_up_to_the_swap_sign() {
 }
 
 /// A correlation, a map into the complement of its input, has an adjugate of its own type: the
-/// polarity of a sphere is symmetric, its adjugate itself up to the swap sign of a plane and a
-/// point, `−1` in 4D.
+/// polarity of a sphere is symmetric, so it is its own adjugate.
 #[test]
 fn a_correlation_has_an_adjugate_of_its_own_type() {
     use gax::pga3d::{Plane, Point};
@@ -102,7 +104,82 @@ fn a_correlation_has_an_adjugate_of_its_own_type() {
         Plane::new(0.0, 0.0, 0.0, -1.0),
     ]);
     let back: Plane<(Point,), f64> = polarity.adjugate();
-    assert_eq!(back, -polarity);
+    assert_eq!(back, polarity);
+}
+
+/// numga's `test_a_form_symmetric_under_the_reading_is_its_own_adjugate`: a sum of dyads,
+/// `plane * (plane & Point)` from points to planes and `point * (Plane & point)` from planes to
+/// points, reads the same either way round with the plane first, and is its own adjugate.
+#[test]
+fn a_form_symmetric_in_the_reading_is_its_own_adjugate() {
+    use gax::pga3d::{Plane, Point};
+    let mut rng = rng(0x0ad5_u64);
+    let mut on_points = Plane::<(Point,), f64>::zero();
+    let mut on_planes = Point::<(Plane,), f64>::zero();
+    for _ in 0..5 {
+        let weight = rng.next_f64();
+        let plane: Plane<(), f64> = random_map(&mut rng);
+        let point: Point<(), f64> = random_map(&mut rng);
+        on_points += (plane * (plane & Point::slot())).gp(weight);
+        on_planes += (point * (Plane::slot() & point)).gp(weight);
+    }
+    let (p, q): (Point<(), f64>, Point<(), f64>) = (random_map(&mut rng), random_map(&mut rng));
+    assert!((on_points.of(p) & q).approx_eq(&(on_points.of(q) & p), 1e-12));
+    assert!(on_points.adjugate().approx_eq(&on_points, 1e-12));
+    let (k, l): (Plane<(), f64>, Plane<(), f64>) = (random_map(&mut rng), random_map(&mut rng));
+    assert!((l & on_planes.of(k)).approx_eq(&(k & on_planes.of(l)), 1e-12));
+    assert!(on_planes.adjugate().approx_eq(&on_planes, 1e-12));
+}
+
+/// numga's `test_a_positive_material_pulled_back_through_a_gradient_is_positive`: a positive
+/// form on planes, pulled back through a gradient from scalars to planes by the gradient's
+/// adjugate, is a positive form on scalars, the energy of the gradient. PGA3D has four
+/// dimensions and a plane is odd: with the complement always on the left it came out negative.
+#[test]
+fn a_positive_form_pulls_back_to_a_positive_one() {
+    use gax::pga3d::{Plane, Point, Scalar, intrinsic};
+    let mut rng = rng(0x0ad6_u64);
+    // A positive form on planes: `⟨material(k), k⟩ = Σ (k & point)²`, the plane first.
+    let mut material = Point::<(Plane,), f64>::zero();
+    for _ in 0..6 {
+        let point: Point<(), f64> = random_map(&mut rng);
+        material += point * (Plane::slot() & point);
+    }
+    for _ in 0..10 {
+        let gradient: Plane<(Scalar,), f64> = random_map(&mut rng);
+        let laplacian: intrinsic::Pseudoscalar<(Scalar,), f64> =
+            gradient.adjugate().of(material.of(gradient));
+        assert!(laplacian.adjugate().approx_eq(&laplacian, 1e-12));
+        let potential = Scalar::<(), f64>::new(rng.next_f64() + 0.5);
+        let slope = gradient.of(potential);
+        let energy = (potential & laplacian.of(potential)).s();
+        assert!(energy > 0.0, "{energy}");
+        assert!((energy - (slope & material.of(slope)).s()).abs() < 1e-12 * (1.0 + energy));
+    }
+}
+
+/// The same in the plane (two dimensions, where a vector is odd), with numga's Euclidean
+/// metric on vectors, the Hodge dual: `y & metric(x)` is `y.metric(x)`, the metric is its own
+/// adjugate, and a gradient's pullback of it is positive.
+#[cfg(feature = "vga2d")]
+#[test]
+fn the_euclidean_metric_pulls_back_to_a_positive_laplacian() {
+    use gax::vga2d::{Scalar, Vector, intrinsic};
+    let mut rng = rng(0x0ad7_u64);
+    let metric: intrinsic::Vector<(Vector,), f64> = Vector::slot().hodge();
+    let (x, y): (Vector<(), f64>, Vector<(), f64>) = (random_map(&mut rng), random_map(&mut rng));
+    assert!((y & metric.of(x)).approx_eq(&y.metric(x).with_orientation(), 1e-12));
+    assert!(metric.adjugate().approx_eq(&metric, 1e-12));
+    for _ in 0..10 {
+        let gradient: Vector<(Scalar,), f64> = random_map(&mut rng);
+        let laplacian: intrinsic::Pseudoscalar<(Scalar,), f64> =
+            gradient.adjugate().of(metric.of(gradient));
+        let potential = Scalar::<(), f64>::new(rng.next_f64() + 0.5);
+        let energy = (potential & laplacian.of(potential)).s();
+        assert!(energy > 0.0, "{energy}");
+        let slope = gradient.of(potential);
+        assert!((energy - slope.norm_squared()).abs() < 1e-12 * (1.0 + energy));
+    }
 }
 
 /// The parts' maps: a stretch of directions and its adjugate on origin planes, which `solve`

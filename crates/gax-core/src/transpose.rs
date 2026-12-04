@@ -8,9 +8,10 @@
 //! coefficient type and defined for singular maps: it is not an inverse.
 //!
 //! * [`Adjugate`]: `t.adjugate()` maps the complement of `B` to the complement of `A`
-//!   ([`Complement`]), with `(t.adjugate().of(c) & a)₀ == (c & t.of(a))₀`. Metric free, so it
-//!   exists in PGA. For an outermorphism it is the classical adjugate, the determinant times the
-//!   inverse of the outermorphism on the complementary grade.
+//!   ([`Complement`]), with `⟨t.adjugate().of(c), a⟩ == ⟨c, t.of(a)⟩`, each side the scalar
+//!   part of the regressive product of its two values with the extrinsic one first. Metric
+//!   free, so it exists in PGA. For an outermorphism it is the classical adjugate, the
+//!   determinant times the inverse of the outermorphism on the complementary grade.
 //! * [`Adjoint`]: `t.adjoint()` maps `B` back to `A`, with
 //!   `t.adjoint().of(b).scalar_product(a) == b.scalar_product(t.of(a))`. It needs the scalar
 //!   product to be non-degenerate on both kinds ([`Reciprocal`]), so not on a PGA kind holding
@@ -35,17 +36,24 @@ use crate::coef::Coef;
 use crate::kind::{Extensor, Kind};
 
 /// The adjugate of a map `B <- A`: the map `C(A) <- C(B)` between the complement kinds that
-/// incidence carries over, `(t.adjugate().of(c) & a)₀ == (c & t.of(a))₀` (the scalar part of
-/// the regressive product, the complement on the left). numga's `adjugate`.
+/// incidence carries over, `⟨t.adjugate().of(c), a⟩ == ⟨c, t.of(a)⟩`. Each pairing `⟨x, y⟩`
+/// of a kind with its complement is the scalar part of their regressive product read with
+/// **the extrinsic factor first**: `(x & y)₀` when `x` is the extrinsic one, `(y & x)₀` when
+/// `y` is ([`Complement`]). numga's `adjugate`, with numga's rule (its `4e5f35cc`).
 ///
 /// It needs no metric and does not depend on the scale of the pseudoscalar, so it exists in
 /// degenerate algebras and for singular maps. It reverses composition,
-/// `(t ∘ s).adjugate() == s.adjugate() ∘ t.adjugate()`, and fixes the identity. Applied twice
-/// it gives `t` back up to the sign of swapping the pairing, `(−1)^(k(n−k))` per blade of
-/// grade `k` in `n` dimensions: in even dimensions the grade involution on both sides (in
-/// PGA3D the adjugate of the adjugate of a `Point <- Line` is its negative), in odd ones
-/// nothing. A map into the complement of its own input (a correlation, `Point <- Plane`) has an
-/// adjugate of its own type.
+/// `(t ∘ s).adjugate() == s.adjugate() ∘ t.adjugate()`, fixes the identity, and is its own
+/// inverse in every dimension: `t.adjugate().adjugate() == t`. A map into the complement of
+/// its own input (a correlation, `Point <- Plane`) has an adjugate of its own type, and equals
+/// it exactly when its form `⟨c(x), y⟩` is symmetric; a positive form pulls back to a positive
+/// one, `g.adjugate().of(m.of(g))` for any map `g` into the input of `m`.
+///
+/// The order of the factors matters in an even dimension only, where exchanging a blade of
+/// odd grade with its complement costs a sign. With one fixed order whatever the orientations
+/// (the complement on the left: numga's rule before `4e5f35cc`, gax's before ADR-053 was
+/// amended) the adjugate applied twice was the grade involution on both sides, and a positive
+/// form pulled back through a gradient was negative.
 ///
 /// Implemented for every map with one slot whose input and output kinds have declared
 /// complements ([`Complement`]); the result's kinds have the opposite orientations.
@@ -83,8 +91,9 @@ where
 
     #[inline]
     fn adjugate(self) -> Self::Output {
-        // adj = P_A tᵀ P_Bᵀ with the pairings P signed permutations: the coefficient of input
-        // blade l in output m moves to output C(l), input C(m), signed by both pairings.
+        // adj = P_A tᵀ P_Bᵀ with the pairings P signed permutations (each read extrinsic
+        // first): the coefficient of input blade l in output m moves to output C(l), input
+        // C(m), signed by both pairings.
         let c = self.coeffs().as_ref();
         let (pa, pb) = (A::PAIRS, <M::Kind as Complement>::PAIRS);
         let mut out = <A::Out as Kind>::arr_from_fn(|_| {

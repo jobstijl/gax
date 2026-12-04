@@ -505,8 +505,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Scalar<(A, B), T
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Scalar<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -1609,8 +1610,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Plane<(A, B), T,
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Plane<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -2690,8 +2692,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Line<(A, B), T, 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Line<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -3835,8 +3838,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Point<(A, B), T,
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Point<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -4806,8 +4810,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Direction<(A, B)
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Direction<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -5625,8 +5630,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Pseudoscalar<(A,
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Pseudoscalar<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -8735,8 +8741,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Motor<(A, B), T,
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Motor<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -10005,8 +10012,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Flector<(A, B), 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Flector<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -11208,8 +11216,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A, 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -11477,38 +11486,5 @@ where
     #[inline(always)]
     fn bitxor(self, rhs: R) -> Self::Output {
         gx::Wedge::wedge(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::BitAnd<R> for Multivector<S, T, O>
-where
-    Self: gx::Vee<R>,
-{
-    type Output = <Self as gx::Vee<R>>::Output;
-    #[inline(always)]
-    fn bitand(self, rhs: R) -> Self::Output {
-        gx::Vee::vee(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::BitOr<R> for Multivector<S, T, O>
-where
-    Self: gx::Dot<R>,
-{
-    type Output = <Self as gx::Dot<R>>::Output;
-    #[inline(always)]
-    fn bitor(self, rhs: R) -> Self::Output {
-        gx::Dot::dot(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::Shr<R> for Multivector<S, T, O>
-where
-    Self: gx::Transform<R>,
-{
-    type Output = <Self as gx::Transform<R>>::Output;
-    #[inline(always)]
-    fn shr(self, rhs: R) -> Self::Output {
-        gx::Transform::transform(self, rhs)
     }
 }

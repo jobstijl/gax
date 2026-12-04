@@ -364,11 +364,8 @@ pub fn laws(spec: &AlgebraSpec, stats: &Stats) -> Laws {
     let mut s = String::new();
     let _ = writeln!(
         s,
-        "    scalar: {},\n    slot: {},\n    other: {},\n    dimension: {},",
-        scalar.name,
-        slot.name,
-        other.name,
-        spec.algebra.dim()
+        "    scalar: {},\n    slot: {},\n    other: {},",
+        scalar.name, slot.name, other.name
     );
     let op_pair = |op: BinOp, a: &str, b: &str| {
         let (t, m, _) = op.names();
@@ -794,7 +791,9 @@ fn transposes(cx: &Cx) -> (Vec<String>, Vec<String>) {
     // The laws pair through products, which slot-only parts do not have (`tests/adjugate.rs`
     // checks theirs through casts).
     for a in cx.law_kinds.iter().filter(|k| k.operand) {
-        if let Some((c, _)) = crate::emit::complement_pairs(cx.spec, a) {
+        if let Some(crate::emit::ComplementPairs { complement: c, .. }) =
+            crate::emit::complement_pairs(cx.spec, a)
+        {
             adjugates.push(format!("({0}, {0})", a.name));
             if c.name != a.name && cx.is_law(&c.name) && c.operand {
                 adjugates.push(format!("({}, {})", a.name, c.name));

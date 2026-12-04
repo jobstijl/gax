@@ -68,9 +68,27 @@ pub trait GradePart<const G: usize>: Kind {
 /// (a complement flips it, as a dual does: ADR-051): PGA3D's planes for its points, its
 /// `OriginPlane`s for its `Direction`s. Through the scalar part of the regressive product the
 /// two kinds pair to ordinary numbers, and that pairing is a constant signed permutation:
-/// each blade pairs with its complement alone, to `±1`. The adjugate of a map
+/// each blade pairs with its complement alone, to `±1`. Of a kind and its complement exactly
+/// one is extrinsic, and the pairing is read with **the extrinsic factor first**, `⟨e ∨ i⟩₀`
+/// (numga's rule since its `4e5f35cc`; ADR-053, amended): one number for the pair, whichever
+/// of the two kinds is asked. The order matters in an even dimension, where exchanging a blade
+/// of odd grade with its complement changes the sign. The adjugate of a map
 /// ([`Adjugate`](crate::transpose::Adjugate)) is its transpose through it. Generated for
 /// every kind whose complement is declared.
+///
+/// ```
+/// use gax::pga3d::{Plane, Point};
+/// use gax::{Complement, Extensor};
+/// // PGA3D has four dimensions: a plane (extrinsic) stands before a point (intrinsic), and the
+/// // tables of both kinds list that one reading, `plane & point`.
+/// let blade = |i: usize| core::array::from_fn(|k| if k == i { 1.0 } else { 0.0 });
+/// for (i, &(j, negative)) in <Point as Complement>::PAIRS.iter().enumerate() {
+///     let point = Point::<(), f64>::from_coeffs(blade(i));
+///     let plane = Plane::<(), f64>::from_coeffs(blade(j));
+///     assert_eq!((plane & point).s(), if negative { -1.0 } else { 1.0 });
+///     assert_eq!(<Plane as Complement>::PAIRS[j], (i, negative));
+/// }
+/// ```
 #[diagnostic::on_unimplemented(
     message = "`{Self}` has no complement kind",
     label = "no declared kind holds exactly the complements of these blades",
@@ -80,7 +98,8 @@ pub trait Complement: Kind {
     /// The complement kind, in the opposite orientation.
     type Out: Kind;
     /// Per blade `i` of `Self`: the index `j` of its complement in [`Complement::Out`], and
-    /// whether their pairing `⟨Out_j ∨ Self_i⟩₀` (complement on the left) is `−1`.
+    /// whether their pairing, read with the extrinsic factor first, is `−1`:
+    /// `⟨Self_i ∨ Out_j⟩₀` for an extrinsic `Self`, `⟨Out_j ∨ Self_i⟩₀` for an intrinsic one.
     const PAIRS: &'static [(usize, bool)];
 }
 

@@ -261,8 +261,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A, 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -1264,8 +1265,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Direction<(A, B)
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Direction<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -2132,8 +2134,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> OriginHyperplane
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> OriginHyperplane<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where

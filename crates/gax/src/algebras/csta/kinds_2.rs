@@ -1764,8 +1764,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Even<(A, B), T, 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Even<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -3392,8 +3393,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Odd<(A, B), T, O
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Odd<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -5193,8 +5195,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A, 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -6851,7 +6854,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Vector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Vector<(), f64, O> {
     type Out = Quintvector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(0, true), (1, true), (2, true), (3, false), (5, true), (4, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(0, false), (1, false), (2, false), (3, true), (5, false), (4, true)]
+    } else {
+        &[(0, true), (1, true), (2, true), (3, false), (5, true), (4, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Vector<(), f64, O> {
@@ -6962,7 +6969,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Trivector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Trivector<(), f64, O> {
     type Out = Trivector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(16, false), (17, false), (18, false), (19, true), (13, false), (14, false), (15, false), (10, false), (11, false), (12, false), (7, true), (8, true), (9, true), (4, true), (5, true), (6, true), (0, true), (1, true), (2, true), (3, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(16, true), (17, true), (18, true), (19, false), (13, true), (14, true), (15, true), (10, true), (11, true), (12, true), (7, false), (8, false), (9, false), (4, false), (5, false), (6, false), (0, false), (1, false), (2, false), (3, true)]
+    } else {
+        &[(16, false), (17, false), (18, false), (19, true), (13, false), (14, false), (15, false), (10, false), (11, false), (12, false), (7, true), (8, true), (9, true), (4, true), (5, true), (6, true), (0, true), (1, true), (2, true), (3, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Trivector<(), f64, O>> for Trivector<(), f64, O> {
@@ -7034,7 +7045,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Quintvector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Quintvector<(), f64, O> {
     type Out = Vector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(0, false), (1, false), (2, false), (3, true), (5, true), (4, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(0, true), (1, true), (2, true), (3, false), (5, false), (4, true)]
+    } else {
+        &[(0, false), (1, false), (2, false), (3, true), (5, true), (4, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Quintvector<(), f64, O>> for Quintvector<(), f64, O> {
@@ -7218,7 +7233,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Odd<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Odd<(), f64, O> {
     type Out = Odd<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(26, true), (27, true), (28, true), (29, false), (31, true), (30, false), (22, false), (23, false), (24, false), (25, true), (19, false), (20, false), (21, false), (16, false), (17, false), (18, false), (13, true), (14, true), (15, true), (10, true), (11, true), (12, true), (6, true), (7, true), (8, true), (9, false), (0, false), (1, false), (2, false), (3, true), (5, true), (4, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(26, false), (27, false), (28, false), (29, true), (31, false), (30, true), (22, true), (23, true), (24, true), (25, false), (19, true), (20, true), (21, true), (16, true), (17, true), (18, true), (13, false), (14, false), (15, false), (10, false), (11, false), (12, false), (6, false), (7, false), (8, false), (9, true), (0, true), (1, true), (2, true), (3, false), (5, false), (4, true)]
+    } else {
+        &[(26, true), (27, true), (28, true), (29, false), (31, true), (30, false), (22, false), (23, false), (24, false), (25, true), (19, false), (20, false), (21, false), (16, false), (17, false), (18, false), (13, true), (14, true), (15, true), (10, true), (11, true), (12, true), (6, true), (7, true), (8, true), (9, false), (0, false), (1, false), (2, false), (3, true), (5, true), (4, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Odd<(), f64, O> {
@@ -7268,7 +7287,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Multivector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Multivector<(), f64, O> {
     type Out = Multivector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(63, false), (57, true), (58, true), (59, true), (60, false), (62, true), (61, false), (54, true), (55, true), (56, true), (51, true), (52, true), (53, true), (47, true), (48, true), (49, true), (50, false), (43, false), (44, false), (45, false), (46, true), (42, false), (38, false), (39, false), (40, false), (41, true), (35, false), (36, false), (37, false), (32, false), (33, false), (34, false), (29, true), (30, true), (31, true), (26, true), (27, true), (28, true), (22, true), (23, true), (24, true), (25, false), (21, false), (17, false), (18, false), (19, false), (20, true), (13, true), (14, true), (15, true), (16, false), (10, true), (11, true), (12, true), (7, true), (8, true), (9, true), (1, false), (2, false), (3, false), (4, true), (6, true), (5, false), (0, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(63, false), (57, false), (58, false), (59, false), (60, true), (62, false), (61, true), (54, true), (55, true), (56, true), (51, true), (52, true), (53, true), (47, true), (48, true), (49, true), (50, false), (43, false), (44, false), (45, false), (46, true), (42, false), (38, true), (39, true), (40, true), (41, false), (35, true), (36, true), (37, true), (32, true), (33, true), (34, true), (29, false), (30, false), (31, false), (26, false), (27, false), (28, false), (22, false), (23, false), (24, false), (25, true), (21, false), (17, false), (18, false), (19, false), (20, true), (13, true), (14, true), (15, true), (16, false), (10, true), (11, true), (12, true), (7, true), (8, true), (9, true), (1, true), (2, true), (3, true), (4, false), (6, false), (5, true), (0, false)]
+    } else {
+        &[(63, false), (57, true), (58, true), (59, true), (60, false), (62, true), (61, false), (54, true), (55, true), (56, true), (51, true), (52, true), (53, true), (47, true), (48, true), (49, true), (50, false), (43, false), (44, false), (45, false), (46, true), (42, false), (38, false), (39, false), (40, false), (41, true), (35, false), (36, false), (37, false), (32, false), (33, false), (34, false), (29, true), (30, true), (31, true), (26, true), (27, true), (28, true), (22, true), (23, true), (24, true), (25, false), (21, false), (17, false), (18, false), (19, false), (20, true), (13, true), (14, true), (15, true), (16, false), (10, true), (11, true), (12, true), (7, true), (8, true), (9, true), (1, false), (2, false), (3, false), (4, true), (6, true), (5, false), (0, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Scalar<(), f64, O>> for Multivector<(), f64, O> {

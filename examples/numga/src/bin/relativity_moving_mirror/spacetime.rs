@@ -122,7 +122,9 @@ pub struct Operators {
     /// Vertex potentials to the constant 1-form on each face, assembled by corner, no metric.
     pub gradient: SparseMap<GradientMap>,
     /// The Lorentzian dual pulled back through the gradient: a wave operator whose
-    /// characteristics are the null directions.
+    /// characteristics are the null directions. Its form on a potential, `φ ∨ wave(φ)` summed
+    /// over the vertices, is the gradient's Lorentzian square over the area: positive for a
+    /// slope along space, negative for one along time.
     pub wave: SparseMap<WaveMap>,
 }
 

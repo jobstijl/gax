@@ -519,8 +519,9 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A, 
 
 impl<A: gx::Kind, T: gx::Coef, O: gx::Orientation> Multivector<(A,), T, O> {
     /// The adjugate, the transpose through the regressive product: the map between
-    /// the complement kinds with `(m.adjugate().of(c) & a)â == (c & m.of(a))â`. No metric,
-    /// and defined for singular maps (see [`gx::Adjugate`]).
+    /// the complement kinds with `â¨m.adjugate().of(c), aâ© == â¨c, m.of(a)â©`, each pairing the
+    /// scalar part of `&` with the extrinsic factor first. No metric, and defined for singular
+    /// maps (see [`gx::Adjugate`]).
     #[inline]
     pub fn adjugate(self) -> <Self as gx::Adjugate>::Output
     where
@@ -1533,7 +1534,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Vector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Vector<(), f64, O> {
     type Out = Trivector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(1, true), (2, true), (3, true), (0, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(1, false), (2, false), (3, false), (0, true)]
+    } else {
+        &[(1, true), (2, true), (3, true), (0, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Vector<(), f64, O> {
@@ -1605,7 +1610,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Trivector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Trivector<(), f64, O> {
     type Out = Vector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(3, true), (0, false), (1, false), (2, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(3, false), (0, true), (1, true), (2, true)]
+    } else {
+        &[(3, true), (0, false), (1, false), (2, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Trivector<(), f64, O>> for Trivector<(), f64, O> {
@@ -1784,7 +1793,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Odd<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Odd<(), f64, O> {
     type Out = Odd<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(5, true), (6, true), (7, true), (4, false), (3, true), (0, false), (1, false), (2, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(5, false), (6, false), (7, false), (4, true), (3, false), (0, true), (1, true), (2, true)]
+    } else {
+        &[(5, true), (6, true), (7, true), (4, false), (3, true), (0, false), (1, false), (2, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Odd<(), f64, O> {
@@ -1833,7 +1846,11 @@ impl<O: gx::Orientation> gx::Reciprocal for ScreenSlice<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for ScreenSlice<(), f64, O> {
     type Out = Screen<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(0, true), (1, true)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(0, false), (1, false)]
+    } else {
+        &[(0, true), (1, true)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for ScreenSlice<(), f64, O> {
@@ -1873,7 +1890,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Screen<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Screen<(), f64, O> {
     type Out = ScreenSlice<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(0, false), (1, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(0, true), (1, true)]
+    } else {
+        &[(0, false), (1, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Trivector<(), f64, O>> for Screen<(), f64, O> {
@@ -1913,7 +1934,11 @@ impl<O: gx::Orientation> gx::Reciprocal for Multivector<(), f64, O> {
 
 impl<O: gx::Orientation> gx::Complement for Multivector<(), f64, O> {
     type Out = Multivector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(15, false), (12, true), (13, true), (14, true), (11, false), (8, false), (9, false), (10, false), (5, false), (6, false), (7, false), (4, true), (1, false), (2, false), (3, false), (0, false)];
+    const PAIRS: &'static [(usize, bool)] = if <O as gx::Orientation>::SIGN > 0 {
+        &[(15, false), (12, false), (13, false), (14, false), (11, true), (8, false), (9, false), (10, false), (5, false), (6, false), (7, false), (4, false), (1, true), (2, true), (3, true), (0, false)]
+    } else {
+        &[(15, false), (12, true), (13, true), (14, true), (11, false), (8, false), (9, false), (10, false), (5, false), (6, false), (7, false), (4, true), (1, false), (2, false), (3, false), (0, false)]
+    };
 }
 
 impl<O: gx::Orientation> gx::Cast<Scalar<(), f64, O>> for Multivector<(), f64, O> {

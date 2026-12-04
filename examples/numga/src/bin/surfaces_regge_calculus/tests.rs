@@ -194,7 +194,7 @@ fn intrinsic_laplace_beltrami_cotangent_equivalence_and_flow() {
         );
 
         // Pulled back through the face gradient, the Regge inverse metric is the intrinsic
-        // cotangent Laplacian, minus the difference operator's adjugate times the edges' half
+        // cotangent Laplacian: the difference operator's adjugate times the edges' half
         // cotangents (amounts, numga's `ones.dual()`) times the differences.
         let mut weights = vec![0.0; mesh.len(1)];
         for (f, cot) in g.cotangents.iter().enumerate() {
@@ -210,7 +210,7 @@ fn intrinsic_laplace_beltrami_cotangent_equivalence_and_flow() {
         );
         let cotangent = d0.adjugate().compose(&weights.compose(&d0));
         let (lhs, rhs) = (c.of(&quadratic), cotangent.of(&quadratic));
-        assert!((0..vertices.len()).all(|v| (lhs.site(v) + rhs.site(v)).e12().abs() < 1e-13));
+        assert!((0..vertices.len()).all(|v| (lhs.site(v) - rhs.site(v)).e12().abs() < 1e-13));
         currents.push(check_balance(&mesh, &vertices, g));
     }
 

@@ -100,11 +100,12 @@ fn tilts_are_slots_of_spin_forms() {
     let t = Tilt::new(1.0, -1.0);
     assert_eq!(k.of(t).of(t).s(), k.of(Spin::from(t)).of(Spin::from(t)).s());
     // Its complement holds the couples that tilt: the adjugate of a map on tilts acts on them,
-    // `(t.adjugate().of(c) & a)₀ == (c & t.of(a))₀`, here through the operand kinds.
+    // `⟨t.adjugate().of(c), a⟩ == ⟨c, t.of(a)⟩` with the extrinsic tilt first in each pairing,
+    // here through the operand kinds.
     let map: Tilt<(Tilt,)> = Tilt::from_coeffs([[1.0, 2.0], [-0.5, 3.0]]);
     let adjugate: TiltMoment<(TiltMoment,)> = map.adjugate();
     let (c, a) = (TiltMoment::new(0.3, -0.7), Tilt::new(1.5, 0.25));
-    let lhs = gax::pga3d::Moment::from(adjugate.of(c)) & Spin::from(a);
-    let rhs = gax::pga3d::Moment::from(c) & Spin::from(map.of(a));
+    let lhs = Spin::from(a) & gax::pga3d::Moment::from(adjugate.of(c));
+    let rhs = Spin::from(map.of(a)) & gax::pga3d::Moment::from(c);
     assert!((lhs.s() - rhs.s()).abs() < 1e-14);
 }

@@ -117,10 +117,10 @@ impl Operators {
         let mass = Even::slot().hodge().inverse();
         let inverse_vertex_mass =
             SparseMap::from_diagonal(&vertex_areas.map(|a| mass * a.s().recip()));
-        // The 2D join flips the sign of odd grades and keeps that of even ones, so the adjugate
-        // of the even gradient is already the skew partner that keeps the waves' energy.
+        // The adjugate of the even gradient through the medium is the gradient's transpose in
+        // the energy; minus it is the skew partner that keeps the waves' energy.
         let even_divergence =
-            inverse_vertex_mass.compose(&even_gradient.adjugate().compose(&isotropic_medium));
+            -inverse_vertex_mass.compose(&even_gradient.adjugate().compose(&isotropic_medium));
 
         // A velocity from a potential through the medium, and from a stream function without a
         // metric: its gradient met with the patch runs along its level curves.

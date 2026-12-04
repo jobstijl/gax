@@ -128,6 +128,17 @@ fn lorentzian_wave_operator_and_causal_light_cone_wake() {
             1e-12
         ));
     }
+    // The pullback has the metric's signs: on the ramp along space the form is the strip's
+    // area, on the ramp along time minus it (numga at `6e6dbaa4`: 0.72 and -0.72).
+    for (plane, square) in [(x_plane(), 1.0), (t_plane(), -1.0)] {
+        let ramp = vertices.map(|v| plane & v);
+        let form = ramp.zip_with(&operators.wave.of(&ramp), |p, a| p & a).sum();
+        assert!((form.s() - square * 0.72).abs() < 1e-12, "{form:?}");
+    }
+    // The wake's sign follows the operator's: its largest value, on the row after the source,
+    // is numga's at `6e6dbaa4` (the pin's, with the complement always first, was its negative).
+    let wake = causal_wake(&operators, columns, rows, event(0.5, 0.14), 0.042);
+    assert!((wake.site(787).s() + 0.000_955_819_526_488_590_1).abs() < 1e-10);
     let ratio = wake_outside_cone(columns, rows, 0.72, event(0.5, 0.14), 0.042, [0.16, 0.12]);
     assert!(ratio < 0.025, "{ratio}");
 }

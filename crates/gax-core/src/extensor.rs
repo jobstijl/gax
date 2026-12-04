@@ -494,9 +494,10 @@ where
 /// A correlation `C(A) <- A`: a map of a kind to its complement, in the opposite orientation
 /// (PGA2D's stiffness and inertia from twists to forques, a polarity from points to planes, a
 /// Hodge dual). It has no eigenvalues of its own, as an endomorphism has; through the
-/// regressive product it is a bilinear form, `⟨c(x) ∨ y⟩₀` (the complement on the left, as
-/// [`Complement`](crate::cast::Complement) pairs), and its spectrum is relative to a second
-/// correlation, as a form's is to a second form (ADR-014, amended 2026-11-01).
+/// regressive product it is a bilinear form, `⟨c(x), y⟩` (the extrinsic factor first, as
+/// [`Complement`](crate::cast::Complement) pairs: symmetric exactly when `c` is its own
+/// adjugate), and its spectrum is relative to a second correlation, as a form's is to a second
+/// form (ADR-014, amended 2026-11-01).
 ///
 /// ```
 /// use gax::pga2d::{Forque, Twist};
@@ -522,11 +523,12 @@ pub trait Correlation: Extensor<Coef: Real> {
 
     /// The generalized symmetric eigenproblem `self(x) = λ metric(x)` against a definite
     /// correlation `metric` of the same kinds: the eigenvalues ascending and the eigenvectors as
-    /// values of the input kind, normalized to `⟨metric(x) ∨ x⟩₀ = ±1` (the metric's sign).
-    /// Solved on the forms `⟨self(x) ∨ y⟩₀` and `⟨metric(x) ∨ y⟩₀`, symmetrized; the result
-    /// does not depend on the pairing's order or sign, as the forms' ratio does not. A metric
-    /// definite of the other sign in this pairing (a negative form) is taken as its negative. If
-    /// `metric` is not definite the results are NaN.
+    /// values of the input kind, normalized to `⟨metric(x), x⟩ = ±1` (the metric's sign).
+    /// Solved on the forms `⟨self(x), y⟩` and `⟨metric(x), y⟩`, symmetrized, the pairing read
+    /// with the extrinsic factor first ([`Complement`](crate::cast::Complement)): the reading
+    /// in which a correlation that equals its adjugate is a symmetric form. A metric definite
+    /// of the other sign (a negative form) is taken as its negative, so the result does not
+    /// depend on a common sign of the two. If `metric` is not definite the results are NaN.
     #[allow(clippy::type_complexity)]
     fn eigh_in(
         self,
@@ -547,8 +549,8 @@ where
 
     fn eigh_in(self, metric: M) -> (A::Arr<M::Coef>, A::Arr<A::Mv<(), M::Coef>>) {
         type T<M> = <M as Extensor>::Coef;
-        // The form `⟨c(x) ∨ y⟩₀` as a matrix on the input kind: row `j` (the blade of `y`) is
-        // the output row `y` pairs with, signed.
+        // The form `⟨c(x), y⟩` (extrinsic factor first) as a matrix on the input kind: row `j`
+        // (the blade of `y`) is the output row `y` pairs with, signed.
         let paired = |c: &M, sign: T<M>| -> A::Arr<A::Arr<T<M>>> {
             let rows = c.coeffs();
             let f: A::Arr<A::Arr<T<M>>> = A::arr_from_fn(|j| {
@@ -830,10 +832,14 @@ where
 /// The trace of an extensor's first two slots through the regressive product (numga's
 /// `trace(1, 2)`; ADR-014, amended 2026-11-01): slots of complementary kinds `(A, B)`, the
 /// second the complement of the first in the opposite orientation, summed as `Σₖ m(eₖ, eᵏ)`
-/// over the blades `eₖ` of `A` and the `eᵏ` of `B` with `⟨eₗ ∨ eᵏ⟩₀ = δₗₖ` (the first slot on
-/// the left). No metric, so it exists in PGA. The result keeps the output kind and the other
-/// slots. On a form read from a map, `(C::slot() & f).trace_inputs()` is `f.trace()`; move
-/// other slots to the front with `at` first (`m.at::<3>().at::<2>()` brings slots 1 and 3).
+/// over the blades `eₖ` of `A` and the `eᵏ` of `B` that pair to `δₗₖ`, the pairing read with
+/// the extrinsic factor first: `⟨eₗ ∨ eᵏ⟩₀` for an extrinsic `A`, `⟨eᵏ ∨ eₗ⟩₀` for an intrinsic
+/// one (numga's rule since its `4e5f35cc`; [`Complement`](crate::cast::Complement)). So the
+/// trace is the same with the two slots exchanged, `m.swap().trace_inputs()`. No metric, so
+/// it exists in PGA. The result keeps the output kind and the other slots. On the form that
+/// reads a map `f: K <- K` extrinsic first (`f & C::slot()` for an extrinsic `K` and its
+/// complement `C`, `C::slot() & f` for an intrinsic one) it is `f.trace()`; move other slots
+/// to the front with `at` first (`m.at::<3>().at::<2>()` brings slots 1 and 3).
 ///
 /// ```
 /// use gax::Endomorphism;
@@ -860,8 +866,8 @@ where
     type Output = <M::Kind as Kind>::Mv<Rest<M::Slots>, M::Coef>;
 
     fn trace_inputs(self) -> Self::Output {
-        // Blade `j` of `B` pairs with blade `i` of `A` to `s = ⟨Aᵢ ∨ Bⱼ⟩₀` (`A` on the left, as
-        // `Complement` of `B` lists them), so `eⁱ = s Bⱼ`.
+        // Blade `j` of `B` pairs with blade `i` of `A` to `s`, read with the extrinsic factor
+        // first as `Complement` of `B` lists them, so `eⁱ = s Bⱼ`.
         let pairs = <Second<M::Slots> as crate::cast::Complement>::PAIRS
             .iter()
             .enumerate()

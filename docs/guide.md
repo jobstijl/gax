@@ -94,7 +94,7 @@ the bound `A: Slots<Cat<B> = A>`. Don't add it: it only holds when `B` is `()`.
 | `form.swap()` | exchange the two slots of a two-slot extensor |
 | `m.fill(x)` | fill *every* slot of `x`'s kind with `x` |
 | `m.trace_at::<I>()` | contract the output with slot `I` (of the output's kind): a scalar with the other slots |
-| `m.trace_inputs()` | pair the first two slots, a kind and its complement (a point and a plane), through `&` and sum (numga's `trace(1, 2)`): no metric |
+| `m.trace_inputs()` | pair the first two slots, a kind and its complement (a point and a plane), through `&` with the extrinsic one first, and sum (numga's `trace(1, 2)`): no metric, and the same in either order of the two slots |
 | `m.contract()` | pair the first two slots, of one kind, through the metric `⟨a ~b⟩₀` and sum (numga's `contract`): `f.metric(f).contract()` is a deformation's stretch |
 | `t.outermorphism::<B>()` | extend a map on vectors (by `^`) or on antivectors such as PGA points (by `&`) to the kind `B`; a correlation between the two extends each side by its own product |
 | `x.cast::<K>()` | the blades `x` shares with `K`, as a `K` (other blades zero): a projection, an embedding, or both; on a map, of its output |
@@ -503,12 +503,17 @@ has two transposes, one per pairing:
 
 * `m.adjugate()` goes through the regressive product `&`, without the metric: for
   `m: B <- A` it is the map between the complement kinds, `C(A) <- C(B)`, with
-  `(m.adjugate().of(c) & a)₀ == (c & m.of(a))₀`. Points and planes are complements, so a map
-  on points has an adjugate on planes, and a map from points to planes (a correlation) has one
-  of its own type. It exists in PGA and for singular maps: it is a transpose, not an inverse.
+  `⟨m.adjugate().of(c), a⟩ == ⟨c, m.of(a)⟩`. Each pairing `⟨x, y⟩` of a kind with its
+  complement is the scalar part of `&` with the extrinsic one of the two first, `(plane &
+  point)₀` whichever of them is `x`: the order matters in an even dimension (PGA3D, VGA2D,
+  STA), where exchanging a blade of odd grade with its complement changes the sign. Points and
+  planes are complements, so a map on points has an adjugate on planes, and a map from points
+  to planes (a correlation) has one of its own type, itself when its form `⟨m(x), y⟩` is
+  symmetric. It exists in PGA and for singular maps: it is a transpose, not an inverse.
   Applied to an outermorphism it is the classical adjugate (the determinant times the inverse
-  on the complementary grade); applied twice, `m` up to the sign of swapping each pairing
-  (`(−1)^(k(n−k))` per blade of grade `k`: in PGA3D a `Point <- Line`'s comes back negated).
+  on the complementary grade); applied twice it is `m`, in every dimension; and a positive form
+  pulls back to a positive one, a conductivity `σ` through a gradient `g` to the conductance
+  `g.adjugate().of(σ.of(g))`.
 * `m.adjoint()` goes through the scalar product: `B -> A`, with
   `m.adjoint().of(b).scalar_product(a) == b.scalar_product(m.of(a))`. It needs the metric to be
   non-degenerate on both kinds, so a PGA kind holding `e0` has none (no method): use the
@@ -1540,7 +1545,8 @@ themselves (`crates/gax-bench/tests/interop.rs`).
   nondegenerate PGA3D vectors are `OriginPlane`, its bivectors `Spin`, its antibivectors
   containing `w` (couples, angular momenta) `Moment`; other subsets are a `cast` to the
   smallest kind holding them, or an `algebra!` of your own. numga's `adjugate` and `adjoint` are
-  gax's, with the same pairings and the complement on the left (§6). Two names cross over in
+  gax's, with the same pairings, the adjugate's and `trace(1, 2)`'s read with the extrinsic
+  factor first as numga's are since its `4e5f35cc` (§6). Two names cross over in
   VGA3D, where numga reads vectors as planes and antivectors as directions and gax reads vectors
   as directions: numga's `Horizontal` (the horizontal directions `yz zx`, antivectors) is gax's
   `intrinsic::Tilt`, and numga's `Wavevector` (`x y`) is gax's `Horizontal`; the names follow

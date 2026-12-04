@@ -525,8 +525,11 @@ mod tests {
     /// the quartic and lies in its potential map's kernel; the axion part adds nothing to any
     /// potential map and leaves every sheet where it is (where two sheets coincide, the square
     /// root of the vanishing discriminant loses half the digits). And, from the notebook, the
-    /// potential maps are symmetric with no metric, each minus its own adjugate, and built as
-    /// the material between the field map and its adjugate, the wedge with the wavevector.
+    /// potential maps are symmetric with no metric, `a ∨ wave(b) = b ∨ wave(a)`, so each is its
+    /// own adjugate; and each is the material between the field map and minus its adjugate.
+    /// The field map wedges the wavevector on before the potential, `k ∧ A = −A ∧ k`, and the
+    /// adjugate of wedging it on after is wedging it on before: the field map's adjugate is
+    /// minus the wedge with the wavevector.
     #[test]
     fn the_comparison_sheets_solve_the_quartic() {
         let axion = axion(AXION_COUPLING);
@@ -544,11 +547,11 @@ mod tests {
                         let wave = potential_map(medium, k);
                         assert!(near(wave.of(k), Antivector::zero(), 1e-11));
                         assert!(near(potential_map(axion, k), WaveMap::zero(), 1e-12));
-                        assert!(near(wave.adjugate(), -wave, 1e-12));
+                        assert!(near(wave.adjugate(), wave, 1e-12));
                         let field = field_map(k);
                         let back = field.adjugate();
-                        assert!(near(back, k ^ Patch::slot(), 1e-12));
-                        assert!(near(back.of(medium.of(field)), wave, 1e-12));
+                        assert!(near(back, -(k ^ Patch::slot()), 1e-12));
+                        assert!(near(-back.of(medium.of(field)), wave, 1e-12));
                     }
                 }
             }

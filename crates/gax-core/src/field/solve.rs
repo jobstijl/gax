@@ -118,9 +118,9 @@ where
     /// The couplings must be symmetric and definite in their cells' pairing ([`CellPairing`]):
     /// a map of a kind to itself under the coefficient inner product ([`Field::dot`]), as a
     /// stiffness, a mass matrix or a Laplacian with anchors are; a correlation, from a kind to
-    /// its complement, under the regressive product, as a conductance from potentials to
-    /// amounts is. Either sign: a negative definite map (a conductance whose pairing puts the
-    /// current before the gradient) is solved as its negative. The iteration stops when the
+    /// its complement, under the regressive product read with the extrinsic factor first, as a
+    /// conductance from potentials to amounts is. Either sign: a negative definite map (minus
+    /// a conductance) is solved as its negative. The iteration stops when the
     /// relative residual `‖b − A x‖ / ‖b‖` reaches `tolerance`, after `max_iterations`, or when
     /// it meets a direction of the wrong curvature (the map is then not definite, and
     /// `converged` is false). For scalar coefficients.

@@ -316,13 +316,8 @@ fn cochain_complex_and_exact_midpoint_quadrature_including_obtuse_triangles() {
     let mass = obtuse_ops.edge_conductance(isotropic());
     for e in 0..obtuse.len(1) {
         let c = unit(obtuse.len(1), e);
-        // The adjugate pairs the current before the gradient: the energy with a minus sign.
-        let energy: f64 = mass
-            .of(&c)
-            .zip_with(&c, |a, c| a & c)
-            .iter()
-            .map(|s| -s.s())
-            .sum();
+        // The energy of a cochain: its pairing with the amounts the mass gives it.
+        let energy = c.zip_with(&mass.of(&c), |c, a| c & a).sum().s();
         assert!(energy > 0.0);
     }
 }
@@ -447,12 +442,12 @@ fn gax_whitney_maps_give_the_same_forms() {
         let curl: Bivector = mesh.whitney_d(1, &cochain, f).bivector(&gradients);
         assert!(largest([curl - circulations.site(f)]) < 1e-12);
     }
-    // The midpoint rule of the isotropic material is the Galerkin star of the edges, and the
-    // pairing puts the current before the gradient: the amounts are minus its couplings.
+    // The midpoint rule of the isotropic material is the Galerkin star of the edges: the
+    // amounts are its couplings.
     let mass = geometry.mass::<vga2d::Scalar>(1);
     let mut galerkin = BTreeMap::new();
     for (r, c, x) in mass.couplings() {
-        *galerkin.entry((r, c)).or_insert(0.0) -= x.s();
+        *galerkin.entry((r, c)).or_insert(0.0) += x.s();
     }
     assert!(couplings_apart(&couplings(&ops.edge_conductance(isotropic())), &galerkin) < 1e-13);
     // And of the fibred material, the Galerkin star with that material on every face: the form
@@ -465,7 +460,7 @@ fn gax_whitney_maps_give_the_same_forms() {
         .mass_with::<vga2d::Scalar, _, _>(&flat, 1, &materials)
         .couplings()
     {
-        *with.entry((r, c)).or_insert(0.0) -= x.s();
+        *with.entry((r, c)).or_insert(0.0) += x.s();
     }
     assert!(couplings_apart(&couplings(&ops.edge_conductance(fibred)), &with) < 1e-13);
 

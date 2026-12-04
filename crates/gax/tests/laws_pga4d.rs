@@ -24,7 +24,6 @@ law_suite::law_suite! {
     scalar: Scalar,
     slot: Hyperplane,
     other: Point,
-    dimension: 5,
     products: [
         (Gp, gp, Scalar, Scalar),
         (Gp, gp, Scalar, Hyperplane),

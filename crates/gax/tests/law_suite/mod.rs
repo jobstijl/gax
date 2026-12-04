@@ -249,25 +249,10 @@ pub fn is_identity<M: Extensor<Slots = (K,)>, K: Kind>(m: &M) -> bool {
         })
 }
 
-/// `t` with each coefficient times `(−1)^(k(n−k))` for the grade `k` of its output blade and
-/// again for that of its input blade: the sign of swapping the pairing of a blade with its
-/// complement in `n` dimensions, which applying the adjugate twice leaves.
-pub fn swap_signs<M: Extensor<Slots = (K,)>, K: Kind>(t: &M, n: usize) -> M {
-    let odd = |b: &str| {
-        let k = blade_grade(b);
-        k * (n - k) % 2 == 1
-    };
-    let c = t.coeffs().as_ref();
-    M::from_coeffs(<M::Kind as Kind>::arr_from_fn(|o| {
-        K::arr_from_fn(|i| {
-            let x = c[o].as_ref()[i];
-            if odd(<M::Kind as Kind>::BLADES[o]) != odd(K::BLADES[i]) {
-                -x
-            } else {
-                x
-            }
-        })
-    }))
+/// Whether the kind `K` is extrinsic: of a kind and its complement, the one that stands first
+/// when their pairing is read (`gax::Complement`).
+pub fn extrinsic<K: Kind>() -> bool {
+    <K::Orientation as gax::Orientation>::SIGN > 0
 }
 
 /// The determinant of a map, read from its extension to the top grade.
@@ -590,7 +575,7 @@ pub(crate) use sample_versor_field;
 /// The law suite of an algebra. The lists are generated from what the generator emitted.
 macro_rules! law_suite {
     (
-        scalar: $scalar:ident, slot: $slot:ident, other: $other:ident, dimension: $dim:literal,
+        scalar: $scalar:ident, slot: $slot:ident, other: $other:ident,
         products: [$(($ptr:ident, $pm:ident, $pa:ident, $pb:ident)),* $(,)?],
         unary: [$(($utr:ident, $um:ident, $ua:ident)),* $(,)?],
         sandwiches: [$(($sv:ident, $sx:ident)),* $(,)?],
@@ -996,8 +981,8 @@ macro_rules! law_suite {
 
         #[allow(unused_imports)]
         use law_suite::{
-            adjoint, close, factor, flat, fresh, fresh_input, is_identity, law, oriented,
-            projects_to, random_f64, reset, same_mod, scalar_part, slot, swap_signs,
+            adjoint, close, extrinsic, factor, flat, fresh, fresh_input, is_identity, law,
+            oriented, projects_to, random_f64, reset, same_mod, scalar_part, slot,
             top_coefficient, unit_basis, var, versor_basis, T,
         };
         #[allow(unused_imports)]
@@ -1298,8 +1283,10 @@ macro_rules! law_suite {
         }
 
         /// F: the traces of two slots through a pairing are the map's trace: through `∨`, on
-        /// the form `C(K) & f` (the complement first), and through the metric, on
-        /// `K.metric(f)`.
+        /// the form that reads `f: K <- K` against the complement `C` with the extrinsic
+        /// factor first (`f & C` for an extrinsic `K`, `C & f` for an intrinsic one), and
+        /// through the metric, on `K.metric(f)`. Through `∨` the two slots trace alike in
+        /// either order.
         #[test]
         #[allow(clippy::redundant_closure_call)] // each block is a closure call, to bound the stack frame
         fn paired_traces() {
@@ -1307,10 +1294,19 @@ macro_rules! law_suite {
                 type C = <$tpk as gax::Complement>::Out;
                 reset();
                 let f: $tpk<($tpk,), T> = fresh();
-                let form = (slot::<C, T>() & f).cast::<$scalar>();
+                let traced = if extrinsic::<$tpk>() {
+                    (f & slot::<C, T>()).cast::<$scalar>().trace_inputs()
+                } else {
+                    (slot::<C, T>() & f).cast::<$scalar>().trace_inputs()
+                };
                 law(
-                    form.trace_inputs().coeffs().as_ref()[0] == f.trace(),
+                    traced.coeffs().as_ref()[0] == f.trace(),
                     concat!("trace_inputs on ", stringify!($tpk)),
+                );
+                let m: $scalar<(C, $tpk), T> = fresh();
+                law(
+                    m.swap().trace_inputs() == m.trace_inputs(),
+                    concat!("trace_inputs of the exchanged slots on ", stringify!($tpk)),
                 );
             })();)*
             $((|| {
@@ -1378,8 +1374,9 @@ macro_rules! law_suite {
             })();)*
         }
 
-        /// G: the adjugate of `t: B <- A`, the transpose through the regressive product, for
-        /// every kind with a declared complement as `A` and itself and its complement as `B`.
+        /// G: the adjugate of `t: B <- A`, the transpose through the regressive product read
+        /// with the extrinsic factor first, for every kind with a declared complement as `A`
+        /// and itself and its complement as `B`.
         #[test]
         #[allow(clippy::redundant_closure_call)] // each block is a closure call, to bound the stack frame
         fn adjugates() {
@@ -1392,20 +1389,54 @@ macro_rules! law_suite {
                 let s: $ja<($ja,), T> = fresh();
                 let adj = t.adjugate();
                 let (c, a): (_, $ja<(), T>) = (fresh_input(&adj), fresh());
-                // The defining identity, through the generated regressive product.
-                law(scalar_part(&(adj.of(c) & a)) == scalar_part(&(c & t.of(a))), name);
+                // The pairings of `A` and of `B` with their complements, through the generated
+                // regressive product: the extrinsic factor stands first.
+                let pair_a = |u: <Ca as Kind>::Mv<(), T>, v: $ja<(), T>| {
+                    if extrinsic::<$ja>() { scalar_part(&(v & u)) } else { scalar_part(&(u & v)) }
+                };
+                let pair_b = |u: <Cb as Kind>::Mv<(), T>, v: $jb<(), T>| {
+                    if extrinsic::<$jb>() { scalar_part(&(v & u)) } else { scalar_part(&(u & v)) }
+                };
+                // The defining identity.
+                law(pair_a(adj.of(c), a) == pair_b(c, t.of(a)), name);
                 // It reverses composition and fixes the identity.
                 law(t.of(s).adjugate() == s.adjugate().of(adj), name);
                 law(is_identity(&$ja::<(), T>::slot().adjugate()), name);
-                // Twice: `t`, up to the sign of swapping each pairing.
-                law(adj.adjugate() == swap_signs(&t, $dim), name);
+                // Twice: `t`, in every dimension.
+                law(adj.adjugate() == t, name);
+                // A form on `B` pulls back to its values on the images, `⟨p(a), a⟩ ==
+                // ⟨m(t a), t a⟩` for `p = adj ∘ m ∘ t`: a positive form to a positive one.
+                let m: <Cb as Kind>::Mv<($jb,), T> = fresh();
+                let pulled = adj.of(m.of(t));
+                law(pair_a(pulled.of(a), a) == pair_b(m.of(t.of(a)), t.of(a)), name);
+                // A correlation on `A` (once per kind): its adjugate is its form with the
+                // arguments exchanged, so a correlation symmetric in the pairing is its own
+                // adjugate, as the symmetric part `n + n.adjugate()` is.
+                if stringify!($ja) == stringify!($jb) {
+                    let n: <Ca as Kind>::Mv<($ja,), T> = fresh();
+                    let y: $ja<(), T> = fresh();
+                    law(pair_a(n.adjugate().of(a), y) == pair_a(n.of(y), a), name);
+                    let symmetric = n + n.adjugate();
+                    law(symmetric.adjugate() == symmetric, name);
+                    law(pair_a(symmetric.of(a), y) == pair_a(symmetric.of(y), a), name);
+                }
 
-                // The pairing's solve agrees (f64): `(C(A) & A)₀` solved against `(C(B) & t)₀`.
+                // The pairing's solve agrees (f64): the pairing of `C(A)` with `A` solved
+                // against that of `C(B)` with `t`, both extrinsic first.
                 let mut seed = 0x9e37_79b9_7f4a_7c15u64;
-                let pf = (slot::<Ca, f64>() & $ja::<(), f64>::slot()).cast::<$scalar>();
+                let pf = if extrinsic::<$ja>() {
+                    ($ja::<(), f64>::slot() & slot::<Ca, f64>()).cast::<$scalar>().swap()
+                } else {
+                    (slot::<Ca, f64>() & $ja::<(), f64>::slot()).cast::<$scalar>()
+                };
                 for _ in 0..4 {
                     let tf: $jb<($ja,), f64> = random_f64(&mut seed);
-                    let solved = pf.solve((slot::<Cb, f64>() & tf).cast::<$scalar>());
+                    let against = if extrinsic::<$jb>() {
+                        (tf & slot::<Cb, f64>()).cast::<$scalar>().swap()
+                    } else {
+                        (slot::<Cb, f64>() & tf).cast::<$scalar>()
+                    };
+                    let solved = pf.solve(against);
                     law(close(&solved, &tf.adjugate(), 1e-12), name);
                 }
             })();)*

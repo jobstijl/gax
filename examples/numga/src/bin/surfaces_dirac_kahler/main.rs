@@ -15,7 +15,7 @@
 //! along its level curves), and a harmonic part circulating around a hole. The adjugate of the
 //! even gradient, the transpose through the join, reads a velocity's divergence in grade 0 and
 //! its circulation in grade 2 at once, so one mixed-grade Poisson solve on the even subalgebra
-//! finds both potentials, and the three parts come out orthogonal in the energy. The same
+//! finds both potentials, and the three parts come out orthogonal in the energy. Minus the same
 //! adjugate, over the vertices' areas, is the skew partner of the even gradient: together they
 //! carry waves that keep their energy, and a compressional pulse (grade 0 alone) turns partly
 //! into vorticity (grade 2) where it meets the rims.
