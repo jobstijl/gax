@@ -146,8 +146,8 @@ mod koebe {
         /// of the circles, `c_b | dc_a + c_a | dc_b`, a field map of linear forms (a circle
         /// paired with itself couples to itself twice, `2 c | dc`). gax takes it from the
         /// residual itself, evaluated once on jets along its two circles
-        /// (`gax::field::jacobian_of_terms`): the same bits as the formula written out, in 1.05 µs
-        /// where the formula took 2.7 µs, of the 0.5 ms of a step.
+        /// (`gax::field::jacobian_of_terms`): equal in every cell to the formula written out,
+        /// in 1.05 µs where the formula took 2.7 µs, of the 0.5 ms of a step.
         fn linearized(&self, circles: &Field<Circle>) -> (Field<Scalar>, SparseMap<CircleForm>) {
             jacobian_of_terms(
                 &self.pairs,

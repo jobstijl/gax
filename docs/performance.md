@@ -1032,3 +1032,38 @@ weights of one.
 * **A Hessian on a step** costs 1.64 to 1.68 tape gradients. The whole Hessian of a coupled
   function by such columns would be `3 n` of them: 21.7 µs at 8 sites against 14.6 µs for
   `field::hessian`, 352 µs against 865 µs at 32, 92 ms against 3.5 s at 512.
+
+### The ports (WP5)
+
+Four ports of `examples/numga`, old and new in the same test binary while both existed
+(release, no `-C target-cpu`; Ryzen 7 5800X, rustc 1.99.0; 1-minute load 1.5 to 1.8, a build
+having just ended; each time the best of nine batches, three repeats unless said). The
+commits: `8a3a9ca`, `415880f`, `d904e95`, `521f7f7`.
+
+| Port | What | Before | After | Ratio | Kept? |
+|---|---|---|---|---|---|
+| `mechanics_hanging_chain` (62 inputs) | a Newton step | 1.09 ms (`field::hessian`) | 20.7 to 20.9 µs (`hessian_of_sum`, 6.2 µs of it the derivatives) | 52× faster | migrated |
+| | the force | 32.6 to 34.0 µs (`field::gradient`) | 0.92 to 0.95 µs (`gradient_of_sum`) | 35× faster | migrated |
+| `surfaces_koebe` (122 residuals of 32 circles) | residuals and Jacobian | 2.55 to 2.84 µs (by hand) | 1.04 to 1.07 µs (`jacobian_of_terms`), equal in every cell | 2.6× faster | migrated |
+| | a Gauss-Newton step | 0.29 to 0.55 ms, nearly all the least-squares solve | the same | 1 | |
+| `geometry_camera_fit` (6 inputs) | the gradient | 2.78 to 2.80 µs (jets, 10.1 to 10.6 values) | 19.1 to 19.4 µs (tape, 69 to 73 values; 3,166 operations) | 6.8 to 7.0× slower | jets kept; the tape is a test |
+| `mechanics_freeform` (108 inputs, 1,600 samples) | a time step, the minimizer swapped | 6.27 to 6.49 ms (the port's loop; 1,935 evaluations in 200 steps) | 6.17 to 6.41 ms (`gax::minimize`; 1,905) | 1 | migrated |
+| | a time step, the forces from the energy by the tape | 6.29 to 6.43 ms (stress by hand) | 20.2 to 20.6 ms (`tape::field_gradient` per band of 64 samples) | 3.2× slower | by hand kept; the tape is a test |
+| | the same by sums of terms | | 224.5 ms (`gradient_of_sum`, each sample on jets along its 36 controls; two runs) | 35× slower | no |
+
+* The hanging chain's force costs more in the port (33 µs) than the bench's chain of 32
+  sites (9.4 µs): the port's whole energy builds its links through two sparse maps.
+* Koebe's Jacobian from the residuals equals the formula `c | Vector::slot()` written out
+  (the residuals and the maps compared with `==` at every one of the twenty steps), and is
+  faster than
+  it: `SparseMap::from_columns` with a closure per cell against one evaluation of two
+  products on jets of eight directions.
+* Freeform after 200 time steps differs by `2.6e-3` (of a bunny 2.2 high) between the two
+  minimizers, the first step being the same bit for bit and the second differing by
+  `1.1e-16`. That is the port's own sensitivity: its own minimizer with its start scaled by
+  `1 + 4e-16` differs by `3.1e-3` at step 200, along the same growth (`1e-11` at step 40,
+  `3e-7` at step 80: a stop at `1e-7` that flips). The forces by tape and by terms agree
+  with the forces by hand the same way (bit for bit at step 1).
+* Freeform's potential runs its bands on threads it starts at every evaluation, so every
+  evaluation allocates its tapes anew (the tape is per thread); the 3.2 includes that.
+

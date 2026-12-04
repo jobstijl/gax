@@ -8,6 +8,12 @@ numga code was run. Counts of kernel calls are read off the code, not measured.
 
 Part 1 is the ports, part 2 is numga.
 
+Since the survey (WP5, the commits `8a3a9ca` to `521f7f7`): J16 and J17 (the hanging chain) are
+`field::gradient_of_sum` and `hessian_of_sum`, with the whole energy kept as a test's
+reference; H1 (koebe's Jacobian) is `field::jacobian_of_terms`; S1 (freeform's L-BFGS) is
+`gax::minimize::Lbfgs`; freeform and `geometry_camera_fit` each gained a test that takes the
+gradient by `gax::tape`. The tables below are as surveyed.
+
 # Part 1. The ports
 
 Scope: `examples/numga/src/bin/` (166 ports, 306 `.rs` files with the library modules), `examples/numga/src/shared/`, and the helper modules of `examples/numga/src/`. Read-only; nothing was built or run. Branch `phase-15` at `929c20b`.
