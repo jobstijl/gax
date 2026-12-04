@@ -315,6 +315,37 @@ On the branch `phase-15`, not merged: the owner reviews first. Hypotheses H1 to 
 - [x] CI: the lint job's clippy at two jobs (`gax` with every algebra takes 6 GB in clippy, its unit tests 6 GB, the `products` bench 4.7 GB: four at once do not fit the runner's 16 GB, and the step was killed on the first push of the branch; two peak at 11.7 GB); the tape's unit test exact without transcendental functions (Miri perturbs them on purpose)
 - Finding: `jet`'s docs say that `Dual<f64x4, N>` differentiates four problems at once, and no test checks it (no port and no test combines lanes with jets)
 
+## Phase 16: numga `6e6dbaa4` (2.0.0 and 54 commits; 390 after `35797de`) (brief `.claude/briefs/phase-16.md`)
+On the branch `phase-16`, not merged: the owner reviews first. Surveyed 2026-12-04 (ADR-073, `docs/research/numga-2-survey.md`): 23 new examples, 51 ported examples with new checks, scenarios or formulations, 24 library changes. Oracle venv `target/numga-venv-6e6dbaa4`. Hypotheses H1 to H6 with their verdicts are in design.md, "Hypotheses".
+
+- [x] WP1, the survey and the oracle (ADR-073): upstream's own tests at the head (632 pass); the fixtures at `6e6dbaa4` (the PGA3D sign table is gone); the pairings run at both revisions; the 168 examples of both revisions read side by side; the library change by change; the 23 new examples read whole. Thirteen ports renamed to numga's areas.
+- [ ] WP2, the idioms pass's gaps (ADR-074)
+- [ ] WP3, what gax needs, by how many new ports need it:
+  - [ ] the product triangulations in numga's order (`chains`, `loops`, `product`, `grid`, `torus`, `rings`), 11 ports; `off` 12; `subset` 3; `cone` and the ball 1; `border`; the count of components 1 (ADR-077)
+  - [ ] `antinorm` on every kind, 11 ports (ADR-076)
+  - [ ] the pairings read with the extrinsic factor first: `adjugate`, `trace_inputs`, `eigh_in`, the cells' pairing; laws F and G restated; 14 calls in five ports (ADR-075)
+  - [ ] the stock shapes of the example crate in the head's order: `box`, `flat_torus`, `torus`, `disk`, `sphere`, `ball`
+  - [ ] `SparseMap::diagonal()`, 2 ports
+  - [ ] Phase 15's findings where a port meets them
+  - [ ] Phase 13's "Refresh": ADR-009's last bullet, the README's sign note, guide section 17 (numga's `dual` of null blades, "axes", its diagonal CGA3D)
+- [ ] WP4, the 23 new ports:
+  - [ ] electromagnetism: `dynamo`, `induced_charge`, `josephson`, `magnetic_materials`, `superconductor`
+  - [ ] fluids: `convection`, `electrokinetics`, `liquid_crystals`, `mhd_sphere`, `saltfingers`, `superfluid`
+  - [ ] thermodynamics: `flame`, `magnetotransport`, `paramagnetic_salt`, `rubber_band`, `semiconductor_devices`, `snowflake`, `thermocouple`
+  - [ ] quantum: `condensate`, `skyrmions`
+  - [ ] mechanics `articulated`; orientation `spinning_wheel`; relativity `gravitational_waves`
+- [ ] WP5, the changed ports:
+  - [ ] the formulation (11): `electrostriction`, `piezoelectric`, `sphere_vortices`, `xpbd`, `lens_camera`, `photoelasticity`, `rainbow`, `spherical_quadrics`, `two_spins`, `regge_calculus`, `whitney_forms`
+  - [ ] a scenario (8): `fresnel`, `pose_diffusion`, `eigen_fluids`, `smoke_rings`, `eight_conics`, `wu_experiment`, `radar`, `thomas_precession`
+  - [ ] tests (32): `beltrami_fields`, `eddy_brake`, `second_harmonic`; `camera_fit`, `multiview`, `odometry`; `wing`; `bezier`, `projection`; `g2_rolling`, `isospectral_drums`, `triality`; `area_transport`, `composite_strip`, `foucault`, `hanging_chain`, `inertia`, `robot_arm`, `seismic_waves`; `kitaev_wire`, `superconductivity`; `dirac`, `gps`, `impulse`; `connections`, `developability`, `dirac_waves`, `minimal_surfaces`, `qem`, `spin_transformations`, `weighted_dual`; `property_charts`
+  - [ ] renames: `mechanics_tippe_top` to `mechanics_hollow_top`, `hubbard_dimer`'s names; `electromagnetism_maxwell` kept or dropped
+  - [ ] the ports whose numbers move with the pairings, against the oracle
+- [ ] WP6 to WP8 (Phase 15's tools in the ports; rules for solves; adjoint kernels with maps applied)
+- Findings:
+  - Meshes that pass through scipy upstream (`shapes.sphere`, `delaunay`, `convex_boundary`, the polytopes, the Delaunay disks) cannot be matched by construction: per-vertex numbers compare only through a fixture.
+  - Not taken from numga 2.0, with the reason in ADR-073: `Cubical`, `MultiChain`, `ChainMap` (no example uses them), `to_dense`, a field of maps as a diagonal, cached factors, `dot` by orientation.
+  - Upstream defects met, not followed: kerr's sky sign, `lens_camera`'s root, `sphere_vortices`' midpoint, `qem`'s guard, koebe's identity boost; probably the strip's seam in `convection` and `saltfingers`.
+
 ## Decisions for the project owner
 - `matrix products;` for CGA3D and CSTA (Phase 14, WP4, ADR-062): their dense products would be 5 to 15 times faster (performance.md, "Products in matrices"), and coefficients the table leaves exactly zero would become rounding noise (numerics.md, the tier of the matrices). Off as merged.
 - Publishing to crates.io (later). Ready as of 2026-10-06: the names `gax`, `gax-core`, `gax-gen` and `gax-macros` are free; the four crates package and build from their packages (`cargo package -p gax-core -p gax-gen -p gax-macros -p gax`; gax is 3.7 MiB compressed, under the 10 MB limit); each has a README, keywords and categories; docs.rs's feature set documents in 44 s with rustdoc at 2.6 GB. Publishing is `cargo publish -p gax-core -p gax-gen -p gax-macros -p gax` (in dependency order, one command), after `cargo login`.

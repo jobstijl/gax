@@ -4289,6 +4289,77 @@ compatibility is not important, ending up with the best library is".*
   small fields. Averaging a column with its transpose for symmetry: it costs arithmetic and
   over `Fp` a division; taking the upper triangle is exact and free.
 
+## ADR-073: numga 2.0: what the ports and gax have to follow (survey)
+*Status: a survey (Phase 16, WP1). Nothing in gax changes by it except the oracle's fixtures;
+ADR-074 and the ones after it build what it lists.*
+
+* **The question.** The 166 ports were numga's examples as of `35797de` (2026-10-31). numga
+  released 2.0.0 and went on: 390 commits to `6e6dbaa4` (2026-12-01), the revision this phase
+  pins. Every example file was touched. What changed in what an example computes, what is
+  new, and what changed in the library that gax should take?
+* **What was done** ([research/numga-2-survey.md](research/numga-2-survey.md), with eleven
+  appendices). An oracle venv at the new revision; upstream's own example tests run once,
+  file by file (632 pass, none fails; `math/test_e8.py`'s drawing step was stopped after 40
+  minutes); the fixtures of `tests/numga_fixtures.rs` written again at `6e6dbaa4`; the
+  pairings run at both revisions (`research/experiments/numga_pairings.py`); all 168 units
+  that exist at both revisions read side by side, tests and math; every commit under `numga/`
+  set against gax's code; the 23 new units read whole.
+* **The fixtures.** numga's PGA3D has gax's basis since `93c2ae3`, so the sign table of the
+  fixture test is gone: `vee` and `dual` agree as they are. The other fixtures are identical
+  to the last bit.
+* **The examples that exist at both revisions** (H1). By what changed: names and types only 9,
+  a check 155, a scenario 77, the formulation 31. By what a port has to do: nothing 115, a
+  rename 2, tests to add or retune 32, a scenario 8, a formulation to follow 11
+  (`photoelasticity`, `xpbd`, `regge_calculus`, `whitney_forms`, `two_spins`, `lens_camera`,
+  `electrostriction`, `piezoelectric`, `sphere_vortices`, `rainbow`, `spherical_quadrics`).
+  Upstream merged its tests into fewer and longer ones and loosened or tightened most
+  tolerances, which is why nearly every unit has a changed check and still two thirds of the
+  ports stand as they are. Across the examples upstream replaced JAX's `derivative` by
+  closed forms, and moved the stock meshes into `examples/util/shapes.py`, where the sphere
+  and the torus are other lists than at the pin.
+* **The library**, 24 changes, each with a verdict
+  ([research/numga-2-survey/library.md](research/numga-2-survey/library.md)):
+  * *Taken:* the pairings read with their extrinsic factor first (`adjugate`, the trace of
+    two inputs; ADR-075); `antinorm` as a generated method (ADR-076); the simplicial
+    topology's constructors and operators that the examples use, in numga's order (ADR-077).
+  * *Kept as gax has it:* `metric`. numga's `dot` now takes the dot of the duals for
+    intrinsic operands and refuses mixed orientations; numga kept the old form as
+    `scalar_product(b.reverse())`, and gax's `norm`, `contract` and law S stand on it. The
+    mapping is in guide section 17 and ADR-009.
+  * *Not taken:* `Cubical`, `MultiChain` and `ChainMap` (no example uses them), `to_dense`
+    on a sparse map, a field of maps acting as its diagonal on a sparse map, a hidden cache of
+    factors, a second sparse type for plain numbers.
+  * *Has already, in its own form:* 13 of the 24 (types for interned algebras and
+    string-free kinds, `Field::map` with `solve` for the site-by-site solve, `SparseLu` and
+    `BlockLu` kept by the caller, `select_lt`, a sandwich only for versors of one parity).
+* **The pairings at both revisions** (H3). An element made from a gradient by `.adjugate()`
+  of an extrinsic kind of grade `k` is `(−1)ᵏ` times what it was, in even dimensions only, as
+  ADR-066 derived. Two more quantities moved upstream: `dot` of intrinsic values (not in gax,
+  which keeps `metric`) and the trace of two inputs with an intrinsic first input in an even
+  dimension (no port has such a call). In the ports, 14 of 89 calls of `adjugate` and
+  `trace_inputs` change sign, in five ports.
+* **The new examples** (H2). 23, in electromagnetism (5), fluids (6), thermodynamics (7),
+  quantum (2), mechanics, orientation and relativity (1 each). None needs anything of gax's
+  algebras, fields, sparse maps or solvers that is not there; none calls an automatic
+  derivative; none runs on a cubical mesh. What is lacking is meshes: numga's product
+  triangulations in numga's order (11 examples), the head's sphere (3), the tetrahedral ball
+  (1), the 600-cell (1), and a streak texture for drawing (5). Fifteen declare an algebra of
+  their own, twelve of them degenerate, up to eight generators.
+* **Decisions.** (1) The ports follow `6e6dbaa4`; the oracle venv is
+  `target/numga-venv-6e6dbaa4`, with numga's `examples` extra (wgpu, pillow), because its
+  tests now end by drawing. (2) The order of work: the idioms' gaps (ADR-074), the pairings,
+  `antinorm`, the topology, then the new ports from the ones that lack nothing to the ball
+  and the 600-cell, then the 53 changed ports by area. (3) Thirteen ports took the area numga
+  gives them now (`estimation_*`, `quadrics_cyclides`, `surfaces_qem`, `surfaces_skinning`,
+  `surfaces_surface_curvature`, `fluids_jeffery`, `fluids_vortices`, `fluids_wing`). (4) A mesh
+  that passes through scipy upstream (Delaunay, a convex hull, the polytopes) cannot be
+  matched by construction: a port compares quantities that do not depend on the order of
+  vertices, or reads the mesh from a fixture the oracle wrote.
+* **Upstream defects met on the way** (not followed; listed in the survey): the sign of
+  kerr's sky, `lens_camera`'s root, `sphere_vortices`' midpoint, a guard in `qem`, koebe's
+  identity boost, and probably the seam of the periodic strip in `convection` and
+  `saltfingers`.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
@@ -4333,3 +4404,13 @@ functions as they were when measured: since ADR-072 the `field::gradient` and
 | H5, first half | A minimizer in gax reproduces freeform's step for step and reaches scipy's minima | **confirmed** | ADR-069, `gax::minimize`. Freeform's iteration transcribed against it: the same steps, bit for bit without fused multiply-adds and within `7.5e-13` with them. scipy's L-BFGS-B on a quadratic form, a curved valley and a chain: the same minima (states to `1e-8`), in 0.95 to 1.06 of its iterations and 1.01 to 1.18 of its evaluations |
 | H5, second half | Freeform with its forces from WP2 or WP3 is at most 2 times slower per time step | **refuted: 3.2 times by the tape, 35 by sums of terms** | Measured in the port (performance.md, "The ports"): 6.3 ms a step with the stress by hand, 20.2 to 20.6 ms with `tape::field_gradient` per band of samples, 225 ms with `gradient_of_sum` (a sample reads all 36 controls, so its jets run 108 directions). The port keeps its stress, which is two geometric terms (the adjoint's adjugate and the cofactor) and reads well; the tape's gradient of the energy alone is a test of it at `1e-13`. What would win here is the chain rule through the nine coefficients of the local deformation, which gax has no function for (TODO.md, findings of WP5) |
 | H6 | Generated adjoint kernels are at least 3 times faster than the tape through the same kernels and record 5 times fewer bytes; in a non-degenerate algebra the adjoint of a product is a product that exists already, with a reverse | **confirmed in time where the function is kernels (5.6 and 12 times), the bytes 4.3 and 11.8 times; refuted on the camera's misfit (1.4 times in both). The second half holds for the geometric product, not for every product** | ADR-070, behind `adjoint kernels;`, adopted nowhere. A chain of a thousand motor products: 92.8 µs for 521 µs, 0.90 MB for 3.84 MB; of CGA3D's even versors: 282 µs for 3.40 ms, 1.73 MB for 20.5 MB; the camera's misfit 13.1 µs for 18.4 µs (the calls replace 35 of a hundred entries). The price: the module 1.6 (PGA3D) to 2.3 times (CGA3D) larger, a build 1.2 to 2.6 times longer. Of two adjoints per product, a product of the algebra read through a pairing (signs, complements, a projection) computes 1 452 of 1 490 in VGA3D, 1 600 of 1 778 in CGA3D and 2 436 of 2 630 in PGA3D; of the geometric product's 200 of 200, 230 of 242 and 368 of 374 |
+
+### Phase 16
+
+Stated before the work (`.claude/briefs/phase-16.md`), with what was found.
+
+| # | hypothesis | verdict | evidence / decision |
+|---|---|---|---|
+| H1 | Of the 168 example units of numga's pin, all touched upstream, at most a third changed what they compute; the rest needs no change of the port, or a rename | **refuted as written, confirmed in what it was for** | ADR-073, `docs/research/numga-2-survey.md` section 6. Read at both revisions: 159 of 168 changed a check (155), a scenario (77) or the formulation (31), because upstream merged and retuned its tests everywhere. But 115 ports need nothing and 2 a rename; 51 (30 %) need work: tests 32, a scenario 8, a formulation 11 |
+| H2 | The 23 new examples need at most 8 new gax features, and at least half of them need none | **the count confirmed, the half refuted by a little** | ADR-073, the survey's sections 7 and 8. Six things are lacking and one of them is in gax itself (numga's product triangulations in numga's order); it is needed by 11 examples, so 10 of 23 need nothing, not 12 |
+| H3 | Upstream's pairing change is the one sign ADR-066 derived, `(−1)ᵏ` for an element made from a gradient by `.adjugate()` of an extrinsic kind of grade `k` in an even dimension, and no port's number moves for another reason of the pairings | **confirmed, with one addition** | ADR-073, the survey's sections 4 and 5, numga run at both revisions. The sign is that one, in even dimensions only. The trace of two inputs changed on the same condition (an intrinsic first input); no port calls it in an even dimension. `dot` of intrinsic values changed too, and gax keeps `metric`. 14 of the ports' 89 calls change sign, in five ports (ADR-075) |
