@@ -12,6 +12,12 @@
 //! the discrete exterior derivative, with `d(k+1) ∘ d(k) = 0`. A [`Mesh`] is a topology with a
 //! field of vertices of any kind, a VGA vector or a PGA point; `dec::Geometry` adds its metric.
 //!
+//! Stock topologies come from constructors that number their vertices and simplices as numga's
+//! `Simplicial` does: open and closed paths ([`Topology::chains`], [`Topology::loops`]), a disk of
+//! rings ([`Topology::rings`]), and from a complex the one a dimension up or down, its
+//! `product` with a path (so `grid` and `torus`), its `cone`, its `border`; a part of a complex
+//! is its [`Topology::subset`].
+//!
 //! ```
 //! use gax::field::Field;
 //! use gax::mesh::Mesh;
@@ -449,6 +455,28 @@ impl<V: Extensor<Slots = ()>, const N: usize> Mesh<V, N> {
     pub fn new(vertices: Field<V>, top: &[[usize; N]]) -> Result<Self, MeshError> {
         let topology = Topology::new(vertices.len(), top)?;
         Ok(Mesh { vertices, topology })
+    }
+
+    /// The mesh of a topology and its vertices: a grid, a torus or a border
+    /// ([`Topology::grid`], [`Topology::border`]) with the positions the caller gives it.
+    ///
+    /// ```
+    /// use gax::field::Field;
+    /// use gax::mesh::{Mesh, Topology};
+    /// use gax::vga3d::Vector;
+    ///
+    /// // Three by four vertices, the last index running fastest.
+    /// let vertices = Field::from_fn(12, |v| Vector::<(), f64>::new((v / 4) as f64, (v % 4) as f64, 0.0));
+    /// let sheet = Mesh::from_topology(Topology::<3>::grid([3, 4]), vertices);
+    /// assert_eq!(sheet.topology().len(2), 12);
+    /// ```
+    ///
+    /// # Panics
+    /// If there is not one vertex for each of the topology's.
+    #[must_use]
+    pub fn from_topology(topology: Topology<N>, vertices: Field<V>) -> Self {
+        assert_eq!(vertices.len(), topology.len(0), "one vertex for each");
+        Mesh { vertices, topology }
     }
 
     /// The topology: the simplices and their incidences, without the positions.
@@ -1192,7 +1220,7 @@ macro_rules! outward {
                     return None;
                 }
                 let wound = self.topology.coherent()?;
-                let (_, piece) = wound.windings();
+                let piece = wound.components();
                 let pieces = piece.iter().max().map_or(0, |&p| p + 1);
                 let v = self.vertices.sites();
                 let zero = <V as Extensor>::Coef::zero();
@@ -1221,3 +1249,423 @@ macro_rules! outward {
     )*};
 }
 outward!(2 => 3, 3 => 4, 4 => 5);
+
+/// The corners of an `n`-simplex off each of its `m`-simplices (`m < n`), in the order of
+/// [`corners`]`(n, m)`, each list increasing (numga's `complements[n, m]`): for `m = 0` the
+/// facet facing each corner, for `m = n − 1` the corner facing each facet.
+/// [`Topology::off`] reads the vertices of a mesh in this order.
+///
+/// ```
+/// use gax::mesh::{complements, corners};
+/// assert_eq!(complements(2, 0), [vec![1, 2], vec![0, 2], vec![0, 1]]);
+/// assert_eq!(complements(2, 1), [vec![0], vec![1], vec![2]]); // the corner each edge faces
+/// // A tetrahedron's edge (0 1) and the edge off it, (2 3).
+/// assert_eq!((&corners(3, 1)[0], &complements(3, 1)[0]), (&vec![0, 1], &vec![2, 3]));
+/// ```
+///
+/// # Panics
+/// If `m` is not below `n`.
+#[must_use]
+pub fn complements(n: usize, m: usize) -> Vec<Vec<usize>> {
+    corners(n, m)
+        .iter()
+        .map(|on| (0..=n).filter(|c| !on.contains(c)).collect())
+        .collect()
+}
+
+/// A flat list of simplices of `M` vertices each, as arrays.
+fn arrays<const M: usize>(flat: &[usize]) -> Vec<[usize; M]> {
+    flat.as_chunks::<M>().0.to_vec()
+}
+
+/// The top simplices of the product of a complex with a path, in numga's order
+/// (`Simplicial.product`): `base` lists the complex's top simplices, `corners` vertices each.
+/// Vertex `v` of the complex at vertex `w` of the path is `v · path.len(0) + w`. Each top
+/// simplex, its vertices sorted `b₀ < … < b_k`, and each edge `(tail, head)` of the path span a
+/// prism, cut along a staircase into `k + 1` simplices: step `j` holds `b₀ … b_j` at the tail
+/// and `b_j … b_k` at the head, in that order. The last step runs as the sorted simplex and
+/// then the path; each step before it swaps one more pair, and the simplex as given may be an
+/// odd order of the sorted one: a step that comes out odd has its first two vertices swapped, so
+/// that the product of oriented complexes is oriented. The simplices come top simplex by top
+/// simplex, within it edge by edge of the path, within that step by step.
+fn staircase(base: &[usize], corners: usize, path: &Topology<2>) -> Vec<usize> {
+    let across = path.len(0);
+    let mut out = Vec::with_capacity(base.len() * path.len(1) * (corners + 1));
+    for simplex in base.chunks_exact(corners) {
+        let mut sorted = simplex.to_vec();
+        sorted.sort_unstable();
+        let even = parity(simplex) > 0;
+        for edge in path.simplices(1) {
+            let (tail, head) = (edge[0], edge[1]);
+            for step in 0..corners {
+                let start = out.len();
+                out.extend(sorted[..=step].iter().map(|b| b * across + tail));
+                out.extend(sorted[step..].iter().map(|b| b * across + head));
+                if even != (corners - 1 - step).is_multiple_of(2) {
+                    out.swap(start, start + 1);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The product of paths, one after another (numga's `reduce(Simplicial.product, paths)`): the
+/// number of vertices and the top simplices, `paths.len() + 1` vertices each.
+fn lattice(paths: &[Topology<2>]) -> (usize, Vec<usize>) {
+    let mut vertices = paths[0].len(0);
+    let mut tops = paths[0].simplices[1].clone();
+    for (axis, path) in paths.iter().enumerate().skip(1) {
+        tops = staircase(&tops, axis + 1, path);
+        vertices *= path.len(0);
+    }
+    (vertices, tops)
+}
+
+/// The paths (numga's `Simplicial.chains` and `Simplicial.loops`).
+impl Topology<2> {
+    /// Open paths: `lengths[i]` consecutive vertices in the `i`-th, each joined to the next of
+    /// its path by an edge from the lower to the higher, the edges in the order of their tails
+    /// (numga's `Simplicial.chains`). A path of one vertex is a vertex in no edge.
+    ///
+    /// ```
+    /// use gax::mesh::Topology;
+    /// let paths = Topology::chains(&[3, 2]);
+    /// assert_eq!(paths.len(0), 5);
+    /// assert_eq!(paths.simplices(1).collect::<Vec<_>>(), [[0, 1], [1, 2], [3, 4]]);
+    /// assert_eq!(paths.boundary(), [0, 2, 3, 4]); // the ends
+    /// ```
+    #[must_use]
+    pub fn chains(lengths: &[usize]) -> Self {
+        let mut edges = Vec::new();
+        let mut first = 0;
+        for &n in lengths {
+            edges.extend((first + 1..first + n).map(|v| [v - 1, v]));
+            first += n;
+        }
+        Topology::new(first, &edges).expect("paths of distinct vertices")
+    }
+
+    /// Closed paths: `lengths[i]` consecutive vertices in the `i`-th, each joined to the next
+    /// of its loop, and the last to the first, by an edge that runs around the loop; the edge
+    /// from vertex `v` is edge `v` (numga's `Simplicial.loops`).
+    ///
+    /// ```
+    /// use gax::mesh::Topology;
+    /// let loops = Topology::loops(&[3, 4]);
+    /// assert_eq!(loops.simplex(1, 2), &[2, 0]); // the first loop closes
+    /// assert_eq!(loops.simplex(1, 6), &[6, 3]);
+    /// assert!(loops.boundary().is_empty() && loops.is_oriented());
+    /// assert_eq!(loops.betti_numbers(), [2, 2]);
+    /// ```
+    ///
+    /// # Panics
+    /// If a loop has one or two vertices: an edge from a vertex to itself, or two edges on the
+    /// same two vertices, are not simplices of a complex.
+    #[must_use]
+    pub fn loops(lengths: &[usize]) -> Self {
+        let mut edges = Vec::new();
+        let mut first = 0;
+        for &n in lengths {
+            assert!(
+                n == 0 || n >= 3,
+                "a loop of {n} vertices is not a simplicial complex: it takes three"
+            );
+            edges.extend((0..n).map(|i| [first + i, first + (i + 1) % n]));
+            first += n;
+        }
+        Topology::new(first, &edges).expect("loops of distinct vertices")
+    }
+}
+
+/// The disk of rings (numga's `Simplicial.rings`).
+impl Topology<3> {
+    /// A disk of triangles: vertex 0 at the centre and `rings` rings of `sectors` vertices
+    /// around it, vertex `1 + r · sectors + s` the `s`-th of ring `r` (numga's
+    /// `Simplicial.rings`). The triangles: a fan from the centre to the first ring, sector by
+    /// sector, `[0, (0, s), (0, s + 1)]`; then, ring by ring and sector by sector,
+    /// `[(r, s), (r + 1, s), (r + 1, s + 1)]`; then, in the same order,
+    /// `[(r, s), (r + 1, s + 1), (r, s + 1)]`. With the sectors counter-clockwise, so are the
+    /// triangles.
+    ///
+    /// ```
+    /// use gax::mesh::Topology;
+    /// let disk = Topology::rings(2, 5);
+    /// assert_eq!((disk.len(0), disk.len(2)), (11, 15));
+    /// assert_eq!(disk.simplex(2, 4), &[0, 5, 1]); // the fan closes
+    /// assert_eq!(disk.simplex(2, 5), &[1, 6, 7]);
+    /// assert_eq!(disk.simplex(2, 10), &[1, 7, 2]);
+    /// assert_eq!(disk.euler_characteristic(), 1);
+    /// assert_eq!(disk.exterior(0), [6, 7, 8, 9, 10]); // the outer ring
+    /// ```
+    ///
+    /// # Panics
+    /// If there is no ring, or fewer than three sectors.
+    #[must_use]
+    pub fn rings(rings: usize, sectors: usize) -> Self {
+        assert!(
+            rings >= 1 && sectors >= 3,
+            "a disk of {rings} rings of {sectors} sectors: it takes a ring and three sectors"
+        );
+        let at = |ring: usize, sector: usize| 1 + ring * sectors + sector % sectors;
+        let cells = || (1..rings).flat_map(|r| (0..sectors).map(move |s| (r - 1, s)));
+        let fan = (0..sectors).map(|s| [0, at(0, s), at(0, s + 1)]);
+        let first = cells().map(|(r, s)| [at(r, s), at(r + 1, s), at(r + 1, s + 1)]);
+        let second = cells().map(|(r, s)| [at(r, s), at(r + 1, s + 1), at(r, s + 1)]);
+        let tops: Vec<[usize; 3]> = fan.chain(first).chain(second).collect();
+        Topology::new(1 + rings * sectors, &tops).expect("a disk of rings")
+    }
+}
+
+/// The operators of numga's `Simplicial` that keep the dimension or leave it to the caller.
+impl<const N: usize> Topology<N> {
+    /// The complex of the chosen `(M − 1)`-simplices, in the order chosen, on the same vertices
+    /// with the same numbers (numga's `subset(selection, M − 1)`): fields on the vertices of the
+    /// whole are fields on the vertices of the part, and the vertices off the part are in no
+    /// simplex of it. Top simplices keep their orientation; simplices below the top are run by
+    /// their increasing vertices. Chosen in order, all the top simplices give the complex back.
+    ///
+    /// ```
+    /// use gax::mesh::Topology;
+    /// let square = Topology::new(4, &[[0, 1, 2], [0, 2, 3]]).unwrap();
+    /// let second: Topology<3> = square.subset(&[1]);
+    /// assert_eq!((second.len(0), second.len(1), second.len(2)), (4, 3, 1));
+    /// // The boundary edges, as a path.
+    /// let rim: Topology<2> = square.subset(&square.boundary());
+    /// assert_eq!(rim.simplices(1).collect::<Vec<_>>(), [[0, 1], [0, 3], [1, 2], [2, 3]]);
+    /// assert_eq!(square.subset::<3>(&[0, 1]), square);
+    /// ```
+    ///
+    /// # Panics
+    /// If the selection names a simplex that is not there, or one twice.
+    #[must_use]
+    pub fn subset<const M: usize>(&self, selection: &[usize]) -> Topology<M> {
+        const {
+            assert!(
+                M >= 1 && M <= N,
+                "a complex has simplices of 1 to N vertices"
+            );
+        }
+        let tops: Vec<[usize; M]> = selection
+            .iter()
+            .map(|&i| {
+                let s = self.simplex(M - 1, i);
+                core::array::from_fn(|c| s[c])
+            })
+            .collect();
+        Topology::new(self.len(0), &tops).unwrap_or_else(|e| panic!("the selection: {e}"))
+    }
+
+    /// The vertices of each `n`-simplex off each of its `m`-simplices (`m < n`), the
+    /// `m`-simplices in the order of [`corners`]`(n, m)` (numga's `off[n, m]`): entry `c` of the
+    /// list, for `c` below `n − m`, reads the `c`-th vertex off the `j`-th `m`-simplex of every
+    /// `n`-simplex, in the order of [`complements`]`(n, m)`. With `m = 0` it is the facet
+    /// facing each corner, vertex by vertex; with `m = n − 1` the corner facing each facet.
+    ///
+    /// ```
+    /// use gax::mesh::Topology;
+    /// let t = Topology::new(4, &[[0, 1, 2], [0, 2, 3]]).unwrap();
+    /// let facing = t.off(2, 0);
+    /// // The edge facing corner 0 of the second triangle runs from vertex 2 to vertex 3.
+    /// assert_eq!((facing[0].site(1, 0), facing[1].site(1, 0)), (2, 3));
+    /// // And the corner facing each of its edges is that corner.
+    /// assert_eq!(t.off(2, 1)[0].sites_of(1), &[0, 2, 3]);
+    /// ```
+    ///
+    /// # Panics
+    /// If `m` is not below `n` or `n` is above the dimension.
+    #[must_use]
+    pub fn off(&self, n: usize, m: usize) -> Vec<Incidence> {
+        assert!(
+            m < n && n < N,
+            "the vertices of {n}-simplices off their {m}-simplices, in a topology of dimension {}",
+            N - 1
+        );
+        let table = complements(n, m);
+        (0..n - m)
+            .map(|c| {
+                let sites: Vec<usize> = self
+                    .simplices(n)
+                    .flat_map(|s| table.iter().map(move |off| s[off[c]]))
+                    .collect();
+                Incidence {
+                    signs: std::vec![1; sites.len()],
+                    width: table.len(),
+                    inputs: self.len(0),
+                    sites,
+                }
+            })
+            .collect()
+    }
+
+    /// The connected piece of each top simplex, the pieces numbered in the order of their first
+    /// top simplex. Top simplices are joined across the `(N−2)`-faces they share and across
+    /// nothing less: two triangles that meet at a vertex are two pieces. (numga's
+    /// `n_components` is the number of pieces; [`betti_numbers`](Self::betti_numbers)`[0]`
+    /// counts the pieces joined by edges, the vertices in no simplex among them.)
+    ///
+    /// ```
+    /// use gax::mesh::Topology;
+    /// let pinched = Topology::new(5, &[[0, 1, 2], [0, 3, 4]]).unwrap();
+    /// assert_eq!(pinched.components(), [0, 1]);
+    /// assert_eq!(pinched.betti_numbers()[0], 1);
+    /// ```
+    #[must_use]
+    pub fn components(&self) -> Vec<usize> {
+        self.windings().1
+    }
+}
+
+/// The operators of numga's `Simplicial` between complexes of `$n`-vertex simplices and of
+/// `$m = $n + 1`: `product`, `cone`, `grid` and `torus` up, `border` down.
+macro_rules! raise {
+    ($($n:literal => $m:literal),*) => {$(
+        impl Topology<$n> {
+            /// The product with a path: this complex swept along the path's edges, one dimension
+            /// up (numga's `Simplicial.product`). Vertex `v` at vertex `w` of the path is
+            /// `v · path.len(0) + w`. Each top simplex, its vertices sorted `b₀ < … < b_k`, and
+            /// each edge `(tail, head)` of the path span a prism, cut along a staircase into
+            /// `k + 1` simplices: step `j` holds `b₀ … b_j` at the tail and `b_j … b_k` at the
+            /// head, in that order, with its first two vertices swapped where that keeps the
+            /// product of oriented complexes oriented (the last step of an evenly ordered simplex
+            /// is as listed, and each step before it alternates). The simplices come top simplex
+            /// by top simplex, within it edge by edge of the path, then step by step. Prisms
+            /// beside each other share the triangulation of the side between them.
+            ///
+            /// ```
+            /// use gax::mesh::Topology;
+            /// // A strip around a loop of four, two vertices across: a cylinder.
+            /// let strip = Topology::loops(&[4]).product(&Topology::chains(&[2]));
+            /// assert_eq!((strip.len(0), strip.len(2)), (8, 8));
+            /// // The first edge, (0 1), swept along the step across: vertices 0 2 to 1 3.
+            /// assert_eq!(strip.simplex(2, 0), &[1, 0, 3]);
+            /// assert_eq!(strip.simplex(2, 1), &[0, 2, 3]);
+            /// assert!(strip.is_oriented() && strip.is_pseudomanifold());
+            /// assert_eq!(strip.betti_numbers(), [1, 1, 0]);
+            /// // Swept again, around a loop of three: a thick torus of tetrahedra.
+            /// let solid = strip.product(&Topology::loops(&[3]));
+            /// assert_eq!(solid.betti_numbers(), [1, 2, 1, 0]);
+            /// ```
+            #[must_use]
+            pub fn product(&self, path: &Topology<2>) -> Topology<$m> {
+                let tops = staircase(&self.simplices[$n - 1], $n, path);
+                Topology::new(self.len(0) * path.len(0), &arrays::<$m>(&tops))
+                    .expect("the product of complexes")
+            }
+
+            /// The cone: every top simplex joined to one new vertex, the apex, numbered after
+            /// the others and listed first in each simplex (numga's `Simplicial.cone`). The
+            /// cone over an oriented complex is oriented.
+            ///
+            /// ```
+            /// use gax::mesh::Topology;
+            /// // A fan: the cone over a loop of five.
+            /// let fan = Topology::loops(&[5]).cone();
+            /// assert_eq!(fan.simplex(2, 4), &[5, 4, 0]);
+            /// assert!(fan.is_oriented());
+            /// assert_eq!(fan.betti_numbers(), [1, 0, 0]);
+            /// assert_eq!(fan.interior(0), [5]); // the apex
+            /// ```
+            #[must_use]
+            pub fn cone(&self) -> Topology<$m> {
+                let apex = self.len(0);
+                let tops: Vec<[usize; $m]> = self
+                    .simplices($n - 1)
+                    .map(|s| core::array::from_fn(|i| if i == 0 { apex } else { s[i - 1] }))
+                    .collect();
+                Topology::new(apex + 1, &tops).expect("the cone over a complex")
+            }
+        }
+
+        impl Topology<$m> {
+            /// The border: the facets of a single top simplex as a complex one dimension down,
+            /// on the same vertices with the same numbers, each wound as its top simplex induces
+            /// (outward, for a solid wound positively) (numga's `border`). They come top simplex
+            /// by top simplex, and within it by the corner they face; one that its top simplex
+            /// runs against its increasing vertices has its first two swapped. The vertices off
+            /// the border are in no simplex of it; [`boundary`](Self::boundary) lists the same
+            /// facets by their indices here, in increasing order. The border of an oriented
+            /// complex is oriented, and closed.
+            ///
+            /// ```
+            /// use gax::mesh::Topology;
+            /// let square = Topology::new(4, &[[0, 1, 2], [0, 2, 3]]).unwrap();
+            /// let rim = square.border();
+            /// // Counter-clockwise, as the triangles: 1 → 2, 0 → 1, 2 → 3, 3 → 0.
+            /// assert_eq!(rim.simplices(1).collect::<Vec<_>>(), [[1, 2], [0, 1], [2, 3], [3, 0]]);
+            /// assert!(rim.is_oriented() && rim.boundary().is_empty());
+            /// ```
+            #[must_use]
+            pub fn border(&self) -> Topology<$n> {
+                let counts = self.coface_counts($m - 2);
+                let mut tops: Vec<[usize; $n]> = Vec::new();
+                for &(facet, sign) in &self.faces[$m - 1] {
+                    if counts[facet] == 1 {
+                        let s = self.simplex($m - 2, facet);
+                        let mut side: [usize; $n] = core::array::from_fn(|i| s[i]);
+                        if sign < 0 {
+                            side.swap(0, 1);
+                        }
+                        tops.push(side);
+                    }
+                }
+                Topology::new(self.len(0), &tops).expect("facets of a complex")
+            }
+
+            /// A grid: the product of open paths of `shape[0]`, `shape[1]`, … vertices, taken in
+            /// that order (`chains`, `product`; numga's `Simplicial.grid`). The vertex at
+            /// `(i₀, i₁, …)` is numbered with the last index running fastest,
+            /// `(i₀ · shape[1] + i₁) · shape[2] + …`, and each cell is cut into simplices wound
+            /// positively in those coordinates.
+            ///
+            /// ```
+            /// use gax::mesh::Topology;
+            /// let grid = Topology::<3>::grid([3, 4]);
+            /// assert_eq!((grid.len(0), grid.len(2)), (12, 12));
+            /// assert_eq!(grid.simplex(2, 0), &[1, 0, 5]);
+            /// assert_eq!(grid.simplex(2, 1), &[0, 4, 5]);
+            /// assert_eq!(grid.euler_characteristic(), 1);
+            /// let solid = Topology::<4>::grid([2, 3, 3]);
+            /// assert_eq!(solid.len(3), 2 * 2 * 6); // six tetrahedra to a cell
+            /// assert!(solid.is_oriented());
+            /// ```
+            ///
+            /// # Panics
+            /// If an axis has fewer than two vertices.
+            #[must_use]
+            pub fn grid(shape: [usize; $n]) -> Self {
+                assert!(
+                    shape.iter().all(|&n| n >= 2),
+                    "a grid of {shape:?} vertices: every axis takes two"
+                );
+                let (vertices, tops) = lattice(&shape.map(|n| Topology::chains(&[n])));
+                Topology::new(vertices, &arrays::<$m>(&tops)).expect("a grid")
+            }
+
+            /// A torus: the product of loops of `shape[0]`, `shape[1]`, … vertices, taken in
+            /// that order (`loops`, `product`; numga's `Simplicial.torus`), numbered as
+            /// [`grid`](Self::grid): closed and oriented.
+            ///
+            /// ```
+            /// use gax::mesh::Topology;
+            /// let torus = Topology::<3>::torus([3, 4]);
+            /// assert_eq!((torus.len(0), torus.len(1), torus.len(2)), (12, 36, 24));
+            /// assert!(torus.boundary().is_empty() && torus.is_oriented());
+            /// assert_eq!(torus.betti_numbers(), [1, 2, 1]);
+            /// ```
+            ///
+            /// # Panics
+            /// If an axis has fewer than three vertices.
+            #[must_use]
+            pub fn torus(shape: [usize; $n]) -> Self {
+                assert!(
+                    shape.iter().all(|&n| n >= 3),
+                    "a torus of {shape:?} vertices: every axis takes three"
+                );
+                let (vertices, tops) = lattice(&shape.map(|n| Topology::loops(&[n])));
+                Topology::new(vertices, &arrays::<$m>(&tops)).expect("a torus")
+            }
+        }
+    )*};
+}
+raise!(2 => 3, 3 => 4, 4 => 5);

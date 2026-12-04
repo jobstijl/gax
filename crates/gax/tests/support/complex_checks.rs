@@ -2,8 +2,10 @@
 //! fuzz target: built from any list of top simplices, `Topology::new` returns an error
 //! or a topology whose boundary maps compose to zero, whose faces are its own, and whose Betti
 //! numbers and Euler characteristic agree (Euler–Poincaré); whose facets sum to its boundary
-//! maps; whose boundary and interior split its simplices; whose coherent winding is oriented; and
-//! whose cycles are a basis of the first homology.
+//! maps; whose boundary and interior split its simplices; whose coherent winding is oriented;
+//! whose cycles are a basis of the first homology; and whose subset of everything, pieces,
+//! corners off each sub-simplex, cone, products with paths and border are what numga's
+//! operators promise ([`Between`]).
 
 use gax::Coef;
 use gax::fp::Fp;
@@ -15,7 +17,10 @@ type S = Scalar<(), f64>;
 
 /// Check every invariant of the topology of `vertices` vertices and `top` simplices, or that its
 /// construction failed for a reason that holds.
-pub fn check<const N: usize>(vertices: usize, top: &[[usize; N]]) {
+pub fn check<const N: usize>(vertices: usize, top: &[[usize; N]])
+where
+    Topology<N>: Between,
+{
     let topology = match Topology::new(vertices, top) {
         Ok(c) => c,
         Err(MeshError::VertexOutOfRange {
@@ -48,14 +53,7 @@ pub fn check<const N: usize>(vertices: usize, top: &[[usize; N]]) {
             }
         }
     }
-    for k in 0..N.saturating_sub(2) {
-        let dd = &topology.d::<S>(k + 1) * &topology.d::<S>(k);
-        assert!(
-            dd.couplings().all(|(_, _, c)| c.s() == 0.0),
-            "d({}) ∘ d({k}) ≠ 0",
-            k + 1
-        );
-    }
+    closes(&topology);
     let betti = topology.betti_numbers();
     let alternating: i64 = betti
         .iter()
@@ -118,6 +116,168 @@ pub fn check<const N: usize>(vertices: usize, top: &[[usize; N]]) {
             boundaries + cycles.len(),
             "the cycles are independent"
         );
+    }
+    parts(&topology, betti[0]);
+    topology.check_between();
+}
+
+/// numga's operators within one dimension, on a complex with `b0` pieces joined by edges:
+/// `subset`, `components` and `off`.
+fn parts<const N: usize>(topology: &Topology<N>, b0: usize) {
+    // All the top simplices, chosen in order, are the complex.
+    let all: Vec<usize> = (0..topology.len(N - 1)).collect();
+    assert_eq!(topology.subset::<N>(&all), *topology);
+    // The pieces across facets are numbered in the order met, and each piece joined by edges
+    // (b₀ counts those, and the vertices in no simplex) holds at least one.
+    let pieces = topology.components();
+    let mut count = 0;
+    for &p in &pieces {
+        assert!(p <= count, "the pieces are numbered in order");
+        count = count.max(p + 1);
+    }
+    assert_eq!(pieces.len(), all.len());
+    if N >= 2 {
+        assert!(count as i64 >= b0 as i64 - idle(topology));
+    }
+    // The corners on and off each sub-simplex of a top simplex are its corners.
+    for m in 0..N - 1 {
+        let (on, off) = (gax::mesh::corners(N - 1, m), topology.off(N - 1, m));
+        let below = topology.incidence(N - 1, m);
+        assert_eq!(off.len(), N - 1 - m);
+        for (r, simplex) in topology.simplices(N - 1).enumerate() {
+            for (j, on) in on.iter().enumerate() {
+                let mut both: Vec<usize> = on.iter().map(|&c| simplex[c]).collect();
+                if m > 0 {
+                    let mut stored = both.clone();
+                    stored.sort_unstable();
+                    assert_eq!(topology.simplex(m, below.site(r, j)), stored);
+                }
+                both.extend(off.iter().map(|o| o.site(r, j)));
+                both.sort_unstable();
+                let mut corners = simplex.to_vec();
+                corners.sort_unstable();
+                assert_eq!(both, corners);
+            }
+        }
+    }
+}
+
+/// `d(k+1) ∘ d(k) = 0` in every dimension.
+fn closes<const N: usize>(topology: &Topology<N>) {
+    for k in 0..N.saturating_sub(2) {
+        let dd = &topology.d::<S>(k + 1) * &topology.d::<S>(k);
+        assert!(
+            dd.couplings().all(|(_, _, c)| c.s() == 0.0),
+            "d({}) ∘ d({k}) ≠ 0",
+            k + 1
+        );
+    }
+}
+
+/// The number of vertices in no top simplex.
+fn idle<const N: usize>(t: &Topology<N>) -> i64 {
+    let mut used = vec![false; t.len(0)];
+    for &v in t.simplices(N - 1).flatten() {
+        used[v] = true;
+    }
+    used.iter().filter(|&&u| !u).count() as i64
+}
+
+/// The Euler characteristic without the vertices in no top simplex (numga's).
+fn euler<const N: usize>(t: &Topology<N>) -> i64 {
+    t.euler_characteristic() - idle(t)
+}
+
+/// The sign of the permutation that sorts `v`.
+fn parity(v: &[usize]) -> f64 {
+    let pairs = (0..v.len()).flat_map(|i| (i + 1..v.len()).map(move |j| (i, j)));
+    if pairs.filter(|&(i, j)| v[i] > v[j]).count() % 2 == 0 {
+        1.0
+    } else {
+        -1.0
+    }
+}
+
+/// What the operators between dimensions keep, for the complexes that have them: the cone and
+/// the product with a path a dimension up (from edges to tetrahedra), the border a dimension
+/// down (from triangles to 4-simplices).
+pub trait Between {
+    /// Check the cone, the products and the border of this complex.
+    fn check_between(&self);
+}
+
+/// The cone and the products of a complex of `$n`-vertex simplices: boundary maps that compose
+/// to zero, the counts of simplices, orientation and pseudomanifoldness kept, and the Euler
+/// characteristics of a cone (a point's) and of a product (the product of the two).
+macro_rules! up {
+    ($t:expr, $n:literal) => {{
+        let t: &Topology<$n> = $t;
+        let cone = t.cone();
+        closes(&cone);
+        assert_eq!(cone.len($n), t.len($n - 1));
+        assert_eq!(cone.is_pseudomanifold(), t.is_pseudomanifold());
+        assert!(cone.is_oriented() || !t.is_oriented());
+        assert_eq!(euler(&cone), i64::from(t.len($n - 1) > 0));
+        for path in [Topology::chains(&[2, 1, 2]), Topology::loops(&[3])] {
+            let product = t.product(&path);
+            closes(&product);
+            assert_eq!(product.len(0), t.len(0) * path.len(0));
+            assert_eq!(product.len($n), t.len($n - 1) * path.len(1) * $n);
+            assert!(product.is_pseudomanifold() || !t.is_pseudomanifold());
+            assert!(product.is_oriented() || !t.is_oriented());
+            assert_eq!(euler(&product), euler(t) * euler(&path));
+        }
+    }};
+}
+
+/// The border of a complex of `$m`-vertex simplices: the boundary facets, each once and run as
+/// its one top simplex induces (its sign in `d`), closed where the complex is a pseudomanifold.
+macro_rules! down {
+    ($t:expr, $m:literal) => {{
+        let t: &Topology<$m> = $t;
+        let border = t.border();
+        closes(&border);
+        assert_eq!(border.len(0), t.len(0));
+        let induced = sums(&t.d::<S>($m - 2));
+        let mut facets = Vec::new();
+        for side in border.simplices($m - 2) {
+            let mut sorted = side.to_vec();
+            sorted.sort_unstable();
+            let facet = t.index_of($m - 2, &sorted).expect("a facet of the complex");
+            let mut signs = induced.iter().filter(|&(&(_, c), _)| c == facet);
+            assert_eq!(signs.next().map(|(_, &x)| x), Some(parity(side)));
+            assert!(signs.next().is_none());
+            facets.push(facet);
+        }
+        facets.sort_unstable();
+        assert_eq!(facets, t.boundary());
+        assert!(border.boundary().is_empty() || !t.is_pseudomanifold());
+    }};
+}
+
+impl Between for Topology<2> {
+    fn check_between(&self) {
+        up!(self, 2);
+    }
+}
+
+impl Between for Topology<3> {
+    fn check_between(&self) {
+        up!(self, 3);
+        down!(self, 3);
+    }
+}
+
+impl Between for Topology<4> {
+    fn check_between(&self) {
+        up!(self, 4);
+        down!(self, 4);
+    }
+}
+
+impl Between for Topology<5> {
+    fn check_between(&self) {
+        down!(self, 5);
     }
 }
 

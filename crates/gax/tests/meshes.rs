@@ -395,6 +395,311 @@ fn coherent_winding_and_the_cycles_of_known_surfaces() {
     check(4, &theta);
 }
 
+/// numga's topologies (`fixtures/numga_topology.txt`, written by
+/// `docs/research/experiments/numga_topology.py`): per case and key, a list of integers.
+struct Numga(BTreeMap<(String, String), Vec<i64>>);
+
+impl Numga {
+    fn read() -> Self {
+        let lines = include_str!("fixtures/numga_topology.txt").lines();
+        let entries = lines.filter(|l| !l.starts_with('#')).map(|l| {
+            let mut words = l.split(' ');
+            let key = (words.next().unwrap().into(), words.next().unwrap().into());
+            (key, words.map(|w| w.parse().unwrap()).collect())
+        });
+        Numga(entries.collect())
+    }
+
+    fn get(&self, case: &str, key: &str) -> Option<&Vec<i64>> {
+        self.0.get(&(case.into(), key.into()))
+    }
+
+    /// The case's list as indices.
+    fn indices(&self, case: &str, key: &str) -> Vec<usize> {
+        let list = self.get(case, key);
+        let list = list.unwrap_or_else(|| panic!("{case} has no {key}"));
+        list.iter().map(|&x| x as usize).collect()
+    }
+
+    /// Whether a topology is numga's of the case: its vertices, its simplices of every
+    /// dimension in numga's order, the facets of each with their signs, the vertices off each
+    /// sub-simplex where the case lists them, the number of pieces, the Euler characteristic
+    /// (numga's leaves out the vertices in no simplex) and, for a pseudomanifold, whether it is
+    /// oriented.
+    fn agrees<const N: usize>(&self, case: &str, t: &Topology<N>) {
+        assert_eq!([t.len(0)], self.indices(case, "vertices")[..], "{case}");
+        for k in 1..N {
+            let simplices: Vec<usize> = t.simplices(k).flatten().copied().collect();
+            assert_eq!(
+                simplices,
+                self.indices(case, &format!("elements{k}")),
+                "{case}: the {k}-simplices"
+            );
+            let facets = t.facets(k);
+            let sites: Vec<usize> = (0..t.len(k))
+                .flat_map(|r| facets.sites_of(r))
+                .copied()
+                .collect();
+            assert_eq!(
+                sites,
+                self.indices(case, &format!("facets{k}")),
+                "{case}: facets of {k}"
+            );
+            let signs = (0..t.len(k)).flat_map(|r| (0..=k).map(move |j| (r, j)));
+            let signs: Vec<i64> = signs.map(|(r, j)| facets.sign(r, j).into()).collect();
+            assert_eq!(
+                &signs,
+                self.get(case, &format!("signs{k}")).unwrap(),
+                "{case}: signs of {k}"
+            );
+            for m in 0..k {
+                let Some(listed) = self.get(case, &format!("off{k}_{m}")) else {
+                    continue;
+                };
+                let off = t.off(k, m);
+                let width = off[0].width();
+                let read = (0..t.len(k)).flat_map(|r| (0..width).map(move |j| (r, j)));
+                let read: Vec<i64> = read
+                    .flat_map(|(r, j)| off.iter().map(move |o| o.site(r, j) as i64))
+                    .collect();
+                assert_eq!(&read, listed, "{case}: off({k}, {m})");
+            }
+        }
+        let pieces = t.components().iter().max().map_or(0, |&p| p + 1);
+        assert_eq!(
+            [pieces],
+            self.indices(case, "components")[..],
+            "{case}: pieces"
+        );
+        let mut used = vec![false; t.len(0)];
+        for &v in t.simplices(N - 1).flatten() {
+            used[v] = true;
+        }
+        let idle = used.iter().filter(|&&u| !u).count() as i64;
+        assert_eq!(
+            [t.euler_characteristic() - idle],
+            self.get(case, "euler").unwrap()[..],
+            "{case}: Euler characteristic"
+        );
+        if t.is_pseudomanifold() {
+            let oriented = self.indices(case, "oriented")[0] == 1;
+            assert_eq!(t.is_oriented(), oriented, "{case}: oriented");
+        }
+    }
+}
+
+/// The constructors and operators of numga's `Simplicial` number vertices and simplices of
+/// every dimension as numga does, entry by entry, with the same facets and signs: the lower
+/// simplices `Topology::new` derives are numga's too.
+#[test]
+fn constructors_and_operators_number_as_numga() {
+    let numga = Numga::read();
+    let (chains, loops) = (Topology::chains, Topology::loops);
+    numga.agrees("chains_4", &chains(&[4]));
+    numga.agrees("chains_3_1_2", &chains(&[3, 1, 2]));
+    numga.agrees("chains_2_0_3", &chains(&[2, 0, 3]));
+    numga.agrees("loops_3", &loops(&[3]));
+    numga.agrees("loops_4_3", &loops(&[4, 3]));
+
+    let strip = loops(&[4]).product(&chains(&[3]));
+    numga.agrees("strip_loops4_chains3", &strip);
+    numga.agrees("strip_chains3_loops4", &chains(&[3]).product(&loops(&[4])));
+    let grid = Topology::<3>::grid([3, 4]);
+    let solid = Topology::<4>::grid([2, 3, 3]);
+    let hyper = Topology::<5>::grid([2, 2, 2, 2]);
+    assert_eq!(grid, chains(&[3]).product(&chains(&[4])));
+    numga.agrees("grid_3_4", &grid);
+    numga.agrees("grid_2_3_3", &solid);
+    numga.agrees("grid_2_2_2_2", &hyper);
+    numga.agrees("torus_3_4", &Topology::<3>::torus([3, 4]));
+    numga.agrees("torus_3_3_4", &Topology::<4>::torus([3, 3, 4]));
+    // Simplices that are not sorted and not wound alike, and a path of two pieces.
+    let mixed = Topology::new(5, &[[2, 0, 1], [1, 3, 2], [4, 3, 2]]).unwrap();
+    numga.agrees("mixed", &mixed);
+    numga.agrees("mixed_x_chains3", &mixed.product(&chains(&[3])));
+    numga.agrees("mixed_x_loops3", &mixed.product(&loops(&[3])));
+    numga.agrees("chains3_x_pieces", &chains(&[3]).product(&chains(&[2, 3])));
+    let turned = Topology::new(4, &[[1, 0], [1, 2], [3, 2]]).unwrap();
+    numga.agrees("turned_x_chains2", &turned.product(&chains(&[2])));
+
+    numga.agrees("rings_1_5", &Topology::rings(1, 5));
+    numga.agrees("rings_3_4", &Topology::rings(3, 4));
+    numga.agrees(
+        "rings_1_3_x_loops3",
+        &Topology::rings(1, 3).product(&loops(&[3])),
+    );
+
+    let octahedron = Topology::new(6, &OCTAHEDRON).unwrap();
+    numga.agrees("cone_loops6", &loops(&[6]).cone());
+    numga.agrees("cone_mixed", &mixed.cone());
+    numga.agrees("cone_octahedron", &octahedron.cone());
+    numga.agrees("cone_cone_octahedron", &octahedron.cone().cone());
+
+    let mobius = Topology::new(8, &MOBIUS).unwrap();
+    let pinched = Topology::new(5, &[[0, 1, 2], [0, 3, 4]]).unwrap();
+    numga.agrees("mobius", &mobius);
+    numga.agrees("pinched", &pinched);
+    numga.agrees("border_grid_3_4", &grid.border());
+    numga.agrees("border_rings_3_4", &Topology::rings(3, 4).border());
+    numga.agrees("border_strip_loops4_chains3", &strip.border());
+    numga.agrees("border_grid_2_3_3", &solid.border());
+    numga.agrees("border_grid_2_2_2_2", &hyper.border());
+    numga.agrees("border_cone_octahedron", &octahedron.cone().border());
+    numga.agrees("border_mobius", &mobius.border());
+    numga.agrees("border_mixed", &mixed.border());
+    numga.agrees("border_octahedron", &octahedron.border());
+    numga.agrees("border_border_grid_2_3_3", &solid.border().border());
+
+    let chosen = |case: &str| numga.indices(case, "selection");
+    let case = "subset_grid_3_4_faces";
+    numga.agrees(case, &grid.subset::<3>(&chosen(case)));
+    let case = "subset_grid_3_4_edges";
+    numga.agrees(case, &grid.subset::<2>(&chosen(case)));
+    let case = "subset_grid_2_3_3_faces";
+    numga.agrees(case, &solid.subset::<3>(&chosen(case)));
+    let case = "subset_grid_2_3_3_tets";
+    numga.agrees(case, &solid.subset::<4>(&chosen(case)));
+
+    for n in 1..5 {
+        for m in 0..n {
+            let table: Vec<usize> = gax::mesh::complements(n, m).concat();
+            assert_eq!(
+                table,
+                numga.indices(&format!("complements_{n}_{m}"), "table")
+            );
+        }
+    }
+}
+
+/// The octahedron of `the_octahedron_is_a_sphere`: `±x`, `±y`, `±z` as `0..6`, outward.
+const OCTAHEDRON: [[usize; 3]; 8] = [
+    [0, 2, 4],
+    [2, 1, 4],
+    [1, 3, 4],
+    [3, 0, 4],
+    [2, 0, 5],
+    [1, 2, 5],
+    [3, 1, 5],
+    [0, 3, 5],
+];
+
+/// A Möbius strip of eight triangles (numga's `tests/test_topology.py`).
+const MOBIUS: [[usize; 3]; 8] = [
+    [0, 2, 3],
+    [0, 3, 1],
+    [2, 4, 5],
+    [2, 5, 3],
+    [4, 6, 7],
+    [4, 7, 5],
+    [6, 1, 0],
+    [6, 0, 7],
+];
+
+/// Cones and products keep orientation and manifoldness (numga's
+/// `test_cone_and_product_preserve_orientation_and_manifoldness`,
+/// `test_simplicial_and_cubical_grid_and_torus_across_1d_to_4d` and
+/// `test_border_closedness_orientation_and_manifoldness`): a grid is a ball and a torus is
+/// closed in every dimension, a disk of rings is a disk, a border is closed, and every one of
+/// them holds the invariants of a complex with its own cone, products and border (`check`).
+#[test]
+fn stock_topologies_are_the_spaces_they_name() {
+    fn tops<const N: usize>(t: &Topology<N>) -> Vec<[usize; N]> {
+        let tops = t.simplices(N - 1);
+        tops.map(|s| core::array::from_fn(|i| s[i])).collect()
+    }
+    /// Oriented, a pseudomanifold, with or without a boundary, of this Euler characteristic.
+    fn is<const N: usize>(t: &Topology<N>, closed: bool, euler: i64) {
+        assert!(t.is_oriented() && t.is_pseudomanifold());
+        assert_eq!(t.boundary().is_empty(), closed);
+        assert_eq!(t.euler_characteristic(), euler);
+    }
+    let (chains, loops) = (Topology::chains, Topology::loops);
+    // A fan and a cylinder.
+    let fan = loops(&[6]).cone();
+    is(&fan, false, 1);
+    check(fan.len(0), &tops(&fan));
+    let cylinder = loops(&[6]).product(&chains(&[3]));
+    is(&cylinder, false, 0);
+    assert_eq!(cylinder.betti_numbers(), [1, 1, 0]);
+    check(cylinder.len(0), &tops(&cylinder));
+
+    // Grids and tori of two, three and four axes; each simplex of a grid is wound positively,
+    // which the fixture's shapes hold in coordinates (`examples/numga`, `shapes::box2`).
+    let grid = Topology::<3>::grid([3, 4]);
+    is(&grid, false, 1);
+    assert_eq!(grid.betti_numbers(), [1, 0, 0]);
+    check(12, &tops(&grid));
+    let grid = Topology::<4>::grid([3, 3, 4]);
+    is(&grid, false, 1);
+    assert_eq!(grid.betti_numbers(), [1, 0, 0, 0]);
+    check(36, &tops(&grid));
+    let grid = Topology::<5>::grid([3, 3, 3, 3]);
+    is(&grid, false, 1);
+    let torus = Topology::<3>::torus([3, 4]);
+    is(&torus, true, 0);
+    assert_eq!(torus.betti_numbers(), [1, 2, 1]);
+    check(12, &tops(&torus));
+    let torus = Topology::<4>::torus([3, 3, 4]);
+    is(&torus, true, 0);
+    assert_eq!(torus.betti_numbers(), [1, 3, 3, 1]);
+    is(&Topology::<5>::torus([3, 3, 3, 3]), true, 0);
+
+    // A disk of rings; its border is the outer ring, a loop.
+    let disk = Topology::rings(3, 7);
+    is(&disk, false, 1);
+    assert_eq!(disk.betti_numbers(), [1, 0, 0]);
+    check(disk.len(0), &tops(&disk));
+    let rim = disk.border();
+    assert!(rim.is_oriented() && rim.boundary().is_empty());
+    assert_eq!(rim.components().iter().max(), Some(&0));
+    assert_eq!(rim.len(1), 7);
+
+    // The border of a border is empty: of a solid grid, of a ball (the cone over a sphere,
+    // whose border is the sphere, wound as it was), of a Möbius strip (one loop, though the
+    // strip is not oriented).
+    let solid = Topology::<4>::grid([2, 3, 3]);
+    let skin = solid.border();
+    is(&skin, true, 2); // a sphere: every vertex of this grid is on it
+    assert_eq!(skin.border().len(1), 0);
+    let octahedron = Topology::new(6, &OCTAHEDRON).unwrap();
+    let ball = octahedron.cone();
+    is(&ball, false, 1);
+    for (side, face) in tops(&ball.border()).iter().zip(&OCTAHEDRON) {
+        let at = side.iter().position(|v| *v == face[0]).unwrap();
+        assert_eq!([side[at], side[(at + 1) % 3], side[(at + 2) % 3]], *face);
+    }
+    assert_eq!(octahedron.border().len(1), 0);
+    let mobius = Topology::new(8, &MOBIUS).unwrap();
+    let edge = mobius.border();
+    assert_eq!(edge.boundary(), Vec::<usize>::new());
+    assert_eq!(edge.components().iter().max(), Some(&0));
+
+    // Subsets: everything is the complex; a part keeps the vertices' numbers; pieces that meet
+    // at a vertex only are two.
+    let all: Vec<usize> = (0..solid.len(3)).collect();
+    assert_eq!(solid.subset::<4>(&all), solid);
+    let part = solid.subset::<4>(&[5, 0]);
+    assert_eq!((part.len(0), part.len(3)), (18, 2));
+    assert_eq!(part.simplex(3, 0), solid.simplex(3, 5));
+    let faces: Topology<3> = solid.subset(&solid.boundary());
+    assert_eq!(faces.len(2), skin.len(2));
+    let pinched = Topology::new(5, &[[0, 1, 2], [0, 3, 4]]).unwrap();
+    assert_eq!(pinched.components(), [0, 1]);
+}
+
+/// The constructors refuse what is not a complex, with a reason.
+#[test]
+#[should_panic(expected = "a loop of 2 vertices is not a simplicial complex")]
+fn a_loop_takes_three_vertices() {
+    let _ = Topology::loops(&[4, 2]);
+}
+
+#[test]
+#[should_panic(expected = "the selection: simplices 0 and 2 have the same vertices")]
+fn a_subset_names_a_simplex_once() {
+    let _ = Topology::<3>::grid([2, 3]).subset::<3>(&[1, 0, 1]);
+}
+
 /// A closed surface wound outward whatever sense its faces come in, piece by piece.
 #[cfg(feature = "vga3d")]
 #[test]
