@@ -12,7 +12,7 @@ open slot.
 
 ```rust
 use gax::pga3d::{Motor, Plane, Point};
-use gax::Slots;
+use gax::{ApproxEq, Slots};
 
 /// The shadow of a point on the ground, cast from a point light. Written once.
 fn shadow<S: Slots>(light: Point, ground: Plane, p: Point<S>) -> Point<S> {
@@ -28,9 +28,7 @@ let s: Point = shadow(light, ground, p);
 
 // ...and given an open slot, it returns the projection as a map, built once.
 let projection: Point<(Point,)> = shadow(light, ground, Point::slot());
-let [x, y, z] = projection.of(p).to_euclidean();
-let [sx, sy, sz] = s.to_euclidean();
-assert!((x - sx).abs() < 1e-5 && (y - sy).abs() < 1e-5 && (z - sz).abs() < 1e-5);
+assert!(projection.of(p).approx_eq(&s, 1e-5)); // the same shadow
 
 // Maps compose. Spin the scene about the z axis before casting the shadow:
 let spin = Motor::rotation_about(Point::direction(0.0, 0.0, 1.0), 0.5);
