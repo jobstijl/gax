@@ -3,17 +3,21 @@
 //!
 //! The beads' positions are one field, `Field<Vector>`, and the energy one scalar function of
 //! it: each spring's stretch energy, `k / (2 l) (|link| - l)²` for stiffness `k` and rest length
-//! `l`, less the work of the beads' weight. The links are the field the incidence maps make of
-//! the beads and the pins: link `k` is bead `k` less bead `k - 1`, the first from the left pin
-//! and the last to the right one, a `SparseMap` of scalar cells `-1` and `1`.
+//! `l`, less the work of the beads' weight. It is a sum of terms that each read one or two
+//! beads: a spring between two neighbours, and for every bead its weight (and for the first and
+//! the last the spring to its pin).
 //!
-//! `gax::field::hessian` differentiates that energy with respect to the whole field: the
-//! gradient, a field of forms `Scalar <- Vector`, and the curvature, a field map of forms
-//! `Scalar <- (Vector, Vector)` with blocks only between a bead, itself and its neighbours (the
-//! zero blocks are not stored, where numga keeps all 62 × 62 coefficients dense). Read through
-//! the metric `a | b`, the forms become vectors and maps, and one sparse direct solve of the
-//! curvature against the gradient moves every bead at once: the Newton step. Minus the gradient
-//! read as vectors is the force each bead feels unbalanced, which at rest vanishes.
+//! `gax::field::hessian_of_sum` differentiates the energy term by term, each term twice over
+//! its own beads, and adds the results up: the gradient, a field of forms `Scalar <- Vector`,
+//! and the curvature, a field map of forms `Scalar <- (Vector, Vector)` with blocks only
+//! between a bead, itself and its neighbours (numga keeps all 62 × 62 coefficients dense).
+//! Read through the metric `a | b`, the forms become vectors and maps, and one sparse direct
+//! solve of the curvature against the gradient moves every bead at once: the Newton step.
+//! Minus the gradient read as vectors is the force each bead feels unbalanced, which at rest
+//! vanishes. The port first differentiated the energy as one function of the whole field
+//! (`gax::field::hessian`, a second-order jet along all 62 coordinates): a Newton step took
+//! 1.09 ms, and takes 21 µs term by term, 6 µs of it the derivatives. That first form stays as
+//! the tests' reference, with the links made by incidence maps as numga makes them.
 //!
 //! Newton's method needs every spring stretched (a compressed spring's curvature is negative
 //! across it), so the chain starts on a circular arc through the pins, each bead the arc's
@@ -31,13 +35,19 @@ use gax_numga_examples::{
 
 mod hanging_chain {
     use gax::Real;
-    use gax::field::{Field, SparseMap};
+    use gax::field::{Field, SparseMap, gradient_of_sum, hessian_of_sum};
     use gax::vga2d::{Pseudoscalar, Scalar, Vector};
     use gax_numga_examples::measure;
     use gax_numga_examples::signal::phasor;
 
     /// The beads' positions.
     pub type Chain = Field<Vector>;
+
+    /// The energy's gradient: a form on a step of the chain.
+    pub type Slope = Field<Scalar<(Vector,)>>;
+
+    /// The energy's curvature: a bilinear form on two steps of the chain.
+    pub type Curvature = SparseMap<Scalar<(Vector, Vector)>>;
 
     pub const BEADS: usize = 31;
     pub const LINKS: usize = BEADS + 1;
@@ -73,6 +83,7 @@ mod hanging_chain {
 
     /// The incidence of the links on the beads: link `k` has bead `k` as its head (`+1`) and
     /// bead `k - 1` as its tail (`-1`).
+    #[cfg(test)]
     pub fn bead_ends() -> SparseMap<Scalar> {
         let heads = (0..BEADS).map(|k| (k, k, 1.0));
         let tails = (0..BEADS).map(|k| (k + 1, k, -1.0));
@@ -85,6 +96,7 @@ mod hanging_chain {
 
     /// The pins' share of the links: the left pin is the first link's tail, the right pin the
     /// last link's head.
+    #[cfg(test)]
     pub fn anchors() -> Field<Vector> {
         let [left, right] = pins();
         let pin_ends = SparseMap::new(
@@ -96,8 +108,41 @@ mod hanging_chain {
         &pin_ends * &Field::new(vec![left, right])
     }
 
-    /// The springs' stretch energy less the work of the beads' weight, generic over the
-    /// coefficients so that `gax::field` can differentiate it.
+    /// A spring's stretch energy, between the two ends of its link.
+    fn spring<T: Real>(tail: Vector<(), T>, head: Vector<(), T>) -> T {
+        let stretch = (head - tail).norm() - T::from_f64(rest());
+        stretch * stretch * T::from_f64(STIFFNESS / (2.0 * rest()))
+    }
+
+    /// What bead `k` adds to the energy by itself: less the work of its weight, and for the
+    /// first and the last bead the spring to its pin.
+    fn alone<T: Real>(k: usize, bead: Vector<(), T>) -> T {
+        let lift = |v: Vector| v.map_coefs(T::from_f64);
+        let [left, right] = pins().map(lift);
+        let mut energy = -lift(weight()).scalar_product(bead).s();
+        if k == 0 {
+            energy = energy + spring(left, bead);
+        }
+        if k == BEADS - 1 {
+            energy = energy + spring(bead, right);
+        }
+        energy
+    }
+
+    /// The terms of the energy, as the sites each reads: the links between neighbouring
+    /// beads, and every bead alone.
+    fn terms() -> (Vec<[usize; 2]>, Vec<[usize; 1]>) {
+        (
+            (1..BEADS).map(|k| [k - 1, k]).collect(),
+            (0..BEADS).map(|k| [k]).collect(),
+        )
+    }
+
+    /// The springs' stretch energy less the work of the beads' weight, as one function of the
+    /// field, the links the field the incidence maps make of the beads and the pins: what
+    /// `gax::field::hessian` differentiated before the energy was given to gax term by term
+    /// (the test `term_by_term_is_the_whole_energy` keeps the two equal).
+    #[cfg(test)]
     pub fn energy<T: Real>(beads: &Field<Vector<(), T>>) -> T {
         let c = T::from_f64;
         let lift = |v: Vector| v.map_coefs(c);
@@ -107,6 +152,15 @@ mod hanging_chain {
         let springs = stretch.map(|s| s * s).sum().s() * c(STIFFNESS / (2.0 * rest()));
         let work = beads.map(|b| lift(weight()).scalar_product(b)).sum().s();
         springs - work
+    }
+
+    /// The energy's gradient and curvature, each term differentiated over its own beads and
+    /// added up (`gax::field::hessian_of_sum`): 62 inputs, and no evaluation of the whole.
+    pub fn curvature(beads: &Chain) -> (Slope, Curvature) {
+        let (links, beads_alone) = terms();
+        let (_, pull, stiff) = hessian_of_sum(&links, |_, [a, b]| spring(a, b), beads);
+        let (_, push, held) = hessian_of_sum(&beads_alone, |k, [b]| alone(k, b), beads);
+        (&pull + &push, &stiff + &held)
     }
 
     /// The metric of the plane, `a | b`: it reads a form as the vector that pairs as it does,
@@ -132,13 +186,32 @@ mod hanging_chain {
 
     /// The force each bead feels unbalanced: minus the energy's gradient, read as vectors.
     pub fn unbalanced(beads: &Chain) -> Chain {
-        let (_, gradient) = gax::field::gradient(energy, beads);
-        gradient.map(|g| -metric().solve(g))
+        let (links, beads_alone) = terms();
+        let (_, pull) = gradient_of_sum(&links, |_, [a, b]| spring(a, b), beads);
+        let (_, push) = gradient_of_sum(&beads_alone, |k, [b]| alone(k, b), beads);
+        (&pull + &push).map(|g| -metric().solve(g))
     }
 
     /// One Newton step of the whole chain: the curvature solved against the gradient, both
     /// read through the metric, in one sparse direct solve.
     pub fn newton(beads: &Chain) -> Chain {
+        let (gradient, curvature) = curvature(beads);
+        let curvature = curvature.map_cells(|h| metric().solve(h));
+        let step = curvature.solve_direct(&gradient.map(|g| metric().solve(g)));
+        beads - &step
+    }
+
+    /// The force as it was taken before the energy was given term by term:
+    /// `gax::field::gradient` of the whole energy.
+    #[cfg(test)]
+    pub fn unbalanced_of_the_whole(beads: &Chain) -> Chain {
+        let (_, gradient) = gax::field::gradient(energy, beads);
+        gradient.map(|g| -metric().solve(g))
+    }
+
+    /// The Newton step as it was taken before: `gax::field::hessian` of the whole energy.
+    #[cfg(test)]
+    pub fn newton_of_the_whole(beads: &Chain) -> Chain {
         let (_, gradient, curvature) = gax::field::hessian(energy, beads);
         let curvature = curvature.map_cells(|h| metric().solve(h));
         let step = curvature.solve_direct(&gradient.map(|g| metric().solve(g)));
@@ -365,6 +438,28 @@ mod tests {
         let ends = [left].into_iter().chain(beads).chain([right]);
         let links: Vec<Vector> = ends.clone().zip(ends.skip(1)).map(|(a, b)| b - a).collect();
         assert!(links.iter().all(|l| l.norm() > rest()));
+    }
+
+    /// The energy given to gax term by term is the energy of the whole field: the same force
+    /// and the same Newton step as `gax::field::hessian` takes of the one function, to
+    /// rounding, at the start and on the way.
+    #[test]
+    fn term_by_term_is_the_whole_energy() {
+        let s = solve();
+        for chain in &s.chains[..4] {
+            let (by_terms, whole) = (newton(chain), newton_of_the_whole(chain));
+            let (force, of_whole) = (unbalanced(chain), unbalanced_of_the_whole(chain));
+            for k in 0..BEADS {
+                assert!(
+                    (by_terms.site(k) - whole.site(k)).norm() < 1e-12,
+                    "bead {k}"
+                );
+                assert!(
+                    (force.site(k) - of_whole.site(k)).norm() < 1e-12 * STIFFNESS / rest(),
+                    "bead {k}"
+                );
+            }
+        }
     }
 
     #[test]
