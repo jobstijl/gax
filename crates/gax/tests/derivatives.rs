@@ -79,13 +79,11 @@ fn jacobian_of_a_map_appends_the_slot() {
     }
 }
 
-/// The squared distance from `p` moved by `exp(b)` to `q`.
+/// The squared distance from `p` moved by `exp(b)` to `q`: two points of weight one differ by a
+/// direction, whose ideal norm is their distance.
 fn misfit<T: Real>(b: Line<(), T>, p: Point<(), f64>, q: Point<(), f64>) -> T {
-    let r = (b.exp() >> p.map_coefs(T::from_f64)).to_euclidean();
-    let q = q.map_coefs(T::from_f64).to_euclidean();
-    (0..3)
-        .map(|i| (r[i] - q[i]) * (r[i] - q[i]))
-        .fold(T::zero(), |a, d| a + d)
+    let c = T::from_f64;
+    ((b.exp() >> p.map_coefs(c)) - q.map_coefs(c)).ideal_norm_squared()
 }
 
 /// The gradient is the linear form `Scalar <- Line`, the same numbers as the loose-parameter

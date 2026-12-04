@@ -1192,17 +1192,14 @@ use gax::jet::hessian;
 use gax::pga3d::{Line, Point};
 use gax::{ApproxEq, Real};
 
-/// The squared distances from the moved points to their targets, summed. It is generic over the
+/// The squared distances from the moved points to their targets, summed: two points of weight
+/// one differ by a direction, and its ideal norm is their distance. It is generic over the
 /// coefficient type, so the same function gives the value, the gradient and the Hessian.
 fn misfit<T: Real>(b: Line<(), T>, pairs: &[(Point<(), f64>, Point<(), f64>)]) -> T {
-    let m = b.exp();
-    let mut sum = T::zero();
-    for (p, q) in pairs {
-        let [x, y, z] = (m >> p.map_coefs(T::from_f64)).to_euclidean();
-        let [u, v, w] = q.to_euclidean().map(T::from_f64);
-        sum = sum + (x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w);
-    }
-    sum
+    let (m, c) = (b.exp(), T::from_f64);
+    pairs.iter().fold(T::zero(), |sum, (p, q)| {
+        sum + ((m >> p.map_coefs(c)) - q.map_coefs(c)).ideal_norm_squared()
+    })
 }
 
 let truth = Line::<(), f64>::new(0.1, -0.2, 0.3, 0.5, 0.0, -0.4);
@@ -1310,14 +1307,10 @@ use gax::pga3d::{Line, Point};
 use gax::{ApproxEq, Real, jet, tape};
 
 fn misfit<T: Real>(b: Line<(), T>, pairs: &[(Point<(), f64>, Point<(), f64>)]) -> T {
-    let m = b.exp();
-    let mut sum = T::zero();
-    for (p, q) in pairs {
-        let [x, y, z] = (m >> p.map_coefs(T::from_f64)).to_euclidean();
-        let [u, v, w] = q.to_euclidean().map(T::from_f64);
-        sum = sum + (x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w);
-    }
-    sum
+    let (m, c) = (b.exp(), T::from_f64);
+    pairs.iter().fold(T::zero(), |sum, (p, q)| {
+        sum + ((m >> p.map_coefs(c)) - q.map_coefs(c)).ideal_norm_squared()
+    })
 }
 
 let truth = Line::<(), f64>::new(0.1, -0.2, 0.3, 0.5, 0.0, -0.4);
@@ -1407,14 +1400,10 @@ use gax::pga3d::{Line, Point};
 use gax::{ApproxEq, Real, tape};
 
 fn misfit<T: Real>(b: Line<(), T>, pairs: &[(Point<(), f64>, Point<(), f64>)]) -> T {
-    let m = b.exp();
-    let mut sum = T::zero();
-    for (p, q) in pairs {
-        let [x, y, z] = (m >> p.map_coefs(T::from_f64)).to_euclidean();
-        let [u, v, w] = q.to_euclidean().map(T::from_f64);
-        sum = sum + (x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w);
-    }
-    sum
+    let (m, c) = (b.exp(), T::from_f64);
+    pairs.iter().fold(T::zero(), |sum, (p, q)| {
+        sum + ((m >> p.map_coefs(c)) - q.map_coefs(c)).ideal_norm_squared()
+    })
 }
 
 let truth = Line::<(), f64>::new(0.1, -0.2, 0.3, 0.5, 0.0, -0.4);
