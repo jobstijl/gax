@@ -1,10 +1,12 @@
-//! What numga takes from scipy, written here: the minimizer of the implicit time step (numga
-//! calls scipy's L-BFGS-B in coordinates whitened by the control-space mass; here a limited-
-//! memory BFGS whose first guess of the inverse curvature is the mass's inverse, the same
-//! method in the original coordinates), and the low-discrepancy sequence of the volume samples
-//! (numga's scrambled Sobol; here a Halton sequence with a seeded random shift).
+//! What numga takes from scipy: the minimizer of the implicit time step (numga calls scipy's
+//! L-BFGS-B in coordinates whitened by the control-space mass; here gax's limited-memory BFGS,
+//! `gax::minimize::Lbfgs`, whose first guess of the inverse curvature is the mass's inverse,
+//! the same method in the original coordinates; the port's own loop became gax's), and the
+//! low-discrepancy sequence of the volume samples (numga's scrambled Sobol; here a Halton
+//! sequence with a seeded random shift).
 
 use gax::field::{Field, SparseMap};
+use gax::minimize::Lbfgs;
 use gax_numga_examples::rng::{Draw, rng};
 
 use super::freeform::{Antivector, Mass, Vector};
@@ -18,25 +20,13 @@ pub fn work(force: &Field<Vector>, displacement: &Field<Antivector>) -> f64 {
         .sum()
 }
 
-/// The pairs of the memory: a step and the change of the force along it, and their pairing.
-struct Pair {
-    step: Field<Antivector>,
-    change: Field<Vector>,
-    curvature: f64,
-}
-
-/// The pairs remembered, as scipy's default.
-const MEMORY: usize = 10;
-/// The steps of the backtracking line search, at most, and its sufficient decrease.
-const HALVINGS: usize = 40;
-const DECREASE: f64 = 1e-4;
-
 /// The state that minimizes `objective` (energy and forces, the forces its gradient), from
-/// `initial`, at most `iterations` iterations: limited-memory BFGS whose first guess of the
-/// inverse curvature is the inverse of the positive-definite `metric`, from forces back to
-/// displacements, with a backtracking line search. It stops when the energy falls by less than
-/// `tolerance` relative to its size (scipy's `ftol`), or when the force measured by the
-/// metric's inverse is below `tolerance` (scipy's `gtol` in the whitened coordinates).
+/// `initial`, at most `iterations` iterations: gax's limited-memory BFGS (`gax::minimize`),
+/// whose first guess of the inverse curvature is the inverse of the positive-definite `metric`,
+/// from forces back to displacements, with a backtracking line search. It stops when the energy
+/// falls by less than `tolerance` relative to its size (scipy's `ftol`), or when the force
+/// measured by the metric's inverse is below `tolerance` (scipy's `gtol` in the whitened
+/// coordinates).
 pub fn minimize_state(
     initial: &Field<Antivector>,
     objective: impl Fn(&Field<Antivector>) -> (f64, Field<Vector>),
@@ -52,74 +42,19 @@ pub fn minimize_state(
         .compose(metric)
         .factor()
         .expect("a positive-definite metric");
-    let inverse =
-        |force: &Field<Vector>| -> Field<Antivector> { lu.solve(&force.map(|f| f.hodge())) };
-
-    let mut state = initial.clone();
-    let (mut energy, mut force) = objective(&state);
-    let mut memory: Vec<Pair> = Vec::new();
-    for _ in 0..iterations {
-        let whitened = inverse(&force);
-        if work(&force, &whitened).max(0.0) <= tolerance * tolerance {
-            break;
-        }
-        // The two-loop recursion: the remembered pairs correct the metric's guess.
-        let mut q = force.clone();
-        let mut alphas = Vec::with_capacity(memory.len());
-        for pair in memory.iter().rev() {
-            let alpha = work(&q, &pair.step) / pair.curvature;
-            q = &q - &pair.change.scaled(alpha);
-            alphas.push(alpha);
-        }
-        let scale = memory.last().map_or(1.0, |pair| {
-            pair.curvature / work(&pair.change, &inverse(&pair.change))
-        });
-        let mut r = inverse(&q).scaled(scale);
-        for (pair, alpha) in memory.iter().zip(alphas.iter().rev()) {
-            let beta = work(&pair.change, &r) / pair.curvature;
-            r = &r + &pair.step.scaled(alpha - beta);
-        }
-        let direction = -r;
-        let slope = work(&force, &direction);
-        if slope >= 0.0 {
-            // Not downhill: forget the pairs and start over from the metric's guess.
-            memory.clear();
-            continue;
-        }
-        let mut length = 1.0;
-        let mut accepted = None;
-        for _ in 0..HALVINGS {
-            let trial = &state + &direction.scaled(length);
-            let (e, f) = objective(&trial);
-            if e.is_finite() && e <= energy + DECREASE * length * slope {
-                accepted = Some((trial, e, f));
-                break;
-            }
-            length /= 2.0;
-        }
-        let Some((trial, e, f)) = accepted else {
-            break;
-        };
-        let step = &trial - &state;
-        let change = &f - &force;
-        let curvature = work(&change, &step);
-        let fall = (energy - e) / energy.abs().max(e.abs()).max(1.0);
-        (state, energy, force) = (trial, e, f);
-        if curvature > 0.0 {
-            if memory.len() == MEMORY {
-                memory.remove(0);
-            }
-            memory.push(Pair {
-                step,
-                change,
-                curvature,
-            });
-        }
-        if fall <= tolerance {
-            break;
-        }
-    }
-    state
+    // The minimizer takes the gradient as what it is, a form on displacements: a force's
+    // pairing with them. Its guess reads a form back as the displacement that pairs as it
+    // does in the Euclidean metric (the force's dual), and the factored metric scales it.
+    let euclidean = Antivector::slot().hodge() & Antivector::slot();
+    let minimum = Lbfgs::within(iterations, tolerance).minimize(
+        |state: &Field<Antivector>| {
+            let (energy, force) = objective(state);
+            (energy, force.map(|f| f & Antivector::slot()))
+        },
+        initial.clone(),
+        |_, slope| lu.solve(&slope.map(|g| euclidean.solve(g))),
+    );
+    minimum.state
 }
 
 /// The radical inverse of `index` in `base`: its digits mirrored about the point.

@@ -11,8 +11,10 @@
 //! deformation's adjoint carried to covectors by its adjugate, and the cofactor, its
 //! outermorphism onto the planes two directions span, over the reference volume. The adjugate
 //! of the sampling map collects every local force onto the controls. Each implicit time step
-//! minimizes the potential plus the inertia of departing from free flight, by limited-memory
-//! BFGS whose first guess of the inverse curvature is the control-space mass's inverse.
+//! minimizes the potential plus the inertia of departing from free flight, by gax's limited-
+//! memory BFGS (`gax::minimize`), whose first guess of the inverse curvature is the
+//! control-space mass's inverse. The forces are written out; gax's tape takes the same forces
+//! from the energy alone, three times slower per time step, and stays a test of them.
 //!
 //! The animation shows the bunny as a short pull on its ear (the arrow) stretches it and it
 //! springs back, held at its base, beside the ear's travel along the pull and the base's.

@@ -232,6 +232,69 @@ fn reduced_forces_match_energy_and_metric_whitening_preserves_the_solution() {
     }
 }
 
+/// The elastic energy written once more, without its stress, generic over the coefficients:
+/// the volumes' sum of the stable Neo-Hookean density of the local deformation.
+fn elastic_energy<T: gax::Real>(body: &Body, state: &Field<Antivector<(), T>>) -> T {
+    let c = T::from_f64;
+    let bulk = body.lame_lambda + body.lame_mu;
+    let target = 1.0 + body.lame_mu / bulk;
+    let rest = bulk * (1.0 - target) * (1.0 - target) + 3.0 * body.lame_mu;
+    let density = |local: Deformation<T>| {
+        let swelling = local.det() - c(target);
+        let stretch = local.metric(local).contract().s();
+        (c(bulk) * swelling * swelling + c(body.lame_mu) * stretch - c(rest)) / c(2.0)
+    };
+    body.gradients
+        .iter()
+        .zip(&body.volumes)
+        .fold(c(0.0), |sum, (gradients, volume)| {
+            sum + density(deformation(state, gradients)) * c(*volume)
+        })
+}
+
+/// The forces written out (the stress through the adjugate and the cofactor, collected onto the
+/// controls) are the gradient gax's tape takes of the energy alone, to rounding: reverse mode
+/// over all 24 coordinates of the controls at once.
+#[test]
+fn the_forces_are_the_tape_s_gradient_of_the_energy() {
+    let (queries, centers, volumes, corners) = cube_samples();
+    let constant: Field<Scalar> = centers.iter().map(|_| Scalar::new(1.0)).collect();
+    let curved: Field<Scalar> = centers
+        .iter()
+        .map(|c| Scalar::new(x_of(*c) * y_of(*c)))
+        .collect();
+    let (sampling, gradients) =
+        deformation_basis(&queries, &centers, 1.1, &[constant, curved], &corners);
+    let mut r = rng(4);
+    let state: Field<Antivector> = (0..8)
+        .map(|_| point(0.2 * r.normal(), 0.2 * r.normal(), 0.2 * r.normal()))
+        .collect();
+    let body = Body::new(sampling, &gradients, volumes, 3.2, 1.7);
+    // No clamp and no load: the potential is the elastic energy.
+    let n = queries.len();
+    let (energy, forces) = body.potential(&state, &vec![0.0; n], &vec![Vector::zero(); n]);
+    let (taped, slope) = gax::tape::field_gradient(|x| elastic_energy(&body, x), &state);
+    assert!(
+        (energy - taped).abs() <= 1e-13 * energy.abs(),
+        "{energy} {taped}"
+    );
+    let size = forces.iter().fold(0.0f64, |m, f| m.max(f.norm()));
+    assert!(size > 1e-3);
+    for (force, form) in forces.iter().zip(slope.iter()) {
+        // A force is the form its pairing with a displacement makes.
+        let by_hand = force & Antivector::slot();
+        assert!(
+            by_hand
+                .c
+                .iter()
+                .flatten()
+                .zip(form.c.iter().flatten())
+                .all(|(a, b)| (a - b).abs() <= 1e-13 * size),
+            "{by_hand:?} {form:?}"
+        );
+    }
+}
+
 /// The scenes, computed once for the tests that need them.
 fn scenes() -> &'static super::Scenes {
     static SCENES: OnceLock<super::Scenes> = OnceLock::new();

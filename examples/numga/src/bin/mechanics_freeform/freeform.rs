@@ -3,13 +3,13 @@
 //! forces (numga's `core.py`). No drawing.
 
 use gax::field::{Field, SparseMap};
-use gax::vga3d;
+use gax::{Real, vga3d};
 
 /// A scalar (numga's `Scalar+`).
 pub type Scalar<S = ()> = vga3d::Scalar<S>;
 /// A point, a displacement, a control: an antivector, the Hodge dual of its vector (numga's
 /// `Antivector-`).
-pub type Antivector<S = ()> = vga3d::intrinsic::Bivector<S>;
+pub type Antivector<S = (), T = f64> = vga3d::intrinsic::Bivector<S, T>;
 /// A gradient or a force: a covector, a vector, read by pairing with a direction (numga's
 /// `Vector+`).
 pub type Vector<S = ()> = vga3d::Vector<S>;
@@ -19,7 +19,7 @@ pub type Span<S = ()> = vga3d::intrinsic::Vector<S>;
 /// 2, intrinsic (numga's `AffinePoint`).
 pub type AffinePoint<S = ()> = vga3d::intrinsic::Rotor<S>;
 /// The local deformation, a map on directions.
-pub type Deformation = Antivector<(Antivector,)>;
+pub type Deformation<T = f64> = Antivector<(Antivector,), T>;
 /// The stress, from gradients to forces.
 pub type Stress = Vector<(Vector,)>;
 /// The mass, from accelerations to forces.
@@ -209,9 +209,13 @@ pub fn deformation_basis(
 
 /// The deformation of the blended affine motions at a sample: the identity plus each control
 /// displacement paired with its feature's gradient there.
-pub fn deformation(state: &Field<Antivector>, gradients: &[(usize, Vector)]) -> Deformation {
+/// Generic over the coefficients, so that the tests can differentiate the energy by gax.
+pub fn deformation<T: Real>(
+    state: &Field<Antivector<(), T>>,
+    gradients: &[(usize, Vector)],
+) -> Deformation<T> {
     gradients.iter().fold(Antivector::slot(), |local, &(c, g)| {
-        local + state.site(c) * (g & Antivector::slot())
+        local + state.site(c) * (g.map_coefs(T::from_f64) & Antivector::slot())
     })
 }
 
@@ -224,7 +228,10 @@ pub fn cofactor(local: Deformation) -> Stress {
     on_spans.of(Vector::slot() * unit) * unit.inverse()
 }
 
-/// Stable Neo-Hookean energy density and its stress, from gradients to forces.
+/// Stable Neo-Hookean energy density and its stress, from gradients to forces. The stress is
+/// written out: gax's tape gives the same forces from the energy alone (the test
+/// `the_forces_are_the_tape_s_gradient_of_the_energy`), and a time step then takes 20 ms where
+/// this takes 6.3 ms.
 pub fn constitutive(local: Deformation, lame_lambda: f64, lame_mu: f64) -> (f64, Stress) {
     let determinant = local.det();
     let bulk = lame_lambda + lame_mu;
