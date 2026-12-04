@@ -7,6 +7,13 @@ on:
     branches: [main, "phase-*"]
   pull_request:
 
+# On a phase branch a newer push replaces the runs of the pushes before it: a full run takes
+# close to two hours, and the runs of several small commits queue behind each other. On main
+# every commit keeps its run (a group of its own).
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+
 # Linux jobs run on a named image (ubuntu-latest moves to Ubuntu 26 from 2026-10-19): the
 # system packages of the GPU and warp jobs change with it, and a move should be its own commit.
 env:
