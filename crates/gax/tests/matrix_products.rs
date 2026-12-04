@@ -99,7 +99,7 @@ macro_rules! checks {
             #[test]
             fn exact_over_fp() {
                 use gax::fp::Fp;
-                let mut rng = exact::Rng(0xf9_0a7);
+                let mut rng = exact::Rng(0xf_90a7);
                 for _ in 0..20 {
                     let (a, b): (A<Fp>, B<Fp>) = (rng.point(), rng.point());
                     let want = TableA::<Fp>::from_coeffs(a.c) * TableB::<Fp>::from_coeffs(b.c);
@@ -113,7 +113,7 @@ macro_rules! checks {
             #[test]
             fn the_bound() {
                 let k = bound($n, $d, $blocks, $pairs);
-                let mut rng = rng(0xb0_07d);
+                let mut rng = rng(0xb_007d);
                 let (mut worst32, mut worst64) = (0.0f64, 0.0f64);
                 for round in 0..2000 {
                     let mut a: A<f64> = rng.value(1.0);
@@ -165,7 +165,7 @@ macro_rules! checks {
             /// Maps: the product entry by entry of the slots, applied to values.
             #[test]
             fn open_slots() {
-                let mut rng = rng(0x51_075);
+                let mut rng = rng(0x5_1075);
                 for _ in 0..20 {
                     let (a, b): (A<f64>, B<f64>) = (rng.value(1.0), rng.value(1.0));
                     let want = (a * b).c;
@@ -189,7 +189,7 @@ macro_rules! checks {
             fn lanes() {
                 use gax::batch::Lanes;
                 type L = Lanes<f64, 4>;
-                let mut rng = rng(0x1a_9e5);
+                let mut rng = rng(0x1_a9e5);
                 for _ in 0..50 {
                     let xs: [A<f64>; 4] = core::array::from_fn(|l| rng.value(10f64.powi(l as i32)));
                     let ys: [B<f64>; 4] = core::array::from_fn(|_| rng.value(1.0));
@@ -232,7 +232,7 @@ macro_rules! checks {
                         x * $matrices::$b::<(), T>::from_coeffs(self.0.c.map(T::from_f64))
                     }
                 }
-                let mut rng = rng(0x57_1c7);
+                let mut rng = rng(0x5_71c7);
                 let values: Vec<A<f64>> = rng.values(37, 1.0);
                 let times = Times(rng.value(1.0));
                 let strict: Vec<A<Strict<f64>>> = values.iter().map(|&x| Strict::wrap(x)).collect();
@@ -356,7 +356,7 @@ checks!(e33_even: e33, e33_matrices, Even * Even => Even, matrices: (4, 1, 2, 0)
 /// what is measured stays below it in both.
 #[test]
 fn unit_rotors_drift_as_with_the_table() {
-    let mut rng = rng(0x00d2_1f7);
+    let mut rng = rng(0xd_21f7);
     let deviation = |c: [f64; 4]| {
         let p = r3::Rotor::<(), f64>::from_coeffs(c);
         let mut d = (p * p.reverse()).c;
@@ -420,6 +420,6 @@ fn traced_products_are_the_products() {
         let (a, b): (Even<f64>, Even<f64>) = (rng.value(3.4), rng.value(3.4));
         let (a, b) = (a.c.map(f64::round), b.c.map(f64::round));
         let want = sta::Even::<(), f64>::from_coeffs(a) * sta::Even::<(), f64>::from_coeffs(b);
-        assert!(tracer.eval("gp", &[&a, &b]) == want.c);
+        assert_eq!(tracer.eval("gp", &[&a, &b]), want.c);
     }
 }
