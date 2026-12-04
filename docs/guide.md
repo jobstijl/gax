@@ -1286,8 +1286,8 @@ assert!(energy == same && force.len() == 100);
 assert_eq!(stiffness.couplings_len(), 100 + 2 * 99); // each bead with itself and its neighbours
 ```
 
-For this chain the assembled gradient takes about 12 times the energy at every length, where
-`field::gradient` takes 150 times the assembled one at 512 beads. A term of more than
+For a chain of springs the assembled gradient takes 10 to 15 times the energy at every length,
+where `field::gradient` takes 178 times the assembled one at 512 beads. A term of more than
 `HESSIAN_TERM_MAX` (12) directions takes its Hessian with `hessian_of_sum_by_columns`. The
 terms may be given in bands and the bands summed, on threads of the caller's choosing.
 
@@ -1330,7 +1330,7 @@ trust-region method needs.
 Which to take:
 
 * a handful of inputs (a twist, a motor, a point): jets. At the six inputs above forward mode
-  is some ten times faster than the tape, because a jet's arithmetic vectorizes and the tape's
+  is some ten times faster than the tape (11.6 for a camera's misfit), because a jet's arithmetic vectorizes and the tape's
   goes through memory.
 * a sum of local terms, of any size: `gradient_of_sum` and `hessian_of_sum`.
 * a coupled function of more than about thirty inputs (a solve, a long chain or a loop inside):
@@ -1343,6 +1343,50 @@ the sweep): a function that overruns it panics with the size it reached, or retu
 `Err(TapeFull)` from the `try_` functions. A `Var` is only valid inside the call that recorded
 it; kept beyond it, its next use panics. Over `Fp` the tape's derivatives of polynomial kernels
 are exact and equal the jets' (law T).
+
+### Minimizing
+
+`gax::minimize::Lbfgs` is a limited-memory BFGS (ADR-069). It takes the function with its
+gradient, as any of the functions above returns them, and keeps the two kinds of thing apart:
+the state and a step are values, the gradient is a form on steps. Turning a form into a step
+takes a metric, and that is the third argument, the first guess of the inverse curvature: a
+mass's or a stiffness's inverse where the problem has one, and `by_coefficients` (the unit
+metric on the coefficients, which is what scipy's L-BFGS uses) where it has none.
+
+```rust
+use gax::minimize::{Lbfgs, Stop, by_coefficients};
+use gax::pga3d::{Line, Point};
+use gax::{ApproxEq, Real, tape};
+
+fn misfit<T: Real>(b: Line<(), T>, pairs: &[(Point<(), f64>, Point<(), f64>)]) -> T {
+    let m = b.exp();
+    let mut sum = T::zero();
+    for (p, q) in pairs {
+        let [x, y, z] = (m >> p.map_coefs(T::from_f64)).to_euclidean();
+        let [u, v, w] = q.to_euclidean().map(T::from_f64);
+        sum = sum + (x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w);
+    }
+    sum
+}
+
+let truth = Line::<(), f64>::new(0.1, -0.2, 0.3, 0.5, 0.0, -0.4);
+let pairs = [Point::xyz(0.0, 0.0, 0.0), Point::xyz(1.0, 0.0, 0.0), Point::xyz(0.0, 2.0, 0.0)]
+    .map(|p| (p, truth.exp() >> p));
+
+let found = Lbfgs::within(200, 1e-14).minimize(
+    |b: &Line| tape::gradient(|b| misfit(b, &pairs), *b), // the value and the form
+    Line::zero(),
+    by_coefficients,
+);
+assert!(found.state.approx_eq(&truth, 1e-6), "{:?}", found.stop);
+assert!(found.stop != Stop::Iterations);
+```
+
+The state is a value of any kind or a `Field` of them; a state of several kinds implements
+`minimize::Variable`. `Minimum::stop` says why it ended: the gradient below `gtol`, a decrease
+below `ftol` (both scipy's rules), the iterations spent, a line search that found no decrease
+(the gradient does not belong to the function), or a guess that is not positive. A step
+whose curvature is not positive is taken and not remembered (`Minimum::skipped`).
 
 ## 16. Other math libraries
 

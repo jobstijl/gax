@@ -26,6 +26,13 @@ type ScalarOf<X, S> =
 /// time with derivatives along that site's coefficients only, so the cost is `n` evaluations of
 /// `f` carrying `A::N` derivatives.
 ///
+/// This is the general path, over every coefficient type. A sum of local terms (springs,
+/// triangles) is differentiated term by term at a cost that does not grow with the field,
+/// by [`gradient_of_sum`](super::gradient_of_sum); a coupled function of more than about
+/// eight sites is cheaper in reverse, by
+/// [`tape::field_gradient`](crate::tape::field_gradient) (docs/performance.md, "Derivatives
+/// of many inputs").
+///
 /// ```
 /// use gax::field::{gradient, Field};
 /// use gax::pga3d::Plane;
@@ -74,11 +81,12 @@ where
 ///
 /// This is the general path: `n (n + 1) / 2` evaluations of `f` on jets of jets, each pair of
 /// sites seeded once, so it suits small fields. An energy that is a sum of local terms (the
-/// springs of a string, the elements of a mesh) has a sparse Hessian that the chain rule
-/// assembles in one pass: with `D` the sparse map from the field to the terms' arguments
-/// (differences of neighbours, a triangle's corners), the gradient is `~D * g` and the Hessian
-/// `~D * diag(H) * D`, from [`jet::hessian`](crate::jet::hessian) on each term (see the guide,
-/// section "Fields").
+/// springs of a string, the elements of a mesh) has a sparse Hessian that
+/// [`hessian_of_sum`](super::hessian_of_sum) assembles term by term, at a cost that does not
+/// grow with the field (on a chain of 512 sites, 37 000 times faster than this function:
+/// docs/performance.md, "Derivatives of many inputs"). A solver that only applies the
+/// Hessian to steps (conjugate gradients, a trust region) takes
+/// [`tape::field_hvp`](crate::tape::field_hvp).
 ///
 /// ```
 /// use gax::field::{hessian, Field};

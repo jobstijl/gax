@@ -3804,6 +3804,90 @@ gate's question (below).*
   needs, and for a product they are the operands' values anyway. One entry per kernel call
   with a generated transpose: the experiment of ADR-070.
 
+## ADR-069: A minimizer: limited-memory BFGS, the gradient a form and the step a value
+*Status: built (Phase 15, WP4), `gax_core::minimize` (behind `std`). A new module; nothing
+existing changes.*
+
+* **The problem.** The ports that minimize write their own loop (ADR-066: S1 to S22), and
+  the one quasi-Newton method among them, freeform's `minimize_state`, is tied to its state
+  (a field of `Vector`), its mass and its factorization. numga calls scipy's L-BFGS-B. gax
+  has the derivatives (jets, assembled sums, the tape) and no minimizer to give them to.
+* **Chosen: freeform's method, over anything with coefficients.** `Lbfgs<T>` holds the
+  settings (`memory` 10, `iterations` 15 000, `ftol` `2.2e-9`, `gtol` `1e-5`: scipy's
+  defaults, with `ftol` no smaller than `64 ε`, which is `7.6e-6` in `f32`; `decrease` `1e-4` and `halvings` 40: freeform's line search), and
+  `Lbfgs::minimize(objective, initial, inverse)` returns a `Minimum` (the state, the value,
+  the gradient, the counts, and why it stopped).
+* **Forms and steps are kept apart in the signature.**
+  * `objective: FnMut(&S) -> (T, S::Form)`: the value and the gradient, a linear form on
+    steps (`Scalar <- (A,)`, or a field of them): what `jet::gradient`, `tape::gradient`,
+    `field::gradient_of_sum` and `tape::field_gradient` return, passed on as they are.
+  * `inverse: FnMut(&S, &S::Form) -> S`: the first guess of the inverse curvature, a
+    positive-definite map from forms to steps. Freeform passes its mass's inverse (a sparse
+    solve); a function without a metric passes `by_coefficients`, the unit metric on the
+    coefficients, which is what scipy's L-BFGS uses and which depends on the basis. There
+    is no default: a form does not become a step without a choice, and the signature says
+    so.
+  * The memory is pairs of a step (a value) and a change of the gradient (a form); the
+    two-loop recursion only ever pairs a form with a step, `Σ gₖ sₖ` over the coefficients,
+    and applies `inverse` to a form. No form is added to a step anywhere.
+* **What can be varied: `Variable`.** A trait with four functions, to and from flat
+  coefficients for a state and for a form; implemented for every extensor without open
+  slots over `f32` or `f64`, and for a `Field` of them. A state of several kinds (a pose
+  and a focal length, positions and frames) implements it itself (tested: a rig of a
+  `Line` and a `Scalar`). Inside, the iteration works on `Vec<T>`: the memory is ten pairs
+  of flat vectors, and the kernels are not involved. `Fp` and `Sym` are not ordered and are
+  not its coefficients; lanes are not either (the iteration branches on values).
+* **The stopping rules are scipy's**, with the gradient measured in the metric it is given:
+  `Stop::Decrease` when `(f − f') / max(|f|, |f'|, 1) <= ftol`, `Stop::Gradient` when
+  `g(M⁻¹ g) <= gtol²` (scipy takes the largest coefficient of the projected gradient,
+  which is no norm of a form), `Stop::Iterations`.
+* **The curvature pair that is not positive.** `Δg(Δx) <= 0` happens on a function that is
+  not convex along the step (the backtracking search checks the decrease, not the
+  curvature). The pair is not remembered: with it the estimate of the inverse curvature
+  would stop being positive-definite and the next direction might point uphill. The step
+  itself stands, and `Minimum::skipped` counts them (tested on a double well).
+* **The line search that fails.** Forty halvings without a sufficient decrease end the
+  minimization with `Stop::LineSearch` at the last accepted state: the gradient does not
+  belong to the function, the function is not finite along the direction, or its changes
+  are below its rounding (tested with a gradient of the wrong sign: no step taken, 41
+  evaluations). A trial value that is not finite counts as no decrease, so a wall (a
+  logarithm's) is backed away from. A direction that is not downhill empties the memory
+  once and tries the guess alone; if that is not downhill either, or the guess is negative
+  on the gradient itself, it is not positive-definite: `Stop::NotDownhill` (freeform's loop
+  stopped there without saying why).
+* **Checks** (`tests/minimize.rs`).
+  * A quadratic form of 12 variables, by the tape's gradient: the minimum is the linear
+    solve to `1e-8` and scipy's to `1e-6`, the value scipy's to `3e-16`; 16 iterations and
+    20 evaluations (scipy: 16 and 17).
+  * Rosenbrock's chained valley in 6 variables, by `field::gradient`: all ones to `7e-9`;
+    53 iterations, 68 evaluations (scipy: 56 and 67).
+  * A chain of six beads in space, by `gradient_of_sum`: scipy's state to `6e-9` and its
+    value to `2.5e-14`; 76 iterations, 96 evaluations (scipy: 72 and 82).
+  * Freeform's iteration, transcribed onto arrays as it stood in the port, against the
+    minimizer with a mass per bead as the metric, for three settings (30, 68 and 4
+    accepted steps): the same number of steps, and every state the same bit for bit in a
+    build without fused multiply-adds, within `7.5e-13` with them
+    (`-C target-cpu=native`); asserted to `1e-9`.
+  * The pair that is not positive, the line search that fails, the wall, each way of
+    stopping, `f32`, and a state of the caller's own.
+
+  The fixtures are scipy 1.18.1's, written by
+  `docs/research/experiments/scipy_lbfgs.py` (a venv with numpy and scipy under `target/`)
+  into `tests/fixtures/scipy_lbfgs.txt`, with `ftol = 1e-14` and `gtol = 1e-9` on both
+  sides.
+* **Verdict on H5, first half.** **Confirmed.** The minimizer reproduces freeform's
+  iteration step for step and reaches scipy's minima on the three problems, in 0.95 to
+  1.06 of scipy's iterations and 1.01 to 1.18 of its evaluations (scipy's line search
+  interpolates, this one halves). The second half, on the port itself, is WP5's.
+* **Considered.** A strong Wolfe line search (Moré and Thuente's, scipy's): it guarantees
+  positive curvature pairs and costs gradient evaluations per trial; freeform's ports and
+  tests are tuned to the backtracking one, and reproducing them step for step is the
+  hypothesis. Bounds (the `-B` of L-BFGS-B): no port uses them. A trait for metrics
+  instead of a closure: a closure captures a factorization as it is. Returning a `Result`:
+  every way of stopping leaves a usable state, so `Stop` is data, not an error. A solver
+  object with a `step` method (to watch or interleave): `minimize_watched` calls back after
+  every accepted step, which is what the ports need.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
@@ -3842,3 +3926,4 @@ their conditions are in performance.md, "Derivatives of many inputs".
 | H2 | The assembled gradient of a sum of local terms costs under 10 energies at every size and beats `field::gradient` from about 10 sites | **the factor refuted by a little (10.2 to 14.9); the win confirmed, and earlier** | ADR-067. A chain of 8, 32, 128, 512 sites: 14.9, 11.3, 10.4, 10.2 energies, flat in the size; 2.8, 11.5, 45 and 178 times faster than `field::gradient`. The assembled Hessian: 7 gradients, 9.9 to 37 000 times faster than `field::hessian` |
 | H3 | A tape gradient costs under 30 values in `f64` at 32 bytes an operation or less, and forward mode wins below about 12 inputs | **refuted: 28 to 37 values where the function is scalar code, 115 to 122 where it is vectorized kernels; forward wins below about 27 inputs** | ADR-068. Entries of 32 bytes (40 with the sweep's number), 4.1 to 5.8 ns an operation. The chain: 36.7, 30.7, 27.8, 27.6 energies. The camera's misfit: 18.4 µs for a value of 151 ns. The tape over forward jets: 11.6 at 6 inputs, 1.15 at 24, 0.65 at 48. On a field the tape beats `field::gradient` from 8 sites (1.14) |
 | H4 | A Hessian on a step, forward over reverse, costs under 3 tape gradients | **confirmed** | ADR-068. 1.35 on the camera's misfit, 1.64 to 1.68 on the chain; reverse over forward 3.15 |
+| H5, first half | A minimizer in gax reproduces freeform's step for step and reaches scipy's minima | **confirmed** | ADR-069, `gax::minimize`. Freeform's iteration transcribed against it: the same steps, bit for bit without fused multiply-adds and within `7.5e-13` with them. scipy's L-BFGS-B on a quadratic form, a curved valley and a chain: the same minima (states to `1e-8`), in 0.95 to 1.06 of its iterations and 1.01 to 1.18 of its evaluations |

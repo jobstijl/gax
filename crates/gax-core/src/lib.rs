@@ -60,6 +60,8 @@ pub mod map;
 pub mod math;
 #[cfg(feature = "std")]
 pub mod mesh;
+#[cfg(feature = "std")]
+pub mod minimize;
 pub mod ops;
 pub mod orientation;
 mod permute;
