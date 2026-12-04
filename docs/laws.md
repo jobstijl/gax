@@ -458,6 +458,32 @@ On complexes of edges, triangles, tetrahedra and 4-simplices (ADR-049):
   Klein bottle (1 each), a disk (0), a solid torus of tetrahedra (1) and a theta graph (2); a
   Möbius strip has no coherent winding; two octahedra, one inside out, some faces turned, wind
   outward piece by piece (`Mesh::outward`), and a surface with a boundary has no outside.
+* [doc] numga's constructors and operators against the oracle (`chains`, `loops`, `product`,
+  `grid`, `torus`, `rings`, `cone`, `border`, `subset`, `off`, `components`;
+  `fixtures/numga_topology.txt`, written by `docs/research/experiments/numga_topology.py` from
+  numga `6e6dbaa4`). On 40 topologies (paths with empty and one-vertex runs, strips both ways,
+  grids and tori of two to four axes, products of unsorted and incoherently wound simplices and
+  with a path of two pieces, disks of rings, cones and a cone of a cone, borders of oriented and
+  unoriented and closed complexes, subsets of top simplices and of simplices below the top): the
+  simplices of every dimension entry by entry, the facets of each with their signs, the vertices
+  off each sub-simplex, the number of pieces, the Euler characteristic and the orientation. So the
+  lower simplices `Topology::new` derives are numbered as numga's. `complements(n, m)` is numga's
+  table for every `m < n ≤ 4`.
+* [sample] The same operators on the random lists and fuzzed inputs: all the top simplices chosen
+  in order are the complex (`subset`); the pieces are numbered in the order met and are no fewer
+  than the pieces joined by edges; the corners on and off each sub-simplex of a top simplex are
+  its corners. The cone and the products with an open path of two pieces and with a loop have
+  `d ∘ d = 0` and the counts of simplices, stay oriented and pseudomanifolds where the complex is,
+  and have the Euler characteristics of a point and of the product of the two (without the
+  vertices in no simplex). The border lists the facets of `boundary()` once each, run as the sign
+  of each in `d`, and has no boundary where the complex is a pseudomanifold.
+* [doc] Stock spaces (numga's `tests/test_topology.py`): a fan and a cylinder; grids are balls
+  (1, 0, …) and tori are closed with Betti numbers (1, 2, 1) and (1, 3, 3, 1), oriented in two
+  to four dimensions; a disk of rings whose border is one loop; the border of a border is empty
+  (a solid grid's skin is a sphere, the cone over an octahedron gives the octahedron back wound
+  as it was, a Möbius strip's is one loop); a loop of two vertices and a selection that repeats a
+  simplex are refused with the reason. numga's `is_manifold` also looks at the stars of vertices:
+  gax has `is_pseudomanifold` (facets only), and that is what these laws hold.
 * [doc] numga's mesh: the examples' `Mesh` on `gax::mesh` gives the same edges, face orientations
   and couplings of `d0`, `d1` and the means as before, bit for bit
   (`examples/numga/src/mesh.rs`, `gax_mesh_keeps_every_number`).

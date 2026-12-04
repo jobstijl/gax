@@ -285,6 +285,57 @@ let free = SparseMap::<Scalar<(), f64>>::selection(&cylinder.interior(0), 18);
 assert_eq!(free.shape(), (6, 18));
 ```
 
+**Stock topologies.** The constructors and the operators between dimensions number vertices and
+simplices as numga's `Simplicial` does, so a field on one of them compares with numga's entry by
+entry:
+
+* `Topology::chains(&lengths)` and `Topology::loops(&lengths)`: open and closed paths of
+  consecutive vertices.
+* `base.product(&path)`: a complex swept along a path, one dimension up. Vertex `v` at the path's
+  vertex `w` is `v · path.len(0) + w`, and each prism is cut along a staircase of its sorted
+  vertices, so that neighbours agree on the side they share and oriented factors give an oriented
+  product. `Topology::<3>::grid([rows, columns])` and `torus` are products of paths and of loops,
+  the last index running fastest; with three axes they are tetrahedra.
+* `Topology::rings(rings, sectors)`: a disk of triangles around a centre vertex.
+* `cone()`: every top simplex joined to an apex, numbered after the other vertices.
+* `border()`: the boundary facets as a complex one dimension down, each wound as its top simplex
+  induces (outward, for a solid of positive simplices). `subset::<M>(&indices)`: the chosen
+  `(M − 1)`-simplices as a complex. Both keep the vertices and their numbers, so a field on the
+  vertices of the whole is one on the part; the vertices off the part are in no simplex of it,
+  and count in its `euler_characteristic` and `betti_numbers()[0]`.
+* `off(n, m)`: the vertices of each `n`-simplex off each of its `m`-simplices (locally,
+  `mesh::complements(n, m)`), beside `incidence(n, m)` for the simplices on it: `off(2, 0)` reads
+  the two ends of the edge facing each corner of a triangle.
+* `components()`: the connected piece of each top simplex, across shared facets.
+
+`Mesh::from_topology(topology, vertices)` gives a topology its positions.
+
+```rust
+use gax::field::Field;
+use gax::mesh::{Mesh, Topology};
+use gax::vga3d::Vector;
+
+// A strip around a loop: six vertices around, three across.
+let strip = Topology::loops(&[6]).product(&Topology::chains(&[3]));
+assert_eq!((strip.len(0), strip.len(2)), (18, 24));
+assert_eq!(strip.betti_numbers(), [1, 1, 0]);
+// Its border: the two rims, closed loops that run as the strip's triangles do.
+let rims = strip.border();
+assert_eq!(rims.components().iter().max(), Some(&1));
+assert!(rims.is_oriented() && rims.boundary().is_empty());
+// A solid box of 2 × 3 × 3 vertices, six tetrahedra to a cell; its skin is a sphere.
+let solid = Topology::<4>::grid([2, 3, 3]);
+assert!(solid.is_oriented());
+assert_eq!(solid.border().betti_numbers(), [1, 0, 1]);
+// The triangles on the skin, by their numbers in the solid, are the same faces.
+let faces: Topology<3> = solid.subset(&solid.boundary());
+assert_eq!(faces.len(2), solid.border().len(2));
+// With positions it is a mesh: vertex (i, j, k) is (i · 3 + j) · 3 + k.
+let at = |v: usize| Vector::<(), f64>::new((v / 9) as f64, (v / 3 % 3) as f64, (v % 3) as f64);
+let mesh = Mesh::from_topology(solid, Field::from_fn(18, at));
+assert_eq!(mesh.topology().len(3), 24);
+```
+
 `pga3d::Moments::of_mesh` takes a closed surface as a `Mesh<Point, 3>`, and `pga2d::Moments::of_mesh`
 a closed curve as a `Mesh<Point, 2>`; `of_faces` and `of_polygon` take slices.
 
