@@ -186,8 +186,9 @@ where
 /// use gax::pga3d::{Motor, Point};
 /// let m = Motor::<(), f64>::rotation_about(Point::direction(0.0, 0.0, 1.0), std::f64::consts::FRAC_PI_2);
 /// assert!((m >> Point::xyz(1.0, 0.0, 0.0)).approx_eq(&Point::xyz(0.0, 1.0, 0.0), 1e-12));
-/// // A NaN coefficient is never close.
+/// // A NaN coefficient is never close, nor an infinite one.
 /// assert!(!Point::<(), f64>::xyz(f64::NAN, 0.0, 0.0).approx_eq(&Point::xyz(0.0, 0.0, 0.0), 1.0));
+/// assert!(!Point::<(), f64>::xyz(f64::INFINITY, 0.0, 0.0).approx_eq(&Point::xyz(0.0, 0.0, 0.0), 1.0));
 /// // Far from the origin the relative test scales up, the absolute one does not.
 /// let (p, q) = (Point::<(), f64>::xyz(1000.0, 0.0, 0.0), Point::xyz(1000.5, 0.0, 0.0));
 /// assert!(p.approx_eq(&q, 1e-3) && !p.abs_diff_eq(&q, 1e-3));
@@ -203,6 +204,21 @@ where
 /// assert!(1e9f64.approx_eq(&(1e9 + 1.0), 1e-8) && !1e-9f64.approx_eq(&2e-9, 1e-12));
 /// assert_eq!(3.0f64.max_abs_diff(&1.0), 2.0);
 /// assert!(f64::NAN.max_abs_diff(&0.0).is_nan() && !f64::NAN.approx_eq(&f64::NAN, 1.0));
+/// ```
+///
+/// So does a complex number, by the modulus of the difference, and with it every value, map
+/// and form over [`Complex`](crate::Complex) coefficients:
+///
+/// ```
+/// use gax::pga3d::Point;
+/// use gax::{ApproxEq, Complex};
+/// let (z, w) = (Complex::new(3.0f64, 4.0), Complex::new(3.0, 4.5));
+/// assert_eq!(z.max_abs_diff(&w), 0.5);
+/// assert!(z.approx_eq(&w, 0.1) && !z.approx_eq(&w, 0.05)); // relative to |w| ≈ 5.4
+/// let p = Point::<(), f64>::xyz(1.0, 2.0, 3.0).map_coefs(Complex::real);
+/// let q = Point::<(), f64>::xyz(1.0, 2.0, 3.0).map_coefs(|x| Complex::new(x, 1e-13));
+/// assert!(p.approx_eq(&q, 1e-12) && !p.approx_eq(&q, 1e-14));
+/// assert!(Complex::new(f64::NAN, 0.0).max_abs_diff(&z).is_nan());
 /// ```
 ///
 /// [`abs_diff_eq`]: ApproxEq::abs_diff_eq
@@ -221,23 +237,32 @@ pub trait ApproxEq {
 
 impl<M: Extensor> ApproxEq for M
 where
-    M::Coef: Into<f64>,
+    M::Coef: ApproxEq,
 {
     fn approx_eq(&self, other: &Self, tol: f64) -> bool {
-        let largest = |m: f64, x: M::Coef| m.max(x.into().abs());
+        // A coefficient's size is its distance from zero, as its own `ApproxEq` measures it.
+        let zero = M::Coef::zero();
+        let largest = |m: f64, x: M::Coef| m.max(x.max_abs_diff(&zero));
         let scale = fold_all::<M::Slots, _, _>(self.coeffs().as_ref(), 1.0, largest);
         let scale = fold_all::<M::Slots, _, _>(other.coeffs().as_ref(), scale, largest);
-        self.max_abs_diff(other) <= tol * scale
+        within(self.max_abs_diff(other), tol, scale)
     }
 
     fn max_abs_diff(&self, other: &Self) -> f64 {
         let (a, b) = (self.coeffs().as_ref(), other.coeffs().as_ref());
         // NaN propagates (`f64::max` would drop it), so a NaN coefficient is never close.
         fold_all_pairs::<M::Slots, _, _>(a, b, 0.0, |m, x, y| {
-            let d = (x.into() - y.into()).abs();
+            let d = x.max_abs_diff(&y);
             if d.is_nan() || d > m { d } else { m }
         })
     }
+}
+
+/// `difference <= tol * scale`, and never for a difference that is not finite: against an
+/// infinite coefficient the scale is infinite too, and `∞ <= tol * ∞` holds.
+#[inline]
+fn within(difference: f64, tol: f64, scale: f64) -> bool {
+    difference <= tol * scale && difference < f64::INFINITY
 }
 
 /// A plain number compares as a value of one coefficient.
@@ -248,7 +273,7 @@ macro_rules! approx_eq_for_number {
             fn approx_eq(&self, other: &Self, tol: f64) -> bool {
                 let (a, b) = (f64::from(*self), f64::from(*other));
                 // A NaN is dropped from the scale and kept in the difference: never close.
-                (a - b).abs() <= tol * a.abs().max(b.abs()).max(1.0)
+                within((a - b).abs(), tol, a.abs().max(b.abs()).max(1.0))
             }
 
             #[inline]
@@ -259,6 +284,28 @@ macro_rules! approx_eq_for_number {
     )*};
 }
 approx_eq_for_number!(f32, f64);
+
+/// A complex number compares by the modulus of the difference, relative to the larger of 1 and
+/// the two moduli.
+impl<T: crate::coef::Real + Into<f64>> ApproxEq for crate::complex::Complex<T> {
+    #[inline]
+    fn approx_eq(&self, other: &Self, tol: f64) -> bool {
+        let (a, b): (f64, f64) = (self.abs().into(), other.abs().into());
+        within(self.max_abs_diff(other), tol, a.max(b).max(1.0))
+    }
+
+    #[inline]
+    fn max_abs_diff(&self, other: &Self) -> f64 {
+        let d = *self - *other;
+        let (re, im): (f64, f64) = (d.re.into(), d.im.into());
+        // `Complex::abs` takes the larger part first, which drops a NaN part: keep it.
+        if re.is_nan() || im.is_nan() {
+            f64::NAN
+        } else {
+            d.abs().into()
+        }
+    }
+}
 
 /// The zero value, map or form of `M`'s type.
 #[inline(always)]

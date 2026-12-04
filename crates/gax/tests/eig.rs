@@ -6,10 +6,6 @@
 
 use gax::{ApproxEq, Complex};
 
-fn close(a: Complex<f64>, b: Complex<f64>, tol: f64) -> bool {
-    (a - b).abs() < tol
-}
-
 #[test]
 fn a_rotation_has_unit_complex_eigenvalues() {
     use gax::vga3d::{Bivector, Vector};
@@ -25,14 +21,14 @@ fn a_rotation_has_unit_complex_eigenvalues() {
     let mut got = values;
     got.sort_by(|a, b| a.im.total_cmp(&b.im));
     for (g, w) in got.iter().zip(want) {
-        assert!(close(*g, w, 1e-12), "{got:?}");
+        assert!(g.abs_diff_eq(&w, 1e-12), "{got:?}");
     }
     // A v = λ v, with the map's coefficients made complex.
     let mc = m.map_coefs(Complex::real);
     for (l, v) in values.iter().zip(vectors) {
         let lhs = mc.of(v);
         for (a, b) in lhs.c.iter().zip(v.c) {
-            assert!(close(*a, *l * b, 1e-12));
+            assert!(a.abs_diff_eq(&(*l * b), 1e-12));
         }
     }
 }
@@ -69,18 +65,18 @@ fn random_maps_satisfy_their_eigenpairs() {
         let prod = values.iter().fold(Complex::real(1.0), |a, b| a * *b);
         let sum = values.iter().fold(Complex::real(0.0), |a, b| a + *b);
         assert!(
-            close(prod, Complex::real(m.det()), 1e-9),
+            prod.abs_diff_eq(&Complex::real(m.det()), 1e-9),
             "{prod:?} vs {}",
             m.det()
         );
         let trace: f64 = (0..6).map(|i| m.c[i][i]).sum();
-        assert!(close(sum, Complex::real(trace), 1e-9));
+        assert!(sum.abs_diff_eq(&Complex::real(trace), 1e-9));
         let mc = m.map_coefs(Complex::real);
         for (l, v) in values.iter().zip(vectors) {
             let lhs = mc.of(v);
             let scale = 1.0 + l.abs();
             for (a, b) in lhs.c.iter().zip(v.c) {
-                assert!(close(*a, *l * b, 1e-8 * scale), "{l:?}");
+                assert!(a.abs_diff_eq(&(*l * b), 1e-8 * scale), "{l:?}");
             }
         }
     }
