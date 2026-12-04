@@ -113,7 +113,7 @@ mod shared {
 /// `Direction`s of a PGA, of either orientation.
 #[cfg(any(feature = "pga2d", feature = "pga3d"))]
 macro_rules! ideal_norm {
-    ($alg:ident: $($c:ident),+) => {
+    ($alg:ident: $($c:ident),+; $dot_doc:literal) => {
         impl<T: crate::Real, O: crate::Orientation> crate::IdealNorm for crate::$alg::oriented::Point<(), T, O> {
             #[inline]
             fn ideal_norm_squared(self) -> T {
@@ -124,16 +124,48 @@ macro_rules! ideal_norm {
         impl<T: crate::Real, O: crate::Orientation> crate::IdealNorm for crate::$alg::oriented::Direction<(), T, O> {
             #[inline]
             fn ideal_norm_squared(self) -> T {
-                let ($($c),+) = ($(self.$c()),+);
-                T::zero() $(+ $c * $c)+
+                crate::$alg::oriented::Direction::ideal_norm_squared(self)
+            }
+        }
+
+        // The same names as on the points, so that concrete code needs no import.
+        impl<T: crate::Coef, O: crate::Orientation> crate::$alg::oriented::Direction<(), T, O> {
+            /// The ideal inner product: the dot product of two directions, which the metric's
+            /// inner product (`a | b`, zero for directions) cannot give; a point's
+            /// `ideal_dot`, on the part that holds directions only.
+            ///
+            #[doc = $dot_doc]
+            #[inline]
+            pub fn ideal_dot(self, other: Self) -> T {
+                T::zero() $(+ self.$c() * other.$c())+
+            }
+
+            /// The squared ideal norm: a squared length, without the square root.
+            #[inline]
+            pub fn ideal_norm_squared(self) -> T {
+                self.ideal_dot(self)
+            }
+        }
+
+        impl<T: crate::Real, O: crate::Orientation> crate::$alg::oriented::Direction<(), T, O> {
+            /// The ideal norm: the length of the direction (`norm()` is its weight, 0).
+            #[inline]
+            pub fn ideal_norm(self) -> T {
+                self.ideal_norm_squared().sqrt()
             }
         }
     };
 }
 #[cfg(feature = "pga3d")]
-ideal_norm!(pga3d: e032, e013, e021);
+ideal_norm!(
+    pga3d: e032, e013, e021;
+    "```\nuse gax::pga3d::{Direction, Point};\nlet (a, b) = (Direction::<(), f64>::new(1.0, 2.0, 2.0), Direction::new(2.0, 0.0, 3.0));\nassert_eq!(a.ideal_dot(b), 8.0);\nassert_eq!((a.ideal_norm_squared(), a.ideal_norm()), (9.0, 3.0));\nassert_eq!(a.ideal_dot(b), Point::from(a).ideal_dot(Point::from(b)));\n```"
+);
 #[cfg(feature = "pga2d")]
-ideal_norm!(pga2d: e20, e01);
+ideal_norm!(
+    pga2d: e20, e01;
+    "```\nuse gax::pga2d::{Direction, Point};\nlet (a, b) = (Direction::<(), f64>::new(3.0, 4.0), Direction::new(2.0, 1.0));\nassert_eq!(a.ideal_dot(b), 10.0);\nassert_eq!((a.ideal_norm_squared(), a.ideal_norm()), (25.0, 5.0));\nassert_eq!(a.ideal_dot(b), Point::from(a).ideal_dot(Point::from(b)));\n```"
+);
 
 #[cfg(feature = "pga3d")]
 mod pga3d_extras {
@@ -269,31 +301,6 @@ mod pga3d_extras {
             self.ideal_norm_squared().sqrt()
         }
 
-        /// The squared ideal norm `x² + y² + z²`: a squared length, without the square root.
-        ///
-        /// ```
-        /// use gax::pga3d::Point;
-        /// assert_eq!(Point::direction(2.0, 3.0, 6.0).ideal_norm_squared(), 49.0);
-        /// ```
-        #[inline]
-        pub fn ideal_norm_squared(self) -> T {
-            self.ideal_dot(self)
-        }
-
-        /// The ideal inner product `x x' + y y' + z z'`: the dot product of two directions,
-        /// which the metric's inner product (`a | b`, zero for directions) cannot give.
-        ///
-        /// ```
-        /// use gax::pga3d::Point;
-        /// let (a, b) = (Point::<(), f64>::direction(1.0, 2.0, 2.0), Point::direction(2.0, 0.0, -1.0));
-        /// assert_eq!(a.ideal_dot(b), 0.0);
-        /// assert_eq!((a | b).s(), 0.0); // as for any two directions
-        /// ```
-        #[inline]
-        pub fn ideal_dot(self, other: Self) -> T {
-            self.e032() * other.e032() + self.e013() * other.e013() + self.e021() * other.e021()
-        }
-
         /// The distance between this point and `q`, both finite (of any non-zero weight, either
         /// orientation): the ideal norm of the difference of their positions.
         ///
@@ -309,6 +316,30 @@ mod pga3d_extras {
     }
 
     impl<T: Real, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The box around points: its least and its greatest corner, the points of weight one
+        /// with the least and the greatest of each coordinate, or `None` for no points. The
+        /// points may have any weight but zero (a direction is nowhere); a coordinate that is
+        /// NaN is skipped, as `f64::min` skips it.
+        ///
+        /// ```
+        /// use gax::pga3d::Point;
+        /// let points = [Point::xyz(1.0, 5.0, 0.0), Point::xyz(-2.0, 3.0, 4.0), Point::new(6.0, 8.0, 2.0, 2.0)];
+        /// let [low, high] = Point::bounding_box(points).unwrap();
+        /// assert_eq!((low, high), (Point::xyz(-2.0, 3.0, 0.0), Point::xyz(3.0, 5.0, 4.0)));
+        /// assert_eq!(low.lerp(high, 0.5), Point::xyz(0.5, 4.0, 2.0)); // the box's centre
+        /// assert_eq!(Point::<(), f64>::bounding_box([]), None);
+        /// ```
+        pub fn bounding_box(points: impl IntoIterator<Item = Self>) -> Option<[Self; 2]> {
+            let mut points = points.into_iter().map(Self::unitized);
+            let first = points.next()?;
+            Some(points.fold([first, first], |[low, high], p| {
+                [
+                    Self::from_coeffs(core::array::from_fn(|i| low.c[i].min(p.c[i]))),
+                    Self::from_coeffs(core::array::from_fn(|i| high.c[i].max(p.c[i]))),
+                ]
+            }))
+        }
+
         /// The centroid of points: their sum, unitized. For points of weight one it is their
         /// mean; for other weights the centre of mass, each point counted by its weight (a
         /// direction among them shifts the result by its share). With no points, or weights
@@ -334,6 +365,31 @@ mod pga3d_extras {
     }
 
     impl<T: crate::Coef, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The squared ideal norm `x² + y² + z²`: a squared length, without the square root.
+        ///
+        /// ```
+        /// use gax::pga3d::Point;
+        /// assert_eq!(Point::direction(2.0, 3.0, 6.0).ideal_norm_squared(), 49.0);
+        /// ```
+        #[inline]
+        pub fn ideal_norm_squared(self) -> T {
+            self.ideal_dot(self)
+        }
+
+        /// The ideal inner product `x x' + y y' + z z'`: the dot product of two directions,
+        /// which the metric's inner product (`a | b`, zero for directions) cannot give.
+        ///
+        /// ```
+        /// use gax::pga3d::Point;
+        /// let (a, b) = (Point::<(), f64>::direction(1.0, 2.0, 2.0), Point::direction(2.0, 0.0, -1.0));
+        /// assert_eq!(a.ideal_dot(b), 0.0);
+        /// assert_eq!((a | b).s(), 0.0); // as for any two directions
+        /// ```
+        #[inline]
+        pub fn ideal_dot(self, other: Self) -> T {
+            self.e032() * other.e032() + self.e013() * other.e013() + self.e021() * other.e021()
+        }
+
         /// The affine combination `(1 − t) p + t q`: for two points of weight one the point of
         /// weight one a fraction `t` of the way from this one to `q` (the midpoint at
         /// `t = 0.5`, beyond `q` for `t > 1`), for two directions the direction between them.
@@ -1126,30 +1182,6 @@ mod pga2d_extras {
             self.ideal_norm_squared().sqrt()
         }
 
-        /// The squared ideal norm `x² + y²`: a squared length, without the square root.
-        ///
-        /// ```
-        /// use gax::pga2d::Point;
-        /// assert_eq!(Point::direction(3.0, 4.0).ideal_norm_squared(), 25.0);
-        /// ```
-        #[inline]
-        pub fn ideal_norm_squared(self) -> T {
-            self.ideal_dot(self)
-        }
-
-        /// The ideal inner product `x x' + y y'`: the dot product of two directions, which the
-        /// metric's inner product (`a | b`, zero for directions) cannot give.
-        ///
-        /// ```
-        /// use gax::pga2d::Point;
-        /// let (a, b) = (Point::<(), f64>::direction(3.0, 4.0), Point::direction(1.0, 2.0));
-        /// assert_eq!(a.ideal_dot(b), 11.0);
-        /// ```
-        #[inline]
-        pub fn ideal_dot(self, other: Self) -> T {
-            self.e20() * other.e20() + self.e01() * other.e01()
-        }
-
         /// The distance between this point and `q`, both finite (of any non-zero weight, either
         /// orientation): the ideal norm of the difference of their positions.
         ///
@@ -1167,6 +1199,30 @@ mod pga2d_extras {
     // Twists: in PGA2D bivectors, the blades of points, extrinsic (ADR-051): a turn about a
     // pivot, where a position is intrinsic. Named `Twist`.
     impl<T: Real, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The box around points: its least and its greatest corner, the points of weight one
+        /// with the least and the greatest of each coordinate, or `None` for no points. The
+        /// points may have any weight but zero (a direction is nowhere); a coordinate that is
+        /// NaN is skipped, as `f64::min` skips it.
+        ///
+        /// ```
+        /// use gax::pga2d::Point;
+        /// let points = [Point::xy(1.0, 5.0), Point::xy(-2.0, 3.0), Point::new(6.0, 8.0, 2.0)];
+        /// let [low, high] = Point::bounding_box(points).unwrap();
+        /// assert_eq!((low, high), (Point::xy(-2.0, 3.0), Point::xy(3.0, 5.0)));
+        /// assert_eq!(low.lerp(high, 0.5), Point::xy(0.5, 4.0)); // the box's centre
+        /// assert_eq!(Point::<(), f64>::bounding_box([]), None);
+        /// ```
+        pub fn bounding_box(points: impl IntoIterator<Item = Self>) -> Option<[Self; 2]> {
+            let mut points = points.into_iter().map(Self::unitized);
+            let first = points.next()?;
+            Some(points.fold([first, first], |[low, high], p| {
+                [
+                    Self::from_coeffs(core::array::from_fn(|i| low.c[i].min(p.c[i]))),
+                    Self::from_coeffs(core::array::from_fn(|i| high.c[i].max(p.c[i]))),
+                ]
+            }))
+        }
+
         /// The centroid of points: their sum, unitized. For points of weight one it is their
         /// mean; for other weights the centre of mass, each point counted by its weight (a
         /// direction among them shifts the result by its share). With no points, or weights
@@ -1192,6 +1248,30 @@ mod pga2d_extras {
     }
 
     impl<T: crate::Coef, O: crate::Orientation> oriented::Point<(), T, O> {
+        /// The squared ideal norm `x² + y²`: a squared length, without the square root.
+        ///
+        /// ```
+        /// use gax::pga2d::Point;
+        /// assert_eq!(Point::direction(3.0, 4.0).ideal_norm_squared(), 25.0);
+        /// ```
+        #[inline]
+        pub fn ideal_norm_squared(self) -> T {
+            self.ideal_dot(self)
+        }
+
+        /// The ideal inner product `x x' + y y'`: the dot product of two directions, which the
+        /// metric's inner product (`a | b`, zero for directions) cannot give.
+        ///
+        /// ```
+        /// use gax::pga2d::Point;
+        /// let (a, b) = (Point::<(), f64>::direction(3.0, 4.0), Point::direction(1.0, 2.0));
+        /// assert_eq!(a.ideal_dot(b), 11.0);
+        /// ```
+        #[inline]
+        pub fn ideal_dot(self, other: Self) -> T {
+            self.e20() * other.e20() + self.e01() * other.e01()
+        }
+
         /// The affine combination `(1 − t) p + t q`: for two points of weight one the point of
         /// weight one a fraction `t` of the way from this one to `q` (the midpoint at
         /// `t = 0.5`, beyond `q` for `t > 1`), for two directions the direction between them.
@@ -2190,8 +2270,141 @@ mod sta2d_extras {
     }
 }
 
+// The spatial part of a spacetime vector as a vector of space (Phase 16): the blades `e1, e2,
+// e3` kept by name, the left inverse of the inclusion of ADR-057 on vectors.
+#[cfg(any(
+    all(feature = "sta", feature = "vga3d"),
+    all(feature = "sta2d", feature = "vga2d")
+))]
+macro_rules! spatial_vector {
+    ($sta:ident, $vga:ident, [$($e:ident),+], $doc:literal) => {
+        impl<T: crate::Coef, O: crate::Orientation> crate::$sta::oriented::Vector<(), T, O> {
+            /// The spatial part of this spacetime vector as a vector of space: its blades but
+            /// `e4`, what the observer `e4` reads as a place (of an event) or a momentum (of an
+            /// energy-momentum). The left inverse of the inclusion of space's vectors
+            /// (`from_subalgebra`, ADR-057), which keeps a vector's blades, and so its
+            /// orientation is kept; not the relative vector of the spacetime split, a bivector
+            /// `v ^ e4`.
+            ///
+            #[doc = $doc]
+            #[inline]
+            pub fn spatial_vector(self) -> crate::$vga::oriented::Vector<(), T, O> {
+                crate::Extensor::from_coeffs([$(self.$e()),+])
+            }
+        }
+    };
+}
+#[cfg(all(feature = "sta", feature = "vga3d"))]
+spatial_vector!(
+    sta,
+    vga3d,
+    [e1, e2, e3],
+    "```\nuse gax::{sta, vga3d};\nlet event = sta::Vector::<(), f64>::new(1.0, 2.0, 3.0, 7.0);\nassert_eq!(event.spatial_vector(), vga3d::Vector::new(1.0, 2.0, 3.0));\nlet v = vga3d::Vector::<(), f64>::new(0.5, -1.0, 2.0);\nassert_eq!(sta::Vector::from_subalgebra(v).spatial_vector(), v);\n```"
+);
+#[cfg(all(feature = "sta2d", feature = "vga2d"))]
+spatial_vector!(
+    sta2d,
+    vga2d,
+    [e1, e2],
+    "```\nuse gax::{sta2d, vga2d};\nlet event = sta2d::Vector::<(), f64>::new(1.0, 2.0, 7.0);\nassert_eq!(event.spatial_vector(), vga2d::Vector::new(1.0, 2.0));\nlet v = vga2d::Vector::<(), f64>::new(0.5, -1.0);\n// The inclusion lands in the part `Spatial`, which converts to its kind.\nlet included = sta2d::Vector::from(sta2d::Spatial::from_subalgebra(v));\nassert_eq!(included.spatial_vector(), v);\n```"
+);
+
 #[cfg(test)]
 mod tests {
+    /// What is a polynomial asks `Coef` only, and is exact over the prime field:
+    /// `norm_squared` is the scalar part of `x ~x`, the ideal norm squared the ideal dot of a
+    /// point with itself, a `Direction`'s the point's.
+    #[cfg(all(feature = "pga3d", feature = "pga2d"))]
+    #[test]
+    fn the_squared_norms_are_exact_over_the_prime_field() {
+        use crate::fp::Fp;
+        use crate::{Coef, pga2d, pga3d};
+        let mut seed = 0x0123_4567_89ab_cdefu64;
+        let mut next = move || {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            Fp::new(seed >> 3)
+        };
+        for _ in 0..20 {
+            let m = pga3d::Motor::<(), Fp>::from_coeffs(core::array::from_fn(|_| next()));
+            assert_eq!(m.norm_squared(), (m * m.reverse()).c[0]);
+            let l = pga3d::Line::<(), Fp>::from_coeffs(core::array::from_fn(|_| next()));
+            assert_eq!(l.norm_squared(), (l * l.reverse()).c[0]);
+            let p = pga3d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next()));
+            let q = pga3d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next()));
+            let (dp, dq) = (p.cast::<pga3d::Direction>(), q.cast::<pga3d::Direction>());
+            assert_eq!(p.ideal_norm_squared(), p.ideal_dot(p));
+            assert_eq!(dp.ideal_dot(dq), p.ideal_dot(q));
+            assert_eq!(dp.ideal_norm_squared(), p.ideal_norm_squared());
+            // The ideal dot is the inner product of the planes through the origin the
+            // directions are normal to (their duals up to orientation).
+            let plane = |d: pga3d::Point<(), Fp>| {
+                pga3d::Plane::new(d.e032(), d.e013(), d.e021(), Fp::zero())
+            };
+            assert_eq!(p.ideal_dot(q), (plane(p) | plane(q)).s());
+            let p = pga2d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next()));
+            let q = pga2d::Point::<(), Fp>::from_coeffs(core::array::from_fn(|_| next()));
+            let (dp, dq) = (p.cast::<pga2d::Direction>(), q.cast::<pga2d::Direction>());
+            assert_eq!(dp.ideal_dot(dq), p.ideal_dot(q));
+            assert_eq!(dp.ideal_norm_squared(), p.ideal_norm_squared());
+            let line = |d: pga2d::Point<(), Fp>| pga2d::Line::new(d.e20(), d.e01(), Fp::zero());
+            assert_eq!(p.ideal_dot(q), (line(p) | line(q)).s());
+        }
+    }
+
+    /// The bounding box holds every point, each side through one of them, whatever the
+    /// points' weights; for either orientation.
+    #[cfg(all(feature = "pga3d", feature = "pga2d"))]
+    #[test]
+    #[allow(clippy::float_cmp)] // minima and maxima of the same numbers
+    fn the_bounding_box_holds_its_points() {
+        use crate::{pga2d, pga3d};
+        let mut seed = 0x0bad_5eed_0000_0001u64;
+        let mut next = move || {
+            seed = seed
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 11) as f64 / (1u64 << 53) as f64 * 4.0 - 2.0
+        };
+        let points: [pga3d::Point; 40] = core::array::from_fn(|k| {
+            pga3d::Point::xyz(next(), next(), next()).gp(if k % 3 == 0 { -2.5 } else { 1.0 })
+        });
+        let [low, high] = pga3d::Point::bounding_box(points.iter().copied()).unwrap();
+        assert_eq!((low.e123(), high.e123()), (1.0, 1.0));
+        let (low, high) = (low.to_euclidean(), high.to_euclidean());
+        for k in 0..3 {
+            let coordinates = points.iter().map(|p| p.to_euclidean()[k]);
+            assert!(coordinates.clone().all(|x| low[k] <= x && x <= high[k]));
+            assert!(
+                coordinates.clone().any(|x| x == low[k])
+                    && coordinates.clone().any(|x| x == high[k])
+            );
+        }
+        let meets = points
+            .iter()
+            .map(|p| p.with_orientation::<crate::Extrinsic>());
+        let [a, b] = pga3d::extrinsic::Point::bounding_box(meets).unwrap();
+        assert_eq!((a.to_euclidean(), b.to_euclidean()), (low, high));
+        assert_eq!(
+            pga3d::Point::bounding_box([points[0]]),
+            Some([points[0].unitized(); 2])
+        );
+
+        let flat: [pga2d::Point; 40] = core::array::from_fn(|_| pga2d::Point::xy(next(), next()));
+        let [low, high] = pga2d::Point::bounding_box(flat.iter().copied()).unwrap();
+        let (low, high) = (low.to_euclidean(), high.to_euclidean());
+        for k in 0..2 {
+            let coordinates = flat.iter().map(|p| p.to_euclidean()[k]);
+            assert!(coordinates.clone().all(|x| low[k] <= x && x <= high[k]));
+            assert!(
+                coordinates.clone().any(|x| x == low[k])
+                    && coordinates.clone().any(|x| x == high[k])
+            );
+        }
+        assert_eq!(pga2d::Point::<(), f64>::bounding_box([]), None);
+    }
+
     /// `lerp` exactly, over the prime field: the affine combination, on the line through the
     /// two points, its weight the combination of theirs.
     #[cfg(all(feature = "pga3d", feature = "pga2d"))]

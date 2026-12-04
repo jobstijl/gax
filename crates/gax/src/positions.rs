@@ -256,8 +256,7 @@ macro_rules! antivector_model {
             impl<T: Coef> crate::dec::Distance for $P<(), T> {
                 #[inline]
                 fn distance_squared(a: &Self, b: &Self) -> T {
-                    let d = *a - *b;
-                    d.c.iter().fold(T::zero(), |sum, &x| sum + x * x)
+                    (*a - *b).norm_squared()
                 }
             }
         };
@@ -289,22 +288,11 @@ macro_rules! distance {
     };
 }
 
-distance!(vga2d, "vga2d", Vector, |a, b| {
-    let d = *a - *b;
-    d.c[0] * d.c[0] + d.c[1] * d.c[1]
-});
-distance!(vga3d, "vga3d", Vector, |a, b| {
-    let d = *a - *b;
-    d.c[0] * d.c[0] + d.c[1] * d.c[1] + d.c[2] * d.c[2]
-});
-distance!(pga2d, "pga2d", Point, |a, b| {
-    let d = *a - *b; // a direction: its weight is zero
-    d.c[0] * d.c[0] + d.c[1] * d.c[1]
-});
-distance!(pga3d, "pga3d", Point, |a, b| {
-    let d = *a - *b;
-    d.c[0] * d.c[0] + d.c[1] * d.c[1] + d.c[2] * d.c[2]
-});
+distance!(vga2d, "vga2d", Vector, |a, b| (*a - *b).norm_squared());
+distance!(vga3d, "vga3d", Vector, |a, b| (*a - *b).norm_squared());
+// A direction: its weight is zero.
+distance!(pga2d, "pga2d", Point, |a, b| (*a - *b).ideal_norm_squared());
+distance!(pga3d, "pga3d", Point, |a, b| (*a - *b).ideal_norm_squared());
 distance!(cga2d, "cga2d", Vector, |a, b| {
     let s = a.scalar_product(*b).c[0];
     -(s + s)
