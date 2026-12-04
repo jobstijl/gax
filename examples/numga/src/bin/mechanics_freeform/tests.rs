@@ -273,7 +273,7 @@ fn the_forces_are_the_tape_s_gradient_of_the_energy() {
     // No clamp and no load: the potential is the elastic energy.
     let n = queries.len();
     let (energy, forces) = body.potential(&state, &vec![0.0; n], &vec![Vector::zero(); n]);
-    let (taped, slope) = gax::tape::field_gradient(|x| elastic_energy(&body, x), &state);
+    let (taped, slope) = gax::field::gradient(|x| elastic_energy(&body, x), &state);
     assert!(
         (energy - taped).abs() <= 1e-13 * energy.abs(),
         "{energy} {taped}"

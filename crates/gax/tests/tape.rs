@@ -106,13 +106,15 @@ fn fields_exactly() {
     let mut rng = FieldRng(0xf1e1d);
     let x: Field<Plane<(), Fp>> = Field::from_fn(5, |_| rng.value());
     let v: Field<Plane<(), Fp>> = Field::from_fn(5, |_| rng.value());
-    let (value, slope, curvature) = field::hessian(bending, &x);
-    assert_eq!(tape::field_gradient(bending, &x), (value, slope.clone()));
+    let (value, slope, curvature) = field::hessian_forward(bending, &x);
+    assert_eq!(field::gradient(bending, &x), (value, slope.clone()));
+    // The Hessian by columns on the tape: the same map, cell for cell.
     assert_eq!(
-        tape::try_field_gradient(bending, &x),
-        Ok((value, slope.clone()))
+        field::hessian(bending, &x),
+        (value, slope.clone(), curvature.clone())
     );
-    let (e, g, hv) = tape::field_hvp(bending, &x, &v);
+    assert_eq!(field::try_gradient(bending, &x), Ok((value, slope.clone())));
+    let (e, g, hv) = field::hvp(bending, &x, &v);
     assert_eq!((e, &g), (value, &slope));
     let mut want = [[Fp::zero(); 4]; 5];
     for (i, j, cell) in curvature.couplings() {
@@ -128,8 +130,121 @@ fn fields_exactly() {
     }
     // No sites: the value, and nothing else.
     let none = Field::<Plane<(), f64>>::new(Vec::new());
-    let (e, g) = tape::field_gradient(|_: &Field<_>| Var::from(2.5), &none);
+    let (e, g) = field::gradient(|_: &Field<_>| Var::from(2.5), &none);
     assert_eq!((e, g.len()), (2.5, 0));
+    let (e, g, h) = field::hessian(|_: &Field<_>| Var::from(Dual::from(2.5)), &none);
+    assert_eq!((e, g.len(), h.couplings_len()), (2.5, 0, 0));
+}
+
+/// Through a sparse direct solve whose cells are zero at this field and not nearby: the
+/// factorization skips exact zeros, and a recorded number that is zero is not one (as a jet
+/// with a zero value and a derivative is not). The tape's gradient and Hessian are the
+/// forward ones.
+#[test]
+fn through_a_solver_that_skips_zeros() {
+    use gax::field::SparseMap;
+    /// `Σ y` for `A(x) y = 1`, `A` a chain's map with the couplings `x_i · x_{i + 1}`.
+    fn settled<T: Real>(x: &Field<Plane<(), T>>) -> T {
+        let n = x.len();
+        let cell = |v: T| Scalar::new(v) * Scalar::slot();
+        let mut triples = Vec::new();
+        for i in 0..n {
+            let own = T::from_f64(3.0) + x.site(i).c[1] * x.site(i).c[1];
+            triples.push((i, i, cell(own)));
+            if i + 1 < n {
+                let coupling = x.site(i).c[0] * x.site(i + 1).c[0];
+                triples.push((i, i + 1, cell(coupling)));
+                triples.push((i + 1, i, cell(coupling)));
+            }
+        }
+        let map = SparseMap::from_triples(triples, (n, n));
+        let ones = Field::from_fn(n, |_| Scalar::new(T::one()));
+        let y = map.solve_direct(&ones);
+        y.iter().fold(T::zero(), |sum, y| sum + y.s())
+    }
+    // Every other site's first coefficient is zero: every coupling is zero here.
+    let x: Field<Plane> = Field::from_fn(6, |i| {
+        let first = if i % 2 == 0 { 0.0 } else { number(i) };
+        Plane::new(first, number(7 * i + 1), number(7 * i + 2), 0.5)
+    });
+    let (value, slope) = field::gradient(settled, &x);
+    let (v2, forward) = field::gradient_forward(settled, &x);
+    assert!((value - v2).abs() <= 1e-14);
+    let size = forward
+        .iter()
+        .flat_map(|g| g.c[0])
+        .fold(0.0f64, |m, c| m.max(c.abs()));
+    assert!(size > 1e-3);
+    for (a, b) in slope.iter().zip(forward.iter()) {
+        assert!(
+            a.c[0]
+                .iter()
+                .zip(b.c[0])
+                .all(|(p, q)| (p - q).abs() <= 1e-13 * size)
+        );
+    }
+    let (_, _, curvature) = field::hessian(settled, &x);
+    let (_, _, second) = field::hessian_forward(settled, &x);
+    assert_eq!(curvature.couplings_len(), second.couplings_len());
+    for ((_, _, cell), (_, _, want)) in curvature.couplings().zip(second.couplings()) {
+        for (row, wanted) in cell.c[0].iter().zip(want.c[0]) {
+            assert!(row.iter().zip(wanted).all(|(p, q)| (p - q).abs() <= 1e-12));
+        }
+    }
+}
+
+/// In floats the Hessian by columns is the forward one within rounding, with its blocks, and
+/// symmetric to the last bit.
+#[test]
+fn the_hessian_by_columns_in_floats() {
+    let x: Field<Plane> = Field::from_fn(6, |i| {
+        Plane::new(
+            number(4 * i),
+            number(4 * i + 1),
+            number(4 * i + 2),
+            number(4 * i + 3),
+        )
+    });
+    let (value, slope, curvature) = field::hessian(bending, &x);
+    let (v2, g2, forward) = field::hessian_forward(bending, &x);
+    assert!((value - v2).abs() <= 1e-14 * v2.abs());
+    let size = g2
+        .iter()
+        .flat_map(|g| g.c[0])
+        .fold(0.0f64, |m, c| m.max(c.abs()));
+    for (a, b) in slope.iter().zip(g2.iter()) {
+        assert!(
+            a.c[0]
+                .iter()
+                .zip(b.c[0])
+                .all(|(p, q)| (p - q).abs() <= 1e-13 * size)
+        );
+    }
+    assert_eq!(curvature.couplings_len(), forward.couplings_len());
+    let largest = forward
+        .couplings()
+        .flat_map(|(_, _, cell)| cell.c[0].into_iter().flatten())
+        .fold(0.0f64, |m, c| m.max(c.abs()));
+    for ((i, j, cell), (i2, j2, want)) in curvature.couplings().zip(forward.couplings()) {
+        assert_eq!((i, j), (i2, j2));
+        for (row, wanted) in cell.c[0].iter().zip(want.c[0]) {
+            assert!(
+                row.iter()
+                    .zip(wanted)
+                    .all(|(p, q)| (p - q).abs() <= 1e-13 * largest)
+            );
+        }
+        let mirror = curvature
+            .couplings()
+            .find(|&(r, c, _)| (r, c) == (j, i))
+            .expect("the transposed block")
+            .2;
+        for a in 0..4 {
+            for b in 0..4 {
+                assert_eq!(cell.c[0][a][b].to_bits(), mirror.c[0][b][a].to_bits());
+            }
+        }
+    }
 }
 
 /// A misfit through `exp`, sandwiches and a distance (a square root).

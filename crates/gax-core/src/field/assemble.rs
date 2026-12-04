@@ -125,7 +125,8 @@ fn form_map<X: Extensor>(
 /// Each term is evaluated once, on jets along the coefficients of its own sites only
 /// ([`TermJet`], `N · A::N` derivatives), and its derivatives are added at its sites: the cost
 /// is that of the function with `1 + N · A::N` numbers per coefficient, whatever the number
-/// of sites, where [`gradient`](super::gradient) evaluates the whole function once per site.
+/// of sites, where [`gradient`](super::gradient) records the whole function on a tape and
+/// [`gradient_forward`](super::gradient_forward) evaluates it once per site.
 /// The terms are evaluated in order and summed in order. A term may read a site twice (its
 /// derivatives add), and sites no term reads have a zero gradient.
 ///
@@ -189,7 +190,8 @@ where
 ///
 /// Each term is evaluated once, on jets of jets along the coefficients of its own sites
 /// ([`TermJet2`], `(1 + N · A::N)²` numbers per coefficient), where
-/// [`hessian`](super::hessian) evaluates the whole function for every pair of sites. A term
+/// [`hessian`](super::hessian) evaluates the whole function for every coefficient of the
+/// field and [`hessian_forward`](super::hessian_forward) for every pair of sites. A term
 /// of more than [`HESSIAN_TERM_MAX`] directions is refused when compiled:
 /// [`hessian_of_sum_by_columns`] takes it.
 ///

@@ -198,8 +198,8 @@ fn field_derivatives_against_numga() {
     let w = fixture("weights");
     let pulls = vectors(&fixture("loads"));
     let rest = Field::<V>::zeros(4);
-    let (_, g) = gax::field::gradient(|x| string_energy(x, &w, &pulls), &rest);
-    let (_, g2, h) = gax::field::hessian(|x| string_energy(x, &w, &pulls), &rest);
+    let (_, g) = gax::field::gradient_forward(|x| string_energy(x, &w, &pulls), &rest);
+    let (_, g2, h) = gax::field::hessian_forward(|x| string_energy(x, &w, &pulls), &rest);
     let want = fixture("gradient");
     for (i, form) in g.sites().iter().enumerate() {
         for k in 0..3 {

@@ -24,10 +24,12 @@
 //!   pencil).
 //! * **Batch kernels** (feature `batch`): `SparseMap::packed` lays the cells out for SIMD
 //!   once, so that a map applied many times (a stiffness inside an iteration) runs on lanes.
-//! * **Derivatives** with respect to a whole field: [`gradient`] and [`hessian`] for any scalar
-//!   function of a field; for a sum of local terms (springs, triangles), [`gradient_of_sum`],
-//!   [`hessian_of_sum`] and [`jacobian_of_terms`] differentiate each term over its own sites
-//!   and assemble, at a cost that does not grow with the field.
+//! * **Derivatives** with respect to a whole field: [`gradient`], [`hessian`] and [`hvp`] for
+//!   any scalar function of a field, in reverse mode on a tape ([`gradient_forward`] and
+//!   [`hessian_forward`] on jets, for a few sites or another coefficient type); for a sum of
+//!   local terms (springs, triangles), [`gradient_of_sum`], [`hessian_of_sum`] and
+//!   [`jacobian_of_terms`] differentiate each term over its own sites and assemble, at a cost
+//!   that does not grow with the field.
 //!
 //! ```
 //! use gax::field::{Field, SparseMap};
@@ -61,7 +63,7 @@ pub use assemble::{
     hessian_of_sum_by_columns, jacobian_of_terms,
 };
 pub use block::{BlockLu, BlockMap};
-pub use derivative::{gradient, hessian};
+pub use derivative::{gradient, gradient_forward, hessian, hessian_forward, hvp, try_gradient};
 pub use direct::{Singular, SparseLu};
 #[cfg(feature = "batch")]
 pub use packed::PackedSparseMap;

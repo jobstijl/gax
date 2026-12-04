@@ -3,10 +3,12 @@
 //! of Phase 15, and the timings of docs/performance.md, "Derivatives of many inputs".
 //!
 //! The rows: the value in `f64`; `forward`, jets carrying one derivative per input
-//! (`gax::jet`, and `gax::field::gradient` and `hessian` on the chain); `assembled`, the sum of
-//! local terms differentiated term by term (`gax::field::gradient_of_sum`, `hessian_of_sum`);
-//! `tape`, reverse mode (`gax::tape`), with its Hessian on a step forward over reverse
-//! (`tape_hvp`) and reverse over forward (`tape_hvp_jets`, jets inside the tape).
+//! (`gax::jet`, and `gax::field::gradient_forward` and `hessian_forward` on the chain);
+//! `assembled`, the sum of local terms differentiated term by term
+//! (`gax::field::gradient_of_sum`, `hessian_of_sum`); `tape`, reverse mode (`gax::tape`, and
+//! `gax::field::gradient`, `hvp` and `hessian` on the chain), with its Hessian on a step
+//! forward over reverse (`tape_hvp`) and reverse over forward (`tape_hvp_jets`, jets inside
+//! the tape), and the whole Hessian by such columns (`tape_hessian`).
 //!
 //! Two functions, each with every method in this one binary:
 //!
@@ -238,7 +240,7 @@ fn chains(c: &mut Criterion) {
         let beads = chain(n);
         let step = Field::from_fn(n, |i| Vector::new(number(i), number(2 * i), number(3 * i)));
         let (springs, weights) = terms(n);
-        tape::field_gradient(energy, &beads);
+        gax::field::gradient(energy, &beads);
         let used = tape::usage::<f64>();
         eprintln!(
             "chain/{n}: the tape records {} operations, {} bytes",
@@ -247,8 +249,8 @@ fn chains(c: &mut Criterion) {
         group.bench_function(BenchmarkId::new("energy", n), |b| {
             b.iter(|| energy(black_box(&beads)));
         });
-        group.bench_function(BenchmarkId::new("field_gradient", n), |b| {
-            b.iter(|| gax::field::gradient(energy, black_box(&beads)));
+        group.bench_function(BenchmarkId::new("forward_gradient", n), |b| {
+            b.iter(|| gax::field::gradient_forward(energy, black_box(&beads)));
         });
         group.bench_function(BenchmarkId::new("assembled_gradient", n), |b| {
             b.iter(|| {
@@ -273,23 +275,26 @@ fn chains(c: &mut Criterion) {
             });
         });
         group.bench_function(BenchmarkId::new("tape_gradient", n), |b| {
-            b.iter(|| tape::field_gradient(energy, black_box(&beads)));
+            b.iter(|| gax::field::gradient(energy, black_box(&beads)));
         });
         group.bench_function(BenchmarkId::new("tape_hvp", n), |b| {
-            b.iter(|| tape::field_hvp(energy, black_box(&beads), &step));
+            b.iter(|| gax::field::hvp(energy, black_box(&beads), &step));
         });
     }
     group.finish();
-    // The general Hessian takes `n (n + 1) / 2` evaluations on jets of jets: seconds at 512
-    // sites, so a few samples.
+    // The general Hessians: forward, `n (n + 1) / 2` evaluations on jets of jets, seconds at
+    // 512 sites; on the tape, a sweep per coefficient of the field. A few samples.
     let mut group = c.benchmark_group("chain");
     group
         .sample_size(10)
         .measurement_time(Duration::from_secs(3));
     for n in [8usize, 32, 128, 512] {
         let beads = chain(n);
-        group.bench_function(BenchmarkId::new("field_hessian", n), |b| {
+        group.bench_function(BenchmarkId::new("tape_hessian", n), |b| {
             b.iter(|| gax::field::hessian(energy, black_box(&beads)));
+        });
+        group.bench_function(BenchmarkId::new("forward_hessian", n), |b| {
+            b.iter(|| gax::field::hessian_forward(energy, black_box(&beads)));
         });
     }
     group.finish();

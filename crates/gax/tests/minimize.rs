@@ -7,7 +7,7 @@
 use gax::field::{self, Field, gradient_of_sum};
 use gax::minimize::{FormOn, Lbfgs, Stop, Variable, by_coefficients};
 use gax::vga3d::Vector;
-use gax::{Extensor, Real, jet, tape};
+use gax::{Extensor, Real, jet};
 
 /// One problem of the fixture: scipy's start, where it ended, and the value there.
 struct Fixture {
@@ -97,7 +97,7 @@ fn valley<T: Real>(x: &Field<Vector<(), T>>) -> T {
 fn a_quadratic_form() {
     let scipy = fixture("quadratic");
     let found = tight().minimize(
-        |x| tape::field_gradient(quadratic, x),
+        |x| field::gradient(quadratic, x),
         vectors(&scipy.start),
         by_coefficients,
     );
@@ -121,7 +121,7 @@ fn a_quadratic_form() {
 fn a_narrow_curved_valley() {
     let scipy = fixture("valley");
     let found = tight().minimize(
-        |x| field::gradient(valley, x),
+        |x| field::gradient_forward(valley, x),
         vectors(&scipy.start),
         by_coefficients,
     );
@@ -408,7 +408,11 @@ fn the_other_stops() {
         ..tight()
     };
     let start = vectors(&fixture("valley").start);
-    let cut = short.minimize(|x| field::gradient(valley, x), start, by_coefficients);
+    let cut = short.minimize(
+        |x| field::gradient_forward(valley, x),
+        start,
+        by_coefficients,
+    );
     assert_eq!((cut.stop, cut.iterations), (Stop::Iterations, 3));
 
     let uphill = Lbfgs::default().minimize(bowl, Vector::new(1.0, 2.0, 3.0), |x, g| {

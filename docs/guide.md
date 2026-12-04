@@ -1287,7 +1287,7 @@ assert_eq!(stiffness.couplings_len(), 100 + 2 * 99); // each bead with itself an
 ```
 
 For a chain of springs the assembled gradient takes 10 to 15 times the energy at every length,
-where `field::gradient` takes 178 times the assembled one at 512 beads. A term of more than
+where the forward `field::gradient_forward` takes 178 times the assembled one at 512 beads. A term of more than
 `HESSIAN_TERM_MAX` (12) directions takes its Hessian with `hessian_of_sum_by_columns`. The
 terms may be given in bands and the bands summed, on threads of the caller's choosing.
 
@@ -1322,10 +1322,47 @@ assert!((value - same).abs() < 1e-12);
 assert!(gradient.approx_eq(&forward, 1e-12));
 ```
 
-`tape::field_gradient` does the same for a function of a whole `Field`, `tape::jacobian` and
-`tape::pullback` for functions with more than one output, and `tape::hvp` gives a Hessian
-applied to a step (forward over reverse: `Var<Dual<T, 1>>`), which is what a Newton–Krylov or a
-trust-region method needs.
+`tape::jacobian` and `tape::pullback` are for functions with more than one output, and
+`tape::hvp` gives a Hessian applied to a step (forward over reverse: `Var<Dual<T, 1>>`), which
+is what a Newton–Krylov or a trust-region method needs.
+
+**A function of a whole field** is the case of many inputs, so there the plain names are the
+tape's (ADR-072): `gax::field::gradient(f, &x)` records `f` once and sweeps back,
+`field::hvp(f, &x, &v)` applies the Hessian to a field of steps, and `field::hessian(f, &x)`
+builds it, one such sweep per coefficient of the field, as a sparse map that is symmetric to
+the last bit. `f` is the same generic function as for jets:
+
+```rust
+use gax::field::{self, Field};
+use gax::pga3d::Point;
+use gax::{ApproxEq, Real};
+
+/// Every pair of beads repels: a coupled function, not a sum over neighbours.
+fn repulsion<T: Real>(x: &Field<Point<(), T>>) -> T {
+    let mut sum = T::zero();
+    for (i, a) in x.iter().enumerate() {
+        for b in x.sites()[..i].iter() {
+            sum = sum + (a - *b).ideal_norm_squared().recip();
+        }
+    }
+    sum
+}
+
+let x: Field<Point> = Field::from_fn(20, |i| Point::xyz(i as f64, (i * i % 7) as f64, 0.0));
+let (energy, force) = field::gradient(repulsion, &x); // one recording, one sweep
+let (same, forward) = field::gradient_forward(repulsion, &x); // twenty evaluations on jets
+assert!((energy - same).abs() < 1e-12);
+assert!(force.iter().zip(forward.iter()).all(|(a, b)| a.approx_eq(&b, 1e-12)));
+let (_, _, curvature) = field::hessian(repulsion, &x);
+assert_eq!(curvature.couplings_len(), 20 * 20);
+```
+
+`field::gradient_forward` and `field::hessian_forward` are the same derivatives on jets, one
+evaluation per site and per pair of sites: for a field of a few sites (fewer than about eight
+for the gradient, sixteen for the Hessian), for coefficient types without a tape (SIMD lanes,
+complex numbers), and inside another derivative on the tape. On the energy of a lattice of 19
+dipoles through its dense solve (38 inputs), the gradient takes 0.39 ms on the tape and 2.7 ms
+forward, the Hessian 22 ms and 79 ms.
 
 Which to take:
 
@@ -1334,7 +1371,7 @@ Which to take:
   goes through memory.
 * a sum of local terms, of any size: `gradient_of_sum` and `hessian_of_sum`.
 * a coupled function of more than about thirty inputs (a solve, a long chain or a loop inside):
-  the tape.
+  the tape, which for a field is `field::gradient` and `field::hessian`.
 
 The tape is per thread and per coefficient type (`f32`, `f64`, `Strict` of them, `Fp`, and
 `Dual` of those), allocated on first use and kept. It is limited in bytes
@@ -1342,7 +1379,9 @@ The tape is per thread and per coefficient type (`f32`, `f64`, `Strict` of them,
 the sweep): a function that overruns it panics with the size it reached, or returns
 `Err(TapeFull)` from the `try_` functions. A `Var` is only valid inside the call that recorded
 it; kept beyond it, its next use panics. Over `Fp` the tape's derivatives of polynomial kernels
-are exact and equal the jets' (law T).
+are exact and equal the jets' (law T). A recorded number is never equal to a constant, even
+where its value is: code that skips exact zeros (a sparse factorization) keeps it, as it keeps
+a jet with a zero value and a derivative.
 
 ### Minimizing
 

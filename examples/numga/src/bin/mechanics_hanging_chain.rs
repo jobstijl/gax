@@ -15,7 +15,7 @@
 //! solve of the curvature against the gradient moves every bead at once: the Newton step.
 //! Minus the gradient read as vectors is the force each bead feels unbalanced, which at rest
 //! vanishes. The port first differentiated the energy as one function of the whole field
-//! (`gax::field::hessian`, a second-order jet along all 62 coordinates): a Newton step took
+//! (`gax::field::hessian_forward`, a second-order jet along all 62 coordinates): a Newton step took
 //! 1.09 ms, and takes 21 µs term by term, 6 µs of it the derivatives. That first form stays as
 //! the tests' reference, with the links made by incidence maps as numga makes them.
 //!
@@ -140,7 +140,7 @@ mod hanging_chain {
 
     /// The springs' stretch energy less the work of the beads' weight, as one function of the
     /// field, the links the field the incidence maps make of the beads and the pins: what
-    /// `gax::field::hessian` differentiated before the energy was given to gax term by term
+    /// `gax::field::hessian_forward` differentiated before the energy was given to gax term by term
     /// (the test `term_by_term_is_the_whole_energy` keeps the two equal).
     #[cfg(test)]
     pub fn energy<T: Real>(beads: &Field<Vector<(), T>>) -> T {
@@ -202,17 +202,18 @@ mod hanging_chain {
     }
 
     /// The force as it was taken before the energy was given term by term:
-    /// `gax::field::gradient` of the whole energy.
+    /// `gax::field::gradient_forward` of the whole energy.
     #[cfg(test)]
     pub fn unbalanced_of_the_whole(beads: &Chain) -> Chain {
-        let (_, gradient) = gax::field::gradient(energy, beads);
+        let (_, gradient) = gax::field::gradient_forward(energy, beads);
         gradient.map(|g| -metric().solve(g))
     }
 
-    /// The Newton step as it was taken before: `gax::field::hessian` of the whole energy.
+    /// The Newton step as it was taken before: `gax::field::hessian_forward` of the whole
+    /// energy.
     #[cfg(test)]
     pub fn newton_of_the_whole(beads: &Chain) -> Chain {
-        let (_, gradient, curvature) = gax::field::hessian(energy, beads);
+        let (_, gradient, curvature) = gax::field::hessian_forward(energy, beads);
         let curvature = curvature.map_cells(|h| metric().solve(h));
         let step = curvature.solve_direct(&gradient.map(|g| metric().solve(g)));
         beads - &step
@@ -441,7 +442,7 @@ mod tests {
     }
 
     /// The energy given to gax term by term is the energy of the whole field: the same force
-    /// and the same Newton step as `gax::field::hessian` takes of the one function, to
+    /// and the same Newton step as `gax::field::hessian_forward` takes of the one function, to
     /// rounding, at the start and on the way.
     #[test]
     fn term_by_term_is_the_whole_energy() {

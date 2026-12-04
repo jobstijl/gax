@@ -12,10 +12,11 @@
 //! with the field, and the lattice's shape minimizes the elastic energy plus that.
 //!
 //! numga relaxes the shape by Newton's method, differentiating the energy twice with the
-//! solve inside it (jax). gax's field derivatives (`gax::field::hessian`) do the same, and the
-//! tests use them, but they evaluate the energy, solve included, once for every pair of sites:
-//! about 60 ms a Newton step, too slow to animate. The animation's Newton steps take the same
-//! derivatives by the chain rule instead, in about 0.6 ms. With the dipoles held fixed the
+//! solve inside it (jax). gax's field derivatives (`gax::field::hessian`, reverse mode with a
+//! sweep for every coordinate) do the same, and the tests use them, but they evaluate the
+//! energy, solve included, once for each of the 38 coordinates: about 22 ms a Newton step
+//! (80 ms on jets, `hessian_forward`), too slow to animate. The animation's Newton steps take
+//! the same derivatives by the chain rule instead, in about 0.6 ms. With the dipoles held fixed the
 //! energy is a sum of terms each of the difference of two sites (a bond, a pair of dipoles),
 //! whose derivatives `gax::jet::hessian` gives and the differences carry to the sites, as
 //! `docs/fields.md` describes. Letting the dipoles readjust

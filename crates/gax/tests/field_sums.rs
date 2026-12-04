@@ -1,6 +1,6 @@
 //! Derivatives of sums of local terms, assembled (`gax::field::gradient_of_sum`,
-//! `hessian_of_sum`, `jacobian_of_terms`; ADR-067): equal to the general `field::gradient` and
-//! `field::hessian`, exactly over the prime field for polynomial energies and within rounding
+//! `hessian_of_sum`, `jacobian_of_terms`; ADR-067): equal to the general `field::gradient_forward`
+//! and `field::hessian_forward`, exactly over the prime field for polynomial energies and within rounding
 //! in floats; terms that read a site twice, empty fields, bands, and the stack of an
 //! unoptimized build.
 
@@ -113,11 +113,11 @@ fn equal_to_the_general_derivatives_exactly() {
     for _ in 0..8 {
         let x = rng.field(6);
         let (value, slope, curvature) =
-            field::hessian(|x: &Field<_>| total(x, &PAIRS, quartic), &x);
+            field::hessian_forward(|x: &Field<_>| total(x, &PAIRS, quartic), &x);
         let (v1, g1) = gradient_of_sum(&PAIRS, |_, [a, b]| quartic(a, b), &x);
         assert_eq!((v1, &g1), (value, &slope));
         assert_eq!(
-            field::gradient(|x: &Field<_>| total(x, &PAIRS, quartic), &x),
+            field::gradient_forward(|x: &Field<_>| total(x, &PAIRS, quartic), &x),
             (value, slope.clone())
         );
         let (v2, g2, h2) = hessian_of_sum(&PAIRS, |_, [a, b]| quartic(a, b), &x);
@@ -155,7 +155,8 @@ fn the_sparsity_is_the_terms() {
 fn equal_to_the_general_derivatives_within_rounding() {
     let x = floats(7);
     let pairs: Vec<[usize; 2]> = (0..6).map(|i| [i, i + 1]).collect();
-    let (value, slope, curvature) = field::hessian(|x: &Field<_>| total(x, &pairs, spring), &x);
+    let (value, slope, curvature) =
+        field::hessian_forward(|x: &Field<_>| total(x, &pairs, spring), &x);
     let (v, g, h) = hessian_of_sum(&pairs, |_, [a, b]| spring(a, b), &x);
     let (vc, gc, hc) = hessian_of_sum_by_columns(&pairs, |_, [a, b]| spring(a, b), &x);
     let (vg, gg) = gradient_of_sum(&pairs, |_, [a, b]| spring(a, b), &x);
@@ -192,7 +193,7 @@ fn a_term_that_reads_a_site_twice() {
     let x = FieldRng(11).field(3);
     let twice = [[0, 0], [1, 1], [2, 2]];
     let dot = |a: Vector<(), _>, b: Vector<(), _>| square(a + b) - square(a) - square(b);
-    let (value, slope, curvature) = field::hessian(doubled, &x);
+    let (value, slope, curvature) = field::hessian_forward(doubled, &x);
     let (v, g, h) = hessian_of_sum(&twice, |_, [a, b]| dot(a, b), &x);
     assert_eq!((v, &g), (value, &slope));
     assert_eq!(dense(&h), dense(&curvature));

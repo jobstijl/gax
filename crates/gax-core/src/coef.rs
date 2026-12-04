@@ -12,6 +12,17 @@ use core::ops::{Add, Div, Mul, Neg, Sub};
 pub trait Elem: Copy + Debug + PartialEq + 'static {}
 impl<X: Copy + Debug + PartialEq + 'static> Elem for X {}
 
+/// A generated kernel as a function of coefficient arrays, with its adjoint: what the tape
+/// records of a call under the statement `adjoint kernels;` (ADR-070, an experiment).
+#[doc(hidden)]
+pub trait AdjointKernel<const I: usize, const O: usize> {
+    /// The kernel: `O` outputs of `I` inputs.
+    fn forward<T: Coef>(x: &[T; I]) -> [T; O];
+    /// `Σ w[o] ∂forward(x)[o]/∂x[i]` for every input `i`: the seeds `w` on the outputs pulled
+    /// back to the inputs.
+    fn adjoint<T: Coef>(x: &[T; I], w: &[T; O]) -> [T; I];
+}
+
 /// A coefficient ring: what the exact operation tables need.
 ///
 /// Implementations must behave like real numbers under `+`, `-`, `*`: the generated code
@@ -28,6 +39,22 @@ pub trait Coef:
     /// The scheme pays for each multiplication with sums, so leave this at 1 for a type whose
     /// sums are not cheap or make its values larger (the tracer's symbolic coefficients).
     const MUL_COST: u32 = 1;
+    /// Whether a kernel generated under the statement `adjoint kernels;` of `algebra!` (an
+    /// experiment: docs/design.md, ADR-070) hands a call on this type to
+    /// [`recorded_call`](Self::recorded_call) as a whole: true for `tape::Var` alone.
+    #[doc(hidden)]
+    const RECORDS_CALLS: bool = false;
+    /// The kernel `K` on its inputs `x`. A type that records calls (`tape::Var`) runs it on
+    /// its plain values and remembers the call as one entry, with `K`'s adjoint to pull back
+    /// through.
+    #[doc(hidden)]
+    #[inline(always)]
+    #[must_use]
+    fn recorded_call<K: AdjointKernel<I, O>, const I: usize, const O: usize>(
+        x: &[Self; I],
+    ) -> [Self; O] {
+        K::forward(x)
+    }
     /// The additive identity.
     fn zero() -> Self;
     /// The multiplicative identity.

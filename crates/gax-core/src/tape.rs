@@ -11,13 +11,15 @@
 //!
 //! * [`gradient`]: of a scalar function of a value of kind `A`, the form `Scalar <- (A,)`
 //!   ([`jet::gradient`](crate::jet::gradient));
-//! * [`field_gradient`]: of a scalar function of a field, a field of forms
-//!   ([`field::gradient`](crate::field::gradient));
+//! * of a scalar function of a field, a field of forms: this is
+//!   [`field::gradient`](crate::field::gradient), the gradient of a field being reverse
+//!   mode by its plain name (ADR-072; [`field::hessian`](crate::field::hessian) and
+//!   [`field::hvp`](crate::field::hvp) are on the tape as well);
 //! * [`jacobian`]: of a function to values of kind `B`, the map `B <- (A,)`, one sweep of the
 //!   tape per coefficient of `B`, and [`pullback`], one linear form on `B` carried back to a
 //!   form on `A` in a single sweep;
-//! * [`hvp`] and [`field_hvp`]: a Hessian applied to a step, forward over reverse (the tape
-//!   records dual numbers);
+//! * [`hvp`]: a Hessian applied to a step, forward over reverse (the tape records dual
+//!   numbers);
 //! * [`gradient_array`]: of a scalar function of `N` loose parameters.
 //!
 //! Which mode to take: forward jets win for a function of one small kind (up to about a
@@ -77,7 +79,7 @@
 
 extern crate std;
 
-use crate::coef::{Coef, Real};
+use crate::coef::{AdjointKernel, Coef, Real};
 use crate::field::Field;
 use crate::fp::Fp;
 use crate::jet::{Dual, IntoScalar};
@@ -97,10 +99,15 @@ pub const DEFAULT_CAPACITY: usize = 1 << 28;
 /// derivative `da` may be infinite, applied by `Slot::chain`.
 const GUARDED: u32 = u32::MAX;
 
+/// In place of a third operand: the entry stands for a whole call of a generated kernel
+/// (ADR-070). Its first operand is the call's number and its second the first of the
+/// call's outputs, which are the entries just before it.
+const CALL: u32 = u32::MAX - 1;
+
 /// The storage behind [`Recorded`]. The module is private, so no other crate can name the
 /// trait that reaches a thread's tape: its entries are written through a raw pointer.
 mod slot {
-    use super::{Coef, DEFAULT_CAPACITY, GUARDED, Vec};
+    use super::{CALL, Coef, DEFAULT_CAPACITY, Vec};
 
     /// One recorded operation: up to three operands, the result's derivative along the first
     /// two, and one along the third (the summand of a multiply-add). An operand that is a
@@ -114,7 +121,7 @@ mod slot {
         pub db: V,
         pub a: u32,
         pub b: u32,
-        /// The third operand, or [`GUARDED`].
+        /// The third operand, or `GUARDED`, or `CALL`.
         pub c: u32,
     }
 
@@ -141,6 +148,16 @@ mod slot {
         }
     }
 
+    /// A call of a generated kernel recorded as one entry: how to pull the outputs' adjoints
+    /// back, and where its inputs' values and numbers are in the tape's side lists.
+    #[derive(Clone, Copy)]
+    pub struct Call<V> {
+        /// `pull(values, operands, first output, adjoints)`.
+        pub pull: fn(&[V], &[u32], usize, &mut [V]),
+        pub at: usize,
+        pub inputs: usize,
+    }
+
     /// The tape of one value type on one thread: the operations of the call in progress.
     pub struct Tape<V> {
         /// Entry 0 is never read; then the inputs, then the operations. While a call records,
@@ -148,6 +165,12 @@ mod slot {
         /// vector's own length follows only in [`Tape::sync`].
         pub nodes: Vec<Node<V>>,
         pub adjoints: Vec<V>,
+        /// The recorded calls of kernels, with the values and the numbers of their inputs.
+        pub calls: Vec<Call<V>>,
+        pub values: Vec<V>,
+        pub operands: Vec<u32>,
+        /// The bytes of the three in the last call.
+        pub last_side: usize,
         pub generation: u32,
         pub active: bool,
         pub full: bool,
@@ -160,6 +183,10 @@ mod slot {
             Tape {
                 nodes: Vec::new(),
                 adjoints: Vec::new(),
+                calls: Vec::new(),
+                values: Vec::new(),
+                operands: Vec::new(),
+                last_side: 0,
                 generation: 1,
                 active: false,
                 full: false,
@@ -171,9 +198,16 @@ mod slot {
         /// The bytes one operation takes: its entry, and its number during a sweep.
         pub const PER_OPERATION: usize = size_of::<Node<V>>() + size_of::<V>();
 
-        /// The most entries the capacity allows.
+        /// The bytes of the recorded calls' side lists.
+        pub fn side(&self) -> usize {
+            self.calls.len() * size_of::<Call<V>>()
+                + self.values.len() * size_of::<V>()
+                + self.operands.len() * size_of::<u32>()
+        }
+
+        /// The most entries the capacity allows, beside the calls recorded so far.
         pub fn most(&self) -> usize {
-            (self.capacity / Self::PER_OPERATION).min(GUARDED as usize - 1)
+            (self.capacity.saturating_sub(self.side()) / Self::PER_OPERATION).min(CALL as usize - 1)
         }
 
         /// Take the entries recorded through the frame into the vector's length.
@@ -213,7 +247,7 @@ mod slot {
         fn magnitude(self) -> Self;
     }
 }
-use slot::{Frame, Node, Slot, Tape};
+use slot::{Call, Frame, Node, Slot, Tape};
 
 #[cold]
 #[inline(never)]
@@ -348,7 +382,12 @@ recorded!(chain_real, Real::abs; f32, f64, Strict<f32>, Strict<f64>, Dual<f32, 1
 recorded!(chain_ring, core::convert::identity; Fp, Dual<Fp, 1>);
 
 /// A number that remembers how it was computed: a coefficient on the tape (see the
-/// [module](self)). `Copy`, 16 bytes in `f64`; equal when the values are.
+/// [module](self)). `Copy`, 16 bytes in `f64`.
+///
+/// Two of them are equal when their values are and they are the same number to the tape:
+/// one entry, or two constants. A recorded number is never equal to a constant, whatever its
+/// value: code that skips exact zeros (a sparse factorization does) must keep a number that
+/// is zero here and not nearby, as it keeps a jet with a zero value and a derivative.
 #[derive(Clone, Copy, Debug)]
 pub struct Var<V> {
     value: V,
@@ -362,7 +401,7 @@ pub struct Var<V> {
 impl<V: PartialEq> PartialEq for Var<V> {
     #[inline(always)]
     fn eq(&self, o: &Self) -> bool {
-        self.value == o.value
+        self.value == o.value && self.index == o.index
     }
 }
 
@@ -506,6 +545,101 @@ impl<V: Recorded> Coef for Var<V> {
     fn vectorize<R>(f: impl FnOnce() -> R) -> R {
         V::vectorize(f)
     }
+    const RECORDS_CALLS: bool = true;
+    /// The kernel on the plain values, and one entry for the call (ADR-070).
+    #[inline]
+    fn recorded_call<K: AdjointKernel<I, O>, const I: usize, const O: usize>(
+        x: &[Self; I],
+    ) -> [Self; O] {
+        let values: [V; I] = core::array::from_fn(|i| x[i].value);
+        let outputs = K::forward::<V>(&values);
+        if x.iter().all(|v| v.index == 0) {
+            return outputs.map(Self::constant);
+        }
+        record_call::<V, K, I, O>(x, &values, outputs)
+    }
+}
+
+/// Record a call of the kernel `K` at the inputs `x` (their `values`), with the `outputs`
+/// it gave: a leaf for each output, then the call's entry, and the inputs' values and
+/// numbers in the side lists.
+#[inline(never)]
+fn record_call<V: Recorded, K: AdjointKernel<I, O>, const I: usize, const O: usize>(
+    x: &[Var<V>; I],
+    values: &[V; I],
+    outputs: [V; O],
+) -> [Var<V>; O] {
+    V::with_tape(|t| {
+        if !t.active
+            || x.iter()
+                .any(|v| v.index != 0 && v.generation != t.generation)
+        {
+            stale();
+        }
+        t.sync();
+        let first = t.nodes.len();
+        let side = size_of::<Call<V>>() + I * (size_of::<V>() + size_of::<u32>());
+        let room = t.capacity.saturating_sub(t.side() + side) / Tape::<V>::PER_OPERATION;
+        if t.full || first + O + 1 > room.min(CALL as usize - 1) {
+            // At the capacity: recording stops, the values stay right.
+            t.full = true;
+            return outputs.map(Var::constant);
+        }
+        let number = t.calls.len() as u32;
+        t.calls.push(Call {
+            pull: pull_call::<V, K, I, O>,
+            at: t.values.len(),
+            inputs: I,
+        });
+        t.values.extend_from_slice(values);
+        t.operands.extend(x.iter().map(|v| v.index));
+        let zero = V::zero();
+        for o in 0..O {
+            let own = (first + o) as u32;
+            t.nodes.push(Node {
+                da: zero,
+                db: zero,
+                a: own,
+                b: own,
+                c: own,
+            });
+        }
+        t.nodes.push(Node {
+            da: zero,
+            db: zero,
+            a: number,
+            b: first as u32,
+            c: CALL,
+        });
+        V::set_len(t.nodes.len() as u32);
+        V::set_frame(t.frame());
+        let generation = t.generation;
+        core::array::from_fn(|o| Var {
+            value: outputs[o],
+            index: (first + o) as u32,
+            generation,
+            here: PhantomData,
+        })
+    })
+}
+
+/// A recorded call swept back: the adjoints of the outputs `first..first + O` through `K`'s
+/// adjoint, added to the adjoints of the inputs (`operands`; 0 is a constant).
+fn pull_call<V: Recorded, K: AdjointKernel<I, O>, const I: usize, const O: usize>(
+    values: &[V],
+    operands: &[u32],
+    first: usize,
+    adjoints: &mut [V],
+) {
+    let x: [V; I] = core::array::from_fn(|i| values[i]);
+    let w: [V; O] = core::array::from_fn(|o| adjoints[first + o]);
+    let back = K::adjoint::<V>(&x, &w);
+    for (i, &operand) in operands[..I].iter().enumerate() {
+        if operand != 0 {
+            let at = &mut adjoints[operand as usize];
+            *at = *at + back[i];
+        }
+    }
 }
 
 impl<V: Recorded + Real> Real for Var<V> {
@@ -634,7 +768,7 @@ pub fn set_capacity<V: Recorded>(bytes: usize) {
 pub fn usage<V: Recorded>() -> Usage {
     V::with_tape(|t| Usage {
         operations: t.last,
-        bytes: t.last * Tape::<V>::PER_OPERATION,
+        bytes: t.last * Tape::<V>::PER_OPERATION + t.last_side,
         capacity: t.capacity,
     })
 }
@@ -648,12 +782,15 @@ pub fn release<V: Recorded>() {
         assert!(!t.active, "gax::tape::release inside a tape derivative");
         t.nodes = Vec::new();
         t.adjoints = Vec::new();
+        t.calls = Vec::new();
+        t.values = Vec::new();
+        t.operands = Vec::new();
     });
 }
 
 /// One call's use of the tape: its inputs are entries `1..=inputs`. Dropped, it clears the
 /// tape and makes every [`Var`] of the call stale.
-struct Session<V: Recorded> {
+pub(crate) struct Session<V: Recorded> {
     inputs: usize,
     generation: u32,
     here: PhantomData<(*const (), V)>,
@@ -661,7 +798,7 @@ struct Session<V: Recorded> {
 
 impl<V: Recorded> Session<V> {
     #[track_caller]
-    fn open(inputs: usize) -> Self {
+    pub(crate) fn open(inputs: usize) -> Self {
         let generation = V::with_tape(|t| {
             assert!(
                 !t.active,
@@ -670,6 +807,9 @@ impl<V: Recorded> Session<V> {
             t.active = true;
             t.full = false;
             t.nodes.clear();
+            t.calls.clear();
+            t.values.clear();
+            t.operands.clear();
             let leaf = Node {
                 da: V::zero(),
                 db: V::zero(),
@@ -701,7 +841,7 @@ impl<V: Recorded> Session<V> {
 
     /// The `k`-th input, at `value`.
     #[inline(always)]
-    fn input(&self, k: usize, value: V) -> Var<V> {
+    pub(crate) fn input(&self, k: usize, value: V) -> Var<V> {
         debug_assert!(k < self.inputs);
         Var {
             value,
@@ -713,7 +853,7 @@ impl<V: Recorded> Session<V> {
 
     /// One sweep back: the derivatives of `Σ weight · output` along the inputs, handed to
     /// `read` in the inputs' order.
-    fn pull<R>(
+    pub(crate) fn pull<R>(
         &self,
         seeds: impl IntoIterator<Item = (Var<V>, V)>,
         read: impl FnOnce(&[V]) -> R,
@@ -757,8 +897,14 @@ impl<V: Recorded> Session<V> {
                     (node.da, node.db) = (node.da.magnitude(), node.db.magnitude());
                 }
                 let (a, b) = (node.a as usize, node.b as usize);
-                if node.c == GUARDED {
-                    adjoints[a] = adjoints[a] + V::chain(w, node.da);
+                if node.c >= CALL {
+                    if node.c == GUARDED {
+                        adjoints[a] = adjoints[a] + V::chain(w, node.da);
+                    } else {
+                        // A kernel's call (ADR-070): its adjoint, on the plain numbers.
+                        let call = t.calls[a];
+                        (call.pull)(&t.values[call.at..], &t.operands[call.at..], b, adjoints);
+                    }
                 } else {
                     adjoints[a] = node.da.mul_add(w, adjoints[a]);
                     adjoints[b] = node.db.mul_add(w, adjoints[b]);
@@ -779,6 +925,16 @@ impl<V: Recorded> Session<V> {
             let mut depth = std::vec![0usize; t.nodes.len()];
             for i in 1 + self.inputs..t.nodes.len() {
                 let node = t.nodes[i];
+                if node.c == CALL {
+                    // A kernel's call counts as one operation on each of its outputs.
+                    let call = t.calls[node.a as usize];
+                    let operands = &t.operands[call.at..call.at + call.inputs];
+                    let deepest = operands.iter().map(|&k| depth[k as usize]).max();
+                    for d in &mut depth[node.b as usize..i] {
+                        *d = 1 + deepest.unwrap_or(0);
+                    }
+                    continue;
+                }
                 let third = if node.c == GUARDED {
                     0
                 } else {
@@ -797,7 +953,11 @@ impl<V: Recorded> Drop for Session<V> {
     fn drop(&mut self) {
         V::with_tape(|t| {
             t.last = (V::len() as usize).saturating_sub(1);
+            t.last_side = t.side();
             t.nodes.clear();
+            t.calls.clear();
+            t.values.clear();
+            t.operands.clear();
             t.generation = t.generation.wrapping_add(1);
             t.active = false;
             V::set_len(0);
@@ -816,12 +976,12 @@ type Row<X> = <<X as Extensor>::Kind as Kind>::Arr<<X as Extensor>::Coef>;
 
 /// A row of first derivatives as the form `Scalar <- (A,)`.
 #[inline]
-fn form<X: Extensor>(row: Row<X>) -> ScalarOf<X, (X::Kind,)> {
+pub(crate) fn form<X: Extensor>(row: Row<X>) -> ScalarOf<X, (X::Kind,)> {
     Extensor::from_coeffs(<<X::Kind as Kind>::Scalar as Kind>::arr_from_fn(|_| row))
 }
 
 #[track_caller]
-fn unwrap<R>(result: Result<R, TapeFull>) -> R {
+pub(crate) fn unwrap<R>(result: Result<R, TapeFull>) -> R {
     match result {
         Ok(r) => r,
         Err(full) => panic!("{full}"),
@@ -945,7 +1105,7 @@ pub fn gradient_array<T: Recorded, const N: usize>(
 }
 
 /// The field `x` as tape values, its coefficients the inputs from `first` on.
-fn field_inputs<X, V>(
+pub(crate) fn field_inputs<X, V>(
     session: &Session<V>,
     x: &Field<X>,
     lift: impl Fn(usize, X::Coef) -> V,
@@ -962,67 +1122,6 @@ where
             session.input(s * size + q, lift(s * size + q, c[q]))
         }))
     })
-}
-
-/// The value of `f` and its gradient with respect to the field `x`, in reverse:
-/// [`field::gradient`](crate::field::gradient)'s call and result (a field of forms
-/// `Scalar <- A`, one per site), from one evaluation of `f` on tape values and one sweep
-/// back, whatever the number of sites, where the forward one evaluates `f` once per site.
-///
-/// ```
-/// use gax::field::Field;
-/// use gax::tape::field_gradient;
-/// use gax::pga3d::Plane;
-/// use gax::Real;
-///
-/// // The squared lengths of the steps between neighbouring sites.
-/// fn bending<T: Real>(x: &Field<Plane<(), T>>) -> T {
-///     x.sites().windows(2).fold(T::zero(), |e, w| e + (w[1] - w[0]).norm_squared())
-/// }
-/// let x = Field::from_fn(3, |i| Plane::<(), f64>::new(i as f64 * i as f64, 0.0, 0.0, 0.0));
-/// let (e, g) = field_gradient(bending, &x);
-/// assert_eq!(e, 1.0 + 9.0);
-/// assert_eq!(g.site(1).c[0][0], 2.0 * 1.0 - 2.0 * 3.0);
-/// ```
-///
-/// # Panics
-/// As [`gradient`]; [`try_field_gradient`] returns a full tape.
-#[allow(clippy::type_complexity)]
-#[track_caller]
-pub fn field_gradient<X, Y>(
-    f: impl FnOnce(&Field<At<X, Var<X::Coef>>>) -> Y,
-    x: &Field<X>,
-) -> (X::Coef, Field<ScalarOf<X, (X::Kind,)>>)
-where
-    X: Extensor<Slots = (), Coef: Recorded>,
-    Y: IntoScalar<Var<X::Coef>>,
-{
-    unwrap(try_field_gradient(f, x))
-}
-
-/// [`field_gradient`], with a function that outgrows the tape reported, not a panic.
-///
-/// # Errors
-/// [`TapeFull`] if `f` records more than the tape's capacity.
-#[allow(clippy::type_complexity)]
-#[track_caller]
-pub fn try_field_gradient<X, Y>(
-    f: impl FnOnce(&Field<At<X, Var<X::Coef>>>) -> Y,
-    x: &Field<X>,
-) -> Result<(X::Coef, Field<ScalarOf<X, (X::Kind,)>>), TapeFull>
-where
-    X: Extensor<Slots = (), Coef: Recorded>,
-    Y: IntoScalar<Var<X::Coef>>,
-{
-    let size = <X::Kind as Kind>::N;
-    let session = Session::open(x.len() * size);
-    let y = f(&field_inputs(&session, x, |_, c| c)).into_scalar();
-    let slopes = session.pull([(y, X::Coef::one())], |adjoints| {
-        Field::from_fn(x.len(), |s| {
-            form::<X>(<X::Kind as Kind>::arr_from_fn(|q| adjoints[s * size + q]))
-        })
-    })?;
-    Ok((y.value, slopes))
 }
 
 /// `(f(x), Df(x))` for a function from values of kind `A` to values of kind `B`, by rows:
@@ -1177,49 +1276,6 @@ where
     (y.value.re, form::<X>(first), form::<X>(second))
 }
 
-/// [`hvp`] for a scalar function of a field: its value, its gradient and its Hessian applied
-/// to the field of steps `v`, both fields of forms `Scalar <- A`
-/// ([`field::hessian`](crate::field::hessian)'s map applied to `v`), at about twice the cost
-/// of [`field_gradient`]. What a Newton–Krylov step needs of a Hessian that is never built.
-///
-/// # Panics
-/// As [`gradient`], and if `v` is not over the sites of `x`.
-#[allow(clippy::type_complexity)]
-#[track_caller]
-pub fn field_hvp<X, Y>(
-    f: impl FnOnce(&Field<At<X, Var<Dual<X::Coef, 1>>>>) -> Y,
-    x: &Field<X>,
-    v: &Field<X>,
-) -> (
-    X::Coef,
-    Field<ScalarOf<X, (X::Kind,)>>,
-    Field<ScalarOf<X, (X::Kind,)>>,
-)
-where
-    X: Extensor<Slots = ()>,
-    Dual<X::Coef, 1>: Recorded,
-    Y: IntoScalar<Var<Dual<X::Coef, 1>>>,
-{
-    crate::field::same_sites(x.len(), v.len());
-    let size = <X::Kind as Kind>::N;
-    let session = Session::<Dual<X::Coef, 1>>::open(x.len() * size);
-    let lifted = field_inputs(&session, x, |k, c| {
-        Dual::new(c, [v.site(k / size).coeffs().as_ref()[k % size]])
-    });
-    let y = f(&lifted).into_scalar();
-    let (first, second) = unwrap(session.pull([(y, Dual::one())], |adjoints| {
-        let part = |pick: fn(&Dual<X::Coef, 1>) -> X::Coef| {
-            Field::from_fn(x.len(), |s| {
-                form::<X>(<X::Kind as Kind>::arr_from_fn(|q| {
-                    pick(&adjoints[s * size + q])
-                }))
-            })
-        };
-        (part(|d| d.re), part(|d| d.du[0]))
-    }));
-    (y.value.re, first, second)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1242,6 +1298,118 @@ mod tests {
         // Two inputs, a product, a root and a sum.
         assert_eq!(usage::<f64>().operations, 5);
         assert_eq!(usage::<f64>().bytes, 5 * 40);
+    }
+
+    /// The product of two complex numbers as a kernel with its adjoint (ADR-070): what a
+    /// generated kernel hands to the tape under `adjoint kernels;`.
+    struct ComplexProduct;
+
+    impl AdjointKernel<4, 2> for ComplexProduct {
+        fn forward<T: Coef>(&[a, b, c, d]: &[T; 4]) -> [T; 2] {
+            [a * c - b * d, a * d + b * c]
+        }
+        fn adjoint<T: Coef>(&[a, b, c, d]: &[T; 4], &[p, q]: &[T; 2]) -> [T; 4] {
+            [p * c + q * d, q * c - p * d, p * a + q * b, q * a - p * b]
+        }
+    }
+
+    /// `|z w z|²` of two complex numbers, the products as calls or operation by operation.
+    fn squares<T: Coef>(x: [T; 4], calls: bool) -> T {
+        let product = |x: &[T; 4]| {
+            if calls {
+                T::recorded_call::<ComplexProduct, 4, 2>(x)
+            } else {
+                ComplexProduct::forward(x)
+            }
+        };
+        let [z0, z1, w0, w1] = x;
+        let [u0, u1] = product(&[z0, z1, w0, w1]);
+        // The second call reads an input twice, an output of the first and a constant.
+        let [v0, v1] = product(&[u0, u1, z0, T::from_i64(2)]);
+        v0 * v0 + v1 * v1 + z1
+    }
+
+    #[test]
+    fn a_call_is_one_entry_and_the_same_gradient() {
+        let x = [1.5f64, -0.5, 2.0, 0.25];
+        let (plain, by_operations) = gradient_array(|x| squares(x, false), x);
+        // Four inputs; two products of 4 multiplications and 2 sums; 2 squares and 2 sums.
+        assert_eq!(usage::<f64>().operations, 4 + 12 + 4);
+        let (value, by_calls) = gradient_array(|x| squares(x, true), x);
+        assert_eq!(value, plain);
+        assert_eq!(by_calls, by_operations);
+        // Four inputs; two calls of 2 outputs and an entry each; 2 squares and 2 sums.
+        let used = usage::<f64>();
+        assert_eq!(used.operations, 4 + 6 + 4);
+        // Beside the entries: per call a pointer, two numbers, and 4 values and 4 indices.
+        assert_eq!(used.bytes, 14 * 40 + 2 * (size_of::<Call<f64>>() + 4 * 12));
+        // The depth counts a call as one operation: two calls, a square and two sums.
+        let session = Session::<f64>::open(4);
+        let y = squares(core::array::from_fn(|k| session.input(k, x[k])), true);
+        assert_eq!(session.depth(y), 5);
+        drop(session);
+        // Constants in, constants out, and nothing recorded.
+        let (_, zero) = gradient_array(
+            |[a]| {
+                let [p, _] = Var::recorded_call::<ComplexProduct, 4, 2>(&[Var::from(3.0); 4]);
+                assert_eq!(p.value(), 0.0);
+                a + p
+            },
+            [1.0f64],
+        );
+        assert_eq!(zero, [1.0]);
+        assert_eq!(usage::<f64>().operations, 2);
+    }
+
+    #[test]
+    fn calls_under_second_derivatives_and_exactly() {
+        // Forward over reverse: the kernel and its adjoint on dual numbers.
+        type D = Dual<f64, 1>;
+        let x = [1.5f64, -0.5, 2.0, 0.25];
+        let second = |calls: bool| {
+            let session = Session::<D>::open(4);
+            let lifted = core::array::from_fn(|k| session.input(k, D::new(x[k], [1.0 + k as f64])));
+            let y = squares(lifted, calls);
+            session.pull([(y, D::one())], <[D]>::to_vec).expect("room")
+        };
+        assert_eq!(second(true), second(false));
+        // Exactly, over a prime field.
+        let x = [3, 5, 7, 11].map(Fp::from_i64);
+        let (_, by_operations) = gradient_array(|x| squares(x, false), x);
+        let (_, by_calls) = gradient_array(|x| squares(x, true), x);
+        assert_eq!(by_calls, by_operations);
+    }
+
+    #[test]
+    fn a_call_that_does_not_fit_fills_the_tape() {
+        let x = [1.5f64, -0.5, 2.0, 0.25];
+        // Room for the inputs and the first call, not for the second.
+        set_capacity::<f64>(8 * 40 + size_of::<Call<f64>>() + 4 * 12);
+        let session = Session::<f64>::open(4);
+        let y = squares(core::array::from_fn(|k| session.input(k, x[k])), true);
+        assert_eq!(y.value(), squares(x, false));
+        assert!(session.pull([(y, 1.0)], |_| ()).is_err());
+        drop(session);
+        set_capacity::<f64>(DEFAULT_CAPACITY);
+        let (_, g) = gradient_array(|x| squares(x, true), x);
+        assert_eq!(g, gradient_array(|x| squares(x, false), x).1);
+    }
+
+    #[test]
+    fn a_recorded_zero_is_not_the_constant_zero() {
+        let (y, g) = gradient_array(
+            |[a, b]| {
+                let product = a * b;
+                assert_eq!(product.value(), 0.0);
+                // What a sparse solver asks before it skips an entry.
+                assert_ne!(product, Var::zero());
+                assert_ne!(a, b);
+                assert_eq!(Var::from(0.0), Var::<f64>::zero());
+                product
+            },
+            [0.0f64, 3.0],
+        );
+        assert_eq!((y, g), (0.0, [3.0, 0.0]));
     }
 
     #[test]
