@@ -14,12 +14,12 @@
 mod exact;
 
 use exact::{Rng, cubic};
-use gax::Coef;
 use gax::dec::{Geometry, de_rham};
 use gax::field::{Field, SparseMap};
 use gax::fp::Fp;
 use gax::mesh::Mesh;
 use gax::simplex::Rule;
+use gax::{ApproxEq, Coef};
 use std::collections::BTreeMap;
 
 /// A mesh of `PyDEC`'s fixtures, with its volumes and stars per dimension, each simplex by its
@@ -81,10 +81,6 @@ fn fixtures() -> Vec<Fixture> {
     out
 }
 
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-12 * (1.0 + a.abs().max(b.abs()))
-}
-
 /// Compare a geometry's volumes, duals and stars with `PyDEC`'s, simplex by simplex.
 fn compare<const N: usize>(fx: &Fixture, topology: &gax::mesh::Topology<N>, g: &Geometry<f64, N>) {
     for k in 0..N {
@@ -100,9 +96,13 @@ fn compare<const N: usize>(fx: &Fixture, topology: &gax::mesh::Topology<N>, g: &
             let top = k == fx.dim;
             let (p, d, h) = (g.volumes(k)[i], g.dual_volumes(k)[i], star[i]);
             let ok = if top {
-                close(p, primal.abs()) && close(d, dual) && close(h, want_star.abs())
+                p.approx_eq(&primal.abs(), 1e-12)
+                    && d.approx_eq(&dual, 1e-12)
+                    && h.approx_eq(&want_star.abs(), 1e-12)
             } else {
-                close(p, primal) && close(d, dual) && close(h, want_star)
+                p.approx_eq(&primal, 1e-12)
+                    && d.approx_eq(&dual, 1e-12)
+                    && h.approx_eq(&want_star, 1e-12)
             };
             assert!(
                 ok,
@@ -185,14 +185,14 @@ fn every_model_gives_the_same_geometry() {
                 .zip(c.dual_volumes(k))
             {
                 assert!(
-                    close(*x, *y) && close(*x, *z),
+                    x.approx_eq(y, 1e-12) && x.approx_eq(z, 1e-12),
                     "{} k = {k}: {x} {y} {z}",
                     fx.name
                 );
             }
             for ((x, y), z) in a.volumes(k).iter().zip(b.volumes(k)).zip(c.volumes(k)) {
                 assert!(
-                    close(*x, *y) && close(*x, *z),
+                    x.approx_eq(y, 1e-12) && x.approx_eq(z, 1e-12),
                     "{} k = {k}: {x} {y} {z}",
                     fx.name
                 );
@@ -304,7 +304,7 @@ fn the_galerkin_stiffness_is_linear_finite_elements() {
             assert_same(&sandwich(&mesh.d(0), &g.star(1)), &fem, &fx.name);
             let top: Vec<f64> = g.mass::<S2>(2).couplings().map(|(_, _, c)| c.s()).collect();
             for (m, v) in top.iter().zip(g.volumes(2)) {
-                assert!(close(*m, v.recip()));
+                assert!(m.approx_eq(&v.recip(), 1e-12));
             }
         } else {
             let v: Field<_> = fx
@@ -425,7 +425,7 @@ fn whitney_inverts_de_rham() {
                     let e = c.index_of(1, &[s[lo], s[hi]]).unwrap();
                     let got = w.scalar_product(along).s();
                     assert!(
-                        close(got, cochain.site(e).s()),
+                        got.approx_eq(&cochain.site(e).s(), 1e-12),
                         "{} top {t} edge {e}: {got}",
                         fx.name
                     );
@@ -446,7 +446,12 @@ fn whitney_inverts_de_rham() {
             for j in 1..4 {
                 let along = mesh.vertices.site(s[j]) - mesh.vertices.site(s[0]);
                 let change = f.site(s[j]).s() - f.site(s[0]).s();
-                assert!(close(at_centre.scalar_product(along).s(), change));
+                assert!(
+                    at_centre
+                        .scalar_product(along)
+                        .s()
+                        .approx_eq(&change, 1e-12)
+                );
             }
         }
     }
@@ -978,20 +983,20 @@ fn antivector_positions_give_the_same_geometry() {
                     a.volumes(k)
                         .iter()
                         .zip(b.volumes(k))
-                        .all(|(x, y)| close(*x, *y))
+                        .all(|(x, y)| x.approx_eq(y, 1e-12))
                 );
                 assert!(
                     a.dual_volumes(k)
                         .iter()
                         .zip(b.dual_volumes(k))
-                        .all(|(x, y)| close(*x, *y))
+                        .all(|(x, y)| x.approx_eq(y, 1e-12))
                 );
             }
             for s in &tops {
                 let v = s.map(|i| vga.site(i));
                 let p = s.map(|i| points.site(i));
                 let (m, n) = (Measure::<3>::measure(&v), Measure::<3>::measure(&p));
-                assert!(close(m.e12(), n.s()), "{} {}", m.e12(), n.s());
+                assert!(m.e12().approx_eq(&n.s(), 1e-12), "{} {}", m.e12(), n.s());
                 let (e, f) = (
                     Measure::<2>::measure(&[v[0], v[1]]),
                     Measure::<2>::measure(&[p[0], p[1]]),
@@ -1017,14 +1022,14 @@ fn antivector_positions_give_the_same_geometry() {
                     a.dual_volumes(k)
                         .iter()
                         .zip(b.dual_volumes(k))
-                        .all(|(x, y)| close(*x, *y))
+                        .all(|(x, y)| x.approx_eq(y, 1e-12))
                 );
             }
             for s in &tops {
                 let v = s.map(|i| vga.site(i));
                 let p = s.map(|i| points.site(i));
                 let (m, n) = (Measure::<4>::measure(&v), Measure::<4>::measure(&p));
-                assert!(close(m.e123(), n.s()), "{} {}", m.e123(), n.s());
+                assert!(m.e123().approx_eq(&n.s(), 1e-12), "{} {}", m.e123(), n.s());
                 let tri = |q: [usize; 3]| {
                     (
                         Measure::<3>::measure(&q.map(|i| v[i])),

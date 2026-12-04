@@ -9,7 +9,7 @@
 use gax::dec::{Form, Geometry};
 use gax::field::Field;
 use gax::mesh::{Mesh, Topology};
-use gax::{vga2d, vga3d};
+use gax::{ApproxEq, vga2d, vga3d};
 use std::collections::BTreeMap;
 
 type S = vga3d::Scalar<(), f64>;
@@ -80,10 +80,6 @@ fn fixtures() -> Vec<Fixture> {
     out
 }
 
-fn close(a: f64, b: f64) -> bool {
-    (a - b).abs() <= 1e-12 * (1.0 + a.abs().max(b.abs()))
-}
-
 /// A cochain of degree `k` with arbitrary values.
 fn cochain<const N: usize>(c: &Topology<N>, k: usize, seed: f64) -> Field<S> {
     (0..c.len(k))
@@ -140,7 +136,7 @@ fn check_topology<const N: usize>(name: &str, c: &Topology<N>) {
                 let w = c.whitney(k, &x, t, &centroid::<N>(&face));
                 let integral = w.on_face(&face).s() / factorial(k);
                 assert!(
-                    close(integral, x.site(index).s()),
+                    integral.approx_eq(&x.site(index).s(), 1e-12),
                     "{name}: R W ≠ id, k = {k}, top {t}, face {face:?}: {integral}"
                 );
             }
@@ -154,7 +150,10 @@ fn check_topology<const N: usize>(name: &str, c: &Topology<N>) {
             let point: [f64; N] = core::array::from_fn(|i| (i + 1) as f64 / total);
             let w = c.whitney(k + 1, &dx, t, &point);
             for (a, b) in d.coefficients().iter().zip(w.coefficients()) {
-                assert!(close(a.s(), b.s()), "{name}: d W ≠ W d, k = {k}, top {t}");
+                assert!(
+                    a.approx_eq(&b, 1e-12),
+                    "{name}: d W ≠ W d, k = {k}, top {t}"
+                );
             }
             // Stokes on each (k+1)-face: ∫_τ d W x = Σ (−1)ⁱ ∫_{∂ᵢτ} W x, through the forms alone.
             for (tau, _) in faces(c, k + 1, t) {
@@ -176,7 +175,7 @@ fn check_topology<const N: usize>(name: &str, c: &Topology<N>) {
                     })
                     .sum();
                 assert!(
-                    close(inside, boundary),
+                    inside.approx_eq(&boundary, 1e-12),
                     "{name}: Stokes, k = {k}, top {t}, face {tau:?}"
                 );
             }
@@ -245,13 +244,13 @@ fn check_metric<const N: usize>(fx: &Fixture, c: &Topology<N>, g: &Geometry<f64,
         for (key, &x) in &ours {
             let want = pydec.get(key).copied().unwrap_or(0.0);
             assert!(
-                close(x, want),
+                x.approx_eq(&want, 1e-12),
                 "{} k = {k} {key:?}: forms {x}, PyDEC {want}",
                 fx.name
             );
             let same = galerkin.get(key).copied().unwrap_or(0.0);
             assert!(
-                close(x, same),
+                x.approx_eq(&same, 1e-12),
                 "{} k = {k} {key:?}: forms {x}, mass {same}",
                 fx.name
             );
@@ -315,10 +314,12 @@ fn one_forms_are_whitney_1_and_values_may_be_vectors() {
         let form = c.whitney(1, &x, t, &at);
         for (a, b) in [(0, 1), (0, 2), (1, 3), (2, 3)] {
             let along = mesh.vertices.site(s[b]) - mesh.vertices.site(s[a]);
-            assert!(close(
-                field.scalar_product(along).s(),
-                form.on_face(&[a, b]).s()
-            ));
+            assert!(
+                field
+                    .scalar_product(along)
+                    .s()
+                    .approx_eq(&form.on_face(&[a, b]).s(), 1e-12)
+            );
         }
     }
     let y = cochain(c, 2, 0.91);
@@ -334,6 +335,6 @@ fn one_forms_are_whitney_1_and_values_may_be_vectors() {
         .zip(w0.coefficients())
         .zip(w1.coefficients())
     {
-        assert!(close(v.c[0], a.s()) && close(v.c[1], b.s()));
+        assert!(v.c[0].approx_eq(&a.s(), 1e-12) && v.c[1].approx_eq(&b.s(), 1e-12));
     }
 }

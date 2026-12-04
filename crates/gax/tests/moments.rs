@@ -5,11 +5,7 @@
 
 #![cfg(all(feature = "pga2d", feature = "pga3d"))]
 
-use gax::{pga2d, pga3d};
-
-fn close(a: f64, b: f64, tol: f64) -> bool {
-    (a - b).abs() <= tol * (1.0 + b.abs())
-}
+use gax::{ApproxEq, pga2d, pga3d};
 
 /// The box `[0, a] × [0, b] × [0, c]`, as outward triangles.
 fn cuboid(a: f64, b: f64, c: f64) -> (Vec<pga3d::Point<(), f64>>, Vec<[usize; 3]>) {
@@ -44,20 +40,24 @@ fn a_box() {
     let (a, b, c) = (2.0, 3.0, 5.0);
     let (v, f) = cuboid(a, b, c);
     let m = pga3d::Moments::of_faces(&v, &f);
-    assert!(close(m.volume(), a * b * c, 1e-12));
+    assert!(m.volume().approx_eq(&(a * b * c), 1e-12));
     let [x, y, z] = m.centroid().to_euclidean();
-    assert!(close(x, a / 2.0, 1e-12) && close(y, b / 2.0, 1e-12) && close(z, c / 2.0, 1e-12));
+    assert!(
+        x.approx_eq(&(a / 2.0), 1e-12)
+            && y.approx_eq(&(b / 2.0), 1e-12)
+            && z.approx_eq(&(c / 2.0), 1e-12)
+    );
     // ∫ (x − c)² dV = V a² / 12, no products of inertia.
     let s = m.central_second_moments();
     let v0 = a * b * c;
-    assert!(close(s[0][0], v0 * a * a / 12.0, 1e-12));
-    assert!(close(s[1][1], v0 * b * b / 12.0, 1e-12));
-    assert!(close(s[2][2], v0 * c * c / 12.0, 1e-12));
+    assert!(s[0][0].approx_eq(&(v0 * a * a / 12.0), 1e-12));
+    assert!(s[1][1].approx_eq(&(v0 * b * b / 12.0), 1e-12));
+    assert!(s[2][2].approx_eq(&(v0 * c * c / 12.0), 1e-12));
     assert!(s[0][1].abs() < 1e-12 && s[0][2].abs() < 1e-12 && s[1][2].abs() < 1e-12);
     // Inertia at density 2: mass 60, moments m (b² + c²) / 12, ... ascending.
     let (inertia, frame) = m.inertia(2.0);
     let mass = 2.0 * v0;
-    assert!(close(inertia.mass, mass, 1e-12));
+    assert!(inertia.mass.approx_eq(&mass, 1e-12));
     let mut want = [
         mass * (b * b + c * c) / 12.0,
         mass * (a * a + c * c) / 12.0,
@@ -66,14 +66,14 @@ fn a_box() {
     want.sort_by(f64::total_cmp);
     for k in 0..3 {
         assert!(
-            close(inertia.moments[k], want[k], 1e-10),
+            inertia.moments[k].approx_eq(&want[k], 1e-10),
             "{:?} vs {want:?}",
             inertia.moments
         );
     }
     // The frame takes the body origin to the centre of mass.
     let o = (frame >> pga3d::Point::xyz(0.0, 0.0, 0.0)).to_euclidean();
-    assert!(close(o[0], a / 2.0, 1e-12) && close(o[2], c / 2.0, 1e-12));
+    assert!(o[0].approx_eq(&(a / 2.0), 1e-12) && o[2].approx_eq(&(c / 2.0), 1e-12));
 }
 
 /// The tetrahedron (0, e1, e2, e3): volume 1/6, centroid 1/4, ∫ x² = 1/60, ∫ x y = 1/120.
@@ -88,15 +88,15 @@ fn a_tetrahedron() {
     ];
     let f = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
     let m = pga3d::Moments::of_faces(&v, &f);
-    assert!(close(m.volume(), 1.0 / 6.0, 1e-12));
+    assert!(m.volume().approx_eq(&(1.0 / 6.0), 1e-12));
     for c in m.centroid().to_euclidean() {
-        assert!(close(c, 0.25, 1e-12));
+        assert!(c.approx_eq(&0.25, 1e-12));
     }
     let s = m.central_second_moments();
     let vol = 1.0 / 6.0;
     // About the centroid: ∫ x² − V c² and ∫ x y − V c².
-    assert!(close(s[0][0], 1.0 / 60.0 - vol / 16.0, 1e-12));
-    assert!(close(s[0][1], 1.0 / 120.0 - vol / 16.0, 1e-12));
+    assert!(s[0][0].approx_eq(&(1.0 / 60.0 - vol / 16.0), 1e-12));
+    assert!(s[0][1].approx_eq(&(1.0 / 120.0 - vol / 16.0), 1e-12));
 }
 
 /// The apex is arbitrary for a closed mesh; the moments of parts add.
@@ -111,7 +111,7 @@ fn apex_and_additivity() {
         .flatten()
         .zip(b.form.c[0].iter().flatten())
     {
-        assert!(close(*x, *y, 1e-11));
+        assert!(x.approx_eq(y, 1e-11));
     }
     // Two boxes side by side are one box of twice the length.
     let (w, g) = cuboid(1.0, 2.0, 3.0);
@@ -127,7 +127,7 @@ fn apex_and_additivity() {
         .flatten()
         .zip(one.form.c[0].iter().flatten())
     {
-        assert!(close(*x, *y, 1e-11));
+        assert!(x.approx_eq(y, 1e-11));
     }
 }
 
@@ -145,18 +145,18 @@ fn equivariance() {
         .flatten()
         .zip(moved.form.c[0].iter().flatten())
     {
-        assert!(close(*x, *y, 1e-10), "{x} vs {y}");
+        assert!(x.approx_eq(y, 1e-10), "{x} vs {y}");
     }
     // The principal moments do not depend on the pose.
     let (a, _) = pga3d::Moments::of_faces(&v, &f).inertia(1.0);
     let (b, frame) = direct.inertia(1.0);
     for k in 0..3 {
-        assert!(close(a.moments[k], b.moments[k], 1e-10));
+        assert!(a.moments[k].approx_eq(&b.moments[k], 1e-10));
     }
     let c = (frame >> pga3d::Point::xyz(0.0, 0.0, 0.0)).to_euclidean();
     let want = (m >> pga3d::Point::xyz(0.5, 1.0, 1.5)).to_euclidean();
     for k in 0..3 {
-        assert!(close(c[k], want[k], 1e-10));
+        assert!(c[k].approx_eq(&want[k], 1e-10));
     }
 }
 
@@ -170,8 +170,8 @@ fn capped_by_a_plane() {
         .filter(|t| t.iter().any(|&i| v[i].to_euclidean()[2] < 3.9))
         .map(|t| [v[t[0]], v[t[1]], v[t[2]]]);
     let m = pga3d::Moments::of_triangles(below, pga3d::Point::xyz(0.7, 0.2, 4.0));
-    assert!(close(m.volume(), 24.0, 1e-12));
-    assert!(close(m.centroid().to_euclidean()[2], 2.0, 1e-12));
+    assert!(m.volume().approx_eq(&24.0, 1e-12));
+    assert!(m.centroid().to_euclidean()[2].approx_eq(&2.0, 1e-12));
 }
 
 /// A sphere's triangulation (a subdivided octahedron, pushed out to the unit sphere): volume
@@ -212,13 +212,9 @@ fn a_sphere_converges() {
         pga3d::Point::xyz(0.0, 0.0, 0.0),
     );
     let ball = 4.0 * std::f64::consts::PI / 3.0;
-    assert!(close(m.volume(), ball, 2e-3), "{}", m.volume());
+    assert!(m.volume().approx_eq(&ball, 2e-3), "{}", m.volume());
     // ∫ x² dV = 4π/15 for the unit ball.
-    assert!(close(
-        m.central_second_moments()[0][0],
-        4.0 * std::f64::consts::PI / 15.0,
-        4e-3
-    ));
+    assert!(m.central_second_moments()[0][0].approx_eq(&(4.0 * std::f64::consts::PI / 15.0), 4e-3));
 }
 
 /// 2D: the shoelace area and centroid of a polygon, and polar moments.
@@ -228,13 +224,13 @@ fn polygons() {
     // A right triangle (0,0), (3,0), (0,4): area 6, centroid (1, 4/3), and J about the centroid
     // A (a² + b²) / 18 for legs a, b.
     let t = pga2d::Moments::of_polygon(&[p(0.0, 0.0), p(3.0, 0.0), p(0.0, 4.0)]);
-    assert!(close(t.area(), 6.0, 1e-12));
+    assert!(t.area().approx_eq(&6.0, 1e-12));
     let [x, y] = t.centroid().to_euclidean();
-    assert!(close(x, 1.0, 1e-12) && close(y, 4.0 / 3.0, 1e-12));
-    assert!(close(t.polar_moment(1.0), 6.0 * 25.0 / 18.0, 1e-12));
+    assert!(x.approx_eq(&1.0, 1e-12) && y.approx_eq(&(4.0 / 3.0), 1e-12));
+    assert!(t.polar_moment(1.0).approx_eq(&(6.0 * 25.0 / 18.0), 1e-12));
     // Clockwise: negative area.
     let back = pga2d::Moments::of_polygon(&[p(0.0, 4.0), p(3.0, 0.0), p(0.0, 0.0)]);
-    assert!(close(back.area(), -6.0, 1e-12));
+    assert!(back.area().approx_eq(&(-6.0), 1e-12));
     // A regular hexagon of circumradius 1: area 3√3/2, J = 5√3/8 at density 1.
     let hex: Vec<_> = (0..6)
         .map(|k| {
@@ -243,23 +239,26 @@ fn polygons() {
         })
         .collect();
     let h = pga2d::Moments::of_polygon(&hex);
-    assert!(close(h.area(), 1.5 * 3f64.sqrt(), 1e-12));
-    assert!(close(h.polar_moment(1.0), 5.0 * 3f64.sqrt() / 8.0, 1e-12));
+    assert!(h.area().approx_eq(&(1.5 * 3f64.sqrt()), 1e-12));
+    assert!(
+        h.polar_moment(1.0)
+            .approx_eq(&(5.0 * 3f64.sqrt() / 8.0), 1e-12)
+    );
     // Moved polygons: the same polar moment, the centroid moved.
     let m = pga2d::Motor::translation(pga2d::Point::direction(2.0, -1.0))
         * pga2d::Motor::rotation(p(0.0, 0.0), 0.4);
     let moved: Vec<_> = hex.iter().map(|&q| m >> q).collect();
     let g = pga2d::Moments::of_polygon(&moved);
-    assert!(close(g.polar_moment(1.0), h.polar_moment(1.0), 1e-12));
+    assert!(g.polar_moment(1.0).approx_eq(&h.polar_moment(1.0), 1e-12));
     let c = g.centroid().to_euclidean();
-    assert!(close(c[0], 2.0, 1e-12) && close(c[1], -1.0, 1e-12));
+    assert!(c[0].approx_eq(&2.0, 1e-12) && c[1].approx_eq(&(-1.0), 1e-12));
     let mm = m >> h;
     for (x, y) in g.form.c[0]
         .iter()
         .flatten()
         .zip(mm.form.c[0].iter().flatten())
     {
-        assert!(close(*x, *y, 1e-12));
+        assert!(x.approx_eq(y, 1e-12));
     }
 }
 
@@ -294,7 +293,7 @@ fn the_frame_diagonalizes_the_inertia() {
                     .map(|j| (if i == j { tr } else { 0.0 } - c[i][j]) * d[j])
                     .sum();
                 assert!(
-                    close(id, inertia.moments[k] * d[i], 1e-9),
+                    id.approx_eq(&(inertia.moments[k] * d[i]), 1e-9),
                     "{id} vs {}",
                     inertia.moments[k] * d[i]
                 );

@@ -6,20 +6,15 @@
 #![cfg_attr(rustfmt, rustfmt::skip)]
 // A multivector converts to itself when a kind's image is the whole algebra.
 // The helpers go unused when no pair of algebras here is enabled.
-#![allow(dead_code, clippy::pedantic, clippy::too_many_lines, clippy::useless_conversion)]
+#![allow(dead_code, unused_imports, clippy::pedantic, clippy::too_many_lines, clippy::useless_conversion)]
 
-use gax::Extensor;
+use gax::{ApproxEq, Extensor};
 
 struct Rng(rand::rngs::StdRng);
 impl Rng {
     fn value<M: Extensor<Slots = (), Coef = f64>>(&mut self) -> M {
         M::from_coeffs(<M::Kind as gax::Kind>::arr_from_fn(|_| rand::Rng::random_range(&mut self.0, -1.0..1.0)))
     }
-}
-
-fn close<M: Extensor<Slots = (), Coef = f64>>(a: &M, b: &M) -> bool {
-    let (a, b) = (a.coeffs().as_ref(), b.coeffs().as_ref());
-    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs())))
 }
 
 /// the plane as the `xy` plane of space
@@ -31,151 +26,151 @@ fn vga2d_to_vga3d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a) * vga3d::oriented::Scalar::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a) * vga3d::oriented::Vector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a) * vga3d::oriented::Bivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a) * vga3d::oriented::Rotor::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a) * vga3d::oriented::Multivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a) * vga3d::oriented::Scalar::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a) * vga3d::oriented::Vector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a) * vga3d::oriented::Bivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a) * vga3d::oriented::Rotor::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), &rhs), "Vector * Rotor");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), 1e-12), "Vector * Rotor");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a) * vga3d::oriented::Multivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a) * vga3d::oriented::Scalar::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a) * vga3d::oriented::Vector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a) * vga3d::oriented::Bivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a) * vga3d::oriented::Rotor::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::from(a) * vga3d::oriented::Multivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a) * vga3d::oriented::Scalar::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a) * vga3d::oriented::Vector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), &rhs), "Rotor * Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::from(a * b)), 1e-12), "Rotor * Vector");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a) * vga3d::oriented::Bivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a) * vga3d::oriented::Rotor::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::from(a) * vga3d::oriented::Multivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a) * vga3d::oriented::Scalar::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a) * vga3d::oriented::Vector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a) * vga3d::oriented::Bivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a) * vga3d::oriented::Rotor::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a) * vga3d::oriented::Multivector::from(b));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -216,151 +211,151 @@ fn vga2d_to_pga2d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a) * pga2d::oriented::Scalar::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a) * pga2d::oriented::Line::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a) * pga2d::oriented::Point::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a) * pga2d::oriented::Rotor::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a) * pga2d::oriented::Multivector::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a) * pga2d::oriented::Scalar::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a) * pga2d::oriented::Line::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a) * pga2d::oriented::Point::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a) * pga2d::oriented::Rotor::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), &rhs), "Vector * Rotor");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), 1e-12), "Vector * Rotor");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a) * pga2d::oriented::Multivector::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a) * pga2d::oriented::Scalar::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a) * pga2d::oriented::Line::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a) * pga2d::oriented::Point::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a) * pga2d::oriented::Rotor::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::from(a) * pga2d::oriented::Multivector::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a) * pga2d::oriented::Scalar::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a) * pga2d::oriented::Line::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), &rhs), "Rotor * Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::from(a * b)), 1e-12), "Rotor * Vector");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a) * pga2d::oriented::Point::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a) * pga2d::oriented::Rotor::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::from(a) * pga2d::oriented::Multivector::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a) * pga2d::oriented::Scalar::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a) * pga2d::oriented::Line::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a) * pga2d::oriented::Point::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a) * pga2d::oriented::Rotor::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a) * pga2d::oriented::Multivector::from(b));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -401,601 +396,601 @@ fn vga3d_to_pga3d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Paravector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Scalar * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Scalar * Horizontal");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Scalar * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Scalar * Tilt");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Vector * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Paravector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Vector * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Vector * Rotor");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Vector * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Vector * Horizontal");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Vector * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Vector * Tilt");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Bivector * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Paravector");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Bivector * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Bivector * Rotor");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Bivector * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Bivector * Horizontal");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Bivector * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Bivector * Tilt");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Paravector");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Pseudoscalar * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Pseudoscalar * Horizontal");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Pseudoscalar * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Pseudoscalar * Tilt");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Scalar");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Vector");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Bivector");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Pseudoscalar");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Paravector");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Rotor");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Odd");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Multivector");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Horizontal");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Tilt");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Rotor * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Rotor * Vector");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Bivector");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Paravector");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Rotor * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Rotor * Odd");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Rotor * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Rotor * Horizontal");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Tilt");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Odd * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Odd * Paravector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Odd * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Odd * Rotor");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Odd * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Odd * Horizontal");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Odd * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Odd * Tilt");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Paravector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Horizontal");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Tilt");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Horizontal * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Horizontal * Scalar");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Horizontal * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Horizontal * Vector");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Horizontal * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Horizontal * Bivector");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Horizontal * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Horizontal * Pseudoscalar");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Horizontal * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Horizontal * Paravector");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Horizontal * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Horizontal * Rotor");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Horizontal * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Horizontal * Odd");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Horizontal * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Horizontal * Multivector");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Horizontal * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Horizontal * Horizontal");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Horizontal * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Horizontal * Tilt");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Tilt * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Tilt * Scalar");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Tilt * Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Tilt * Vector");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Tilt * Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Tilt * Bivector");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Tilt * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Tilt * Pseudoscalar");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Tilt * Paravector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Tilt * Paravector");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Tilt * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Tilt * Rotor");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Tilt * Odd");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Tilt * Odd");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Tilt * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Tilt * Multivector");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Tilt * Horizontal");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Tilt * Horizontal");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Tilt * Tilt");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Tilt * Tilt");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -1111,703 +1106,703 @@ fn pga2d_to_pga3d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Scalar * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Scalar * Line");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Scalar * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Scalar * Point");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Scalar * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Scalar * Direction");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), &rhs), "Scalar * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), 1e-12), "Scalar * Translator");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Scalar * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Motor");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Scalar * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Scalar * Flector");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Scalar * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Scalar * OriginLine");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Line * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Line * Scalar");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Line * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Line");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Line * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Line * Point");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Line * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Line * Direction");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Line * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Line * Pseudoscalar");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Line * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Line * Rotor");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Line * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Line * Translator");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Line * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Line * Motor");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Line * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Flector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Line * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Line * Multivector");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Line * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Line * OriginLine");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Point * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Point * Scalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Point * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Point * Line");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), &rhs), "Point * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), 1e-12), "Point * Point");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Point * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Point * Direction");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Point * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Point * Pseudoscalar");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Point * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Point * Rotor");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Point * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Point * Translator");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Point * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Point * Motor");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Point * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Point * Flector");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Point * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Point * Multivector");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Point * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Point * OriginLine");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Direction * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Direction * Scalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Direction * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Direction * Line");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Direction * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Direction * Point");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Direction * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Direction * Rotor");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Direction * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Direction * Translator");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Direction * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Direction * Motor");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Direction * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Direction * Flector");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Direction * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Direction * Multivector");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Direction * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Direction * OriginLine");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Pseudoscalar * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Pseudoscalar * Line");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Pseudoscalar * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Pseudoscalar * Point");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), &rhs), "Pseudoscalar * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), 1e-12), "Pseudoscalar * Translator");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Pseudoscalar * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Pseudoscalar * Motor");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Pseudoscalar * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Pseudoscalar * Flector");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Pseudoscalar * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Pseudoscalar * OriginLine");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Rotor * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Rotor * Line");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Point");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Rotor * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Rotor * Direction");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Translator");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Motor");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Rotor * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Rotor * Flector");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "Rotor * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "Rotor * OriginLine");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), &rhs), "Translator * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), 1e-12), "Translator * Scalar");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Translator * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Translator * Line");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Translator * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Translator * Point");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Translator * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Translator * Direction");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), &rhs), "Translator * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::from(a * b)), 1e-12), "Translator * Pseudoscalar");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Rotor");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), &rhs), "Translator * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a * b)), 1e-12), "Translator * Translator");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Motor");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Translator * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Translator * Flector");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Translator * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Translator * Multivector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Translator * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Translator * OriginLine");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Scalar");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Motor * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Motor * Line");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Point");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Motor * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Motor * Direction");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Motor * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Motor * Pseudoscalar");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Rotor");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Translator");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Motor");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Motor * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Motor * Flector");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Motor * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Motor * Multivector");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Motor * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Motor * OriginLine");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Flector * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Flector * Scalar");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Flector * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * Line");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Flector * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Flector * Point");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Flector * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Flector * Direction");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "Flector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "Flector * Pseudoscalar");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Flector * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Flector * Rotor");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Flector * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Flector * Translator");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "Flector * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "Flector * Motor");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Flector * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * Flector");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Flector * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Flector * Multivector");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "Flector * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * OriginLine");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Line");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Point");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Direction");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p100(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p101(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Translator");
     }
     #[inline(never)]
     fn p102(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Motor");
     }
     #[inline(never)]
     fn p103(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Flector");
     }
     #[inline(never)]
     fn p104(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p105(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * OriginLine");
     }
     #[inline(never)]
     fn p106(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Scalar::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "OriginLine * Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "OriginLine * Scalar");
     }
     #[inline(never)]
     fn p107(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "OriginLine * Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "OriginLine * Line");
     }
     #[inline(never)]
     fn p108(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "OriginLine * Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "OriginLine * Point");
     }
     #[inline(never)]
     fn p109(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Line::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "OriginLine * Direction");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "OriginLine * Direction");
     }
     #[inline(never)]
     fn p110(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Point::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), &rhs), "OriginLine * Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::from(a * b)), 1e-12), "OriginLine * Pseudoscalar");
     }
     #[inline(never)]
     fn p111(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Rotor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), &rhs), "OriginLine * Rotor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a * b)), 1e-12), "OriginLine * Rotor");
     }
     #[inline(never)]
     fn p112(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Translator::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "OriginLine * Translator");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "OriginLine * Translator");
     }
     #[inline(never)]
     fn p113(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Motor::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), &rhs), "OriginLine * Motor");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::from(a * b)), 1e-12), "OriginLine * Motor");
     }
     #[inline(never)]
     fn p114(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Flector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), &rhs), "OriginLine * Flector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::from(a * b)), 1e-12), "OriginLine * Flector");
     }
     #[inline(never)]
     fn p115(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Multivector::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), &rhs), "OriginLine * Multivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::from(a * b)), 1e-12), "OriginLine * Multivector");
     }
     #[inline(never)]
     fn p116(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::from(a) * pga3d::oriented::Plane::from(b));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), &rhs), "OriginLine * OriginLine");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::from(a * b)), 1e-12), "OriginLine * OriginLine");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -1940,1123 +1935,1123 @@ fn pga3d_to_stap() {
     fn p0(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Scalar * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Scalar * Plane");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Scalar * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Line");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Scalar * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Point");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Scalar * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Direction");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Scalar * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Scalar * Translator");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Scalar * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Scalar * Motor");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Scalar * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Scalar * Flector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Scalar * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Spin");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Scalar * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Moment");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Scalar * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Scalar * OriginPlane");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Plane * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Plane * Scalar");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Plane * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Plane * Plane");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Plane * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Plane * Line");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Plane * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Plane * Point");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Plane * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Plane * Direction");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Plane * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Plane * Pseudoscalar");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Plane * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Plane * Rotor");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Plane * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Plane * Translator");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Plane * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Plane * Motor");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Plane * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Plane * Flector");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Plane * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Plane * Multivector");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Plane * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Plane * Spin");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Plane * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Plane * Moment");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Plane * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Plane * OriginPlane");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Line * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Line * Scalar");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Line * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Line * Plane");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Line * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Line * Line");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Line * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Line * Point");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Line * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Line * Direction");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Line * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Line * Pseudoscalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Line * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Line * Rotor");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Line * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Line * Translator");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Line * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Line * Motor");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Line * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Line * Flector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Line * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Line * Multivector");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Line * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Line * Spin");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Line * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Line * Moment");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Line * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Line * OriginPlane");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Point * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Point * Scalar");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Point * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Point * Plane");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Point * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Point * Line");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Point * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Point * Point");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Point * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Point * Direction");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Point * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Point * Pseudoscalar");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Point * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Point * Rotor");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Point * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Point * Translator");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Point * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Point * Motor");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Point * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Point * Flector");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Point * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Point * Multivector");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Point * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Point * Spin");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Point * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Point * Moment");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Point * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Point * OriginPlane");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Direction * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Direction * Scalar");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Direction * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Direction * Plane");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Direction * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Direction * Line");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Direction * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Direction * Point");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Direction * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Direction * Rotor");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Direction * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Direction * Translator");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Direction * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Direction * Motor");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Direction * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Direction * Flector");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Direction * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Direction * Multivector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Direction * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Direction * Spin");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Direction * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Direction * OriginPlane");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Plane");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Line");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Point");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Translator");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Motor");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Flector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Spin");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * OriginPlane");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Rotor * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Rotor * Plane");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Line");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Rotor * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Rotor * Point");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Rotor * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Rotor * Direction");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Translator");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Motor");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Rotor * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Rotor * Flector");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Spin");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Rotor * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Rotor * Moment");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Rotor * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Rotor * OriginPlane");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Translator * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Translator * Scalar");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Translator * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Translator * Plane");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Translator * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Translator * Line");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Translator * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Translator * Point");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Translator * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Translator * Direction");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), &rhs), "Translator * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), 1e-12), "Translator * Pseudoscalar");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Translator * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Translator * Rotor");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Translator * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Translator * Translator");
     }
     #[inline(never)]
     fn p100(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Translator * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Translator * Motor");
     }
     #[inline(never)]
     fn p101(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Translator * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Translator * Flector");
     }
     #[inline(never)]
     fn p102(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Translator * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Translator * Multivector");
     }
     #[inline(never)]
     fn p103(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Translator * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Translator * Spin");
     }
     #[inline(never)]
     fn p104(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Translator * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Translator * Moment");
     }
     #[inline(never)]
     fn p105(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Translator * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Translator * OriginPlane");
     }
     #[inline(never)]
     fn p106(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Scalar");
     }
     #[inline(never)]
     fn p107(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Motor * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Motor * Plane");
     }
     #[inline(never)]
     fn p108(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Line");
     }
     #[inline(never)]
     fn p109(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Motor * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Motor * Point");
     }
     #[inline(never)]
     fn p110(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Motor * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Motor * Direction");
     }
     #[inline(never)]
     fn p111(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Pseudoscalar");
     }
     #[inline(never)]
     fn p112(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Rotor");
     }
     #[inline(never)]
     fn p113(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Translator");
     }
     #[inline(never)]
     fn p114(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Motor");
     }
     #[inline(never)]
     fn p115(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Motor * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Motor * Flector");
     }
     #[inline(never)]
     fn p116(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Motor * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Motor * Multivector");
     }
     #[inline(never)]
     fn p117(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Spin");
     }
     #[inline(never)]
     fn p118(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Motor * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Motor * Moment");
     }
     #[inline(never)]
     fn p119(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Motor * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Motor * OriginPlane");
     }
     #[inline(never)]
     fn p120(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Scalar");
     }
     #[inline(never)]
     fn p121(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Flector * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Flector * Plane");
     }
     #[inline(never)]
     fn p122(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Line");
     }
     #[inline(never)]
     fn p123(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Flector * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Flector * Point");
     }
     #[inline(never)]
     fn p124(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Flector * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Flector * Direction");
     }
     #[inline(never)]
     fn p125(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Pseudoscalar");
     }
     #[inline(never)]
     fn p126(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Rotor");
     }
     #[inline(never)]
     fn p127(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Translator");
     }
     #[inline(never)]
     fn p128(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Motor");
     }
     #[inline(never)]
     fn p129(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Flector * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Flector * Flector");
     }
     #[inline(never)]
     fn p130(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Flector * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Flector * Multivector");
     }
     #[inline(never)]
     fn p131(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Spin");
     }
     #[inline(never)]
     fn p132(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Flector * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Flector * Moment");
     }
     #[inline(never)]
     fn p133(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Flector * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Flector * OriginPlane");
     }
     #[inline(never)]
     fn p134(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p135(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Plane");
     }
     #[inline(never)]
     fn p136(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Line");
     }
     #[inline(never)]
     fn p137(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Point");
     }
     #[inline(never)]
     fn p138(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Direction");
     }
     #[inline(never)]
     fn p139(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p140(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p141(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Translator");
     }
     #[inline(never)]
     fn p142(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Motor");
     }
     #[inline(never)]
     fn p143(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Flector");
     }
     #[inline(never)]
     fn p144(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p145(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Spin");
     }
     #[inline(never)]
     fn p146(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Moment");
     }
     #[inline(never)]
     fn p147(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * OriginPlane");
     }
     #[inline(never)]
     fn p148(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Spin * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Spin * Scalar");
     }
     #[inline(never)]
     fn p149(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Spin * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Spin * Plane");
     }
     #[inline(never)]
     fn p150(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Spin * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Spin * Line");
     }
     #[inline(never)]
     fn p151(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Spin * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Spin * Point");
     }
     #[inline(never)]
     fn p152(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Spin * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Spin * Direction");
     }
     #[inline(never)]
     fn p153(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Spin * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Spin * Pseudoscalar");
     }
     #[inline(never)]
     fn p154(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Spin * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Spin * Rotor");
     }
     #[inline(never)]
     fn p155(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Spin * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Spin * Translator");
     }
     #[inline(never)]
     fn p156(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Spin * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Spin * Motor");
     }
     #[inline(never)]
     fn p157(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Spin * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Spin * Flector");
     }
     #[inline(never)]
     fn p158(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Spin * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Spin * Multivector");
     }
     #[inline(never)]
     fn p159(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Spin * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Spin * Spin");
     }
     #[inline(never)]
     fn p160(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Spin * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Spin * Moment");
     }
     #[inline(never)]
     fn p161(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Spin * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Spin * OriginPlane");
     }
     #[inline(never)]
     fn p162(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Moment * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Moment * Scalar");
     }
     #[inline(never)]
     fn p163(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Moment * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Moment * Plane");
     }
     #[inline(never)]
     fn p164(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Moment * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Moment * Line");
     }
     #[inline(never)]
     fn p165(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Moment * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Moment * Point");
     }
     #[inline(never)]
     fn p166(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Moment * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Moment * Rotor");
     }
     #[inline(never)]
     fn p167(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Moment * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Moment * Translator");
     }
     #[inline(never)]
     fn p168(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Moment * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Moment * Motor");
     }
     #[inline(never)]
     fn p169(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Moment * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Moment * Flector");
     }
     #[inline(never)]
     fn p170(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Moment * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Moment * Multivector");
     }
     #[inline(never)]
     fn p171(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Moment * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Moment * Spin");
     }
     #[inline(never)]
     fn p172(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Moment * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Moment * OriginPlane");
     }
     #[inline(never)]
     fn p173(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "OriginPlane * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "OriginPlane * Scalar");
     }
     #[inline(never)]
     fn p174(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Plane");
     }
     #[inline(never)]
     fn p175(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Line");
     }
     #[inline(never)]
     fn p176(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Point");
     }
     #[inline(never)]
     fn p177(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Direction");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Direction");
     }
     #[inline(never)]
     fn p178(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "OriginPlane * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "OriginPlane * Pseudoscalar");
     }
     #[inline(never)]
     fn p179(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Rotor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Rotor");
     }
     #[inline(never)]
     fn p180(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Translator");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Translator");
     }
     #[inline(never)]
     fn p181(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Motor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Motor");
     }
     #[inline(never)]
     fn p182(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Flector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Flector");
     }
     #[inline(never)]
     fn p183(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "OriginPlane * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "OriginPlane * Multivector");
     }
     #[inline(never)]
     fn p184(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Spin");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Spin");
     }
     #[inline(never)]
     fn p185(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Moment");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Moment");
     }
     #[inline(never)]
     fn p186(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "OriginPlane * OriginPlane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * OriginPlane");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff10));
     for _ in 0..4 {
@@ -3259,151 +3254,151 @@ fn vga2d_to_cga2d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (vga2d::Scalar<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Vector * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Vector * Rotor");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (vga2d::Vector<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (vga2d::Pseudoscalar<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Rotor * Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Rotor * Vector");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (vga2d::Rotor<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (vga2d::Multivector<(), f64>, vga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -3444,601 +3439,601 @@ fn vga3d_to_cga3d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Paravector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Scalar * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Scalar * Horizontal");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Scalar * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Tilt");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Vector * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Paravector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Vector * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Vector * Rotor");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Vector * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Vector * Horizontal");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Vector * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Vector * Tilt");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Bivector * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Paravector");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Bivector * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Bivector * Rotor");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Bivector * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Bivector * Horizontal");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Bivector * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Bivector * Tilt");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Paravector");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Horizontal");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Tilt");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Scalar");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Vector");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Bivector");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Pseudoscalar");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Paravector");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Rotor");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Odd");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Multivector");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Horizontal");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Paravector * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Paravector * Tilt");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Vector");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Bivector");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Paravector");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Odd");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Horizontal");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Tilt");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Odd * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Odd * Paravector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Rotor");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Odd * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Odd * Horizontal");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Tilt");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Paravector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Horizontal");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Tilt");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Horizontal * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Horizontal * Scalar");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Horizontal * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Horizontal * Vector");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Horizontal * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Horizontal * Bivector");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Horizontal * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Horizontal * Pseudoscalar");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Horizontal * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Horizontal * Paravector");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Horizontal * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Horizontal * Rotor");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Horizontal * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Horizontal * Odd");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Horizontal * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Horizontal * Multivector");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Horizontal * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Horizontal * Horizontal");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Horizontal * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Horizontal * Tilt");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Tilt * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Tilt * Scalar");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Tilt * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Tilt * Vector");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Tilt * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Tilt * Bivector");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Tilt * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Tilt * Pseudoscalar");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Tilt * Paravector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Tilt * Paravector");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Tilt * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Tilt * Rotor");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Tilt * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Tilt * Odd");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Tilt * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Tilt * Multivector");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Tilt * Horizontal");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Tilt * Horizontal");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Tilt * Tilt");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Tilt * Tilt");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -4154,703 +4149,703 @@ fn pga2d_to_cga2d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Scalar * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Scalar * Line");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Scalar * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Point");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Scalar * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Direction");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Scalar * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Translator");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Scalar * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Motor");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Scalar * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Scalar * Flector");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (pga2d::Scalar<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Scalar * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Scalar * OriginLine");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Line * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Line * Scalar");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Line * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Line * Line");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Line * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Line * Point");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Line * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Line * Direction");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Line * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Line * Pseudoscalar");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Line * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Line * Rotor");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Line * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Line * Translator");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Line * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Line * Motor");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Line * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Line * Flector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Line * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Line * Multivector");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (pga2d::Line<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Line * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Line * OriginLine");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Point * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Point * Scalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Point * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Point * Line");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Point * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Point * Point");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Point * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Point * Direction");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Point * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Point * Pseudoscalar");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Point * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Point * Rotor");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Point * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Point * Translator");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Point * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Point * Motor");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Point * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Point * Flector");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Point * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Point * Multivector");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (pga2d::Point<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Point * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Point * OriginLine");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Direction * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Direction * Scalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Direction * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Direction * Line");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Direction * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Direction * Point");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Direction * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Direction * Rotor");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Direction * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Direction * Translator");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Direction * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Direction * Motor");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Direction * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Direction * Flector");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Direction * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Direction * Multivector");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (pga2d::Direction<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Direction * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Direction * OriginLine");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Line");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Point");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Translator");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Motor");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Flector");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (pga2d::Pseudoscalar<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * OriginLine");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Rotor * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Line");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Point");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Rotor * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Rotor * Direction");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Translator");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Rotor * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Motor");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Rotor * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Flector");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (pga2d::Rotor<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "Rotor * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "Rotor * OriginLine");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Translator * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Translator * Scalar");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Translator * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Translator * Line");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Translator * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Translator * Point");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Translator * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Translator * Direction");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), &rhs), "Translator * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::from(a * b)), 1e-12), "Translator * Pseudoscalar");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Translator * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Translator * Rotor");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Translator * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Translator * Translator");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Translator * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Translator * Motor");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Translator * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Translator * Flector");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Translator * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Translator * Multivector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (pga2d::Translator<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Translator * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Translator * OriginLine");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Motor * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Motor * Scalar");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Motor * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Motor * Line");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Motor * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Motor * Point");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Motor * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Motor * Direction");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Motor * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Motor * Pseudoscalar");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Motor * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Motor * Rotor");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Motor * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Motor * Translator");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Motor * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Motor * Motor");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Motor * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Motor * Flector");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Motor * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Motor * Multivector");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (pga2d::Motor<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Motor * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Motor * OriginLine");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Flector * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Flector * Scalar");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Flector * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Flector * Line");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Flector * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Flector * Point");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Flector * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Flector * Direction");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "Flector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "Flector * Pseudoscalar");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Flector * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Flector * Rotor");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Flector * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Flector * Translator");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "Flector * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "Flector * Motor");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Flector * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Flector * Flector");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Flector * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Flector * Multivector");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (pga2d::Flector<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "Flector * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "Flector * OriginLine");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Line");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Point");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Direction");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p100(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p101(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Translator");
     }
     #[inline(never)]
     fn p102(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Motor");
     }
     #[inline(never)]
     fn p103(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Flector");
     }
     #[inline(never)]
     fn p104(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p105(rng: &mut Rng) {
         let (a, b): (pga2d::Multivector<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "Multivector * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * OriginLine");
     }
     #[inline(never)]
     fn p106(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Scalar::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "OriginLine * Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "OriginLine * Scalar");
     }
     #[inline(never)]
     fn p107(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "OriginLine * Line");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "OriginLine * Line");
     }
     #[inline(never)]
     fn p108(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "OriginLine * Point");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "OriginLine * Point");
     }
     #[inline(never)]
     fn p109(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Twist::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "OriginLine * Direction");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "OriginLine * Direction");
     }
     #[inline(never)]
     fn p110(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Trivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), &rhs), "OriginLine * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::from(a * b)), 1e-12), "OriginLine * Pseudoscalar");
     }
     #[inline(never)]
     fn p111(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), &rhs), "OriginLine * Rotor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a * b)), 1e-12), "OriginLine * Rotor");
     }
     #[inline(never)]
     fn p112(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "OriginLine * Translator");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "OriginLine * Translator");
     }
     #[inline(never)]
     fn p113(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Motor::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), &rhs), "OriginLine * Motor");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Odd::from(a * b)), 1e-12), "OriginLine * Motor");
     }
     #[inline(never)]
     fn p114(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Odd::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "OriginLine * Flector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "OriginLine * Flector");
     }
     #[inline(never)]
     fn p115(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Multivector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), &rhs), "OriginLine * Multivector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::from(a * b)), 1e-12), "OriginLine * Multivector");
     }
     #[inline(never)]
     fn p116(rng: &mut Rng) {
         let (a, b): (pga2d::OriginLine<(), f64>, pga2d::OriginLine<(), f64>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::from(a) * cga2d::oriented::Vector::from(b));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), &rhs), "OriginLine * OriginLine");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::from(a * b)), 1e-12), "OriginLine * OriginLine");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -4983,1123 +4978,1123 @@ fn pga3d_to_cga3d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Scalar * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Scalar * Plane");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Scalar * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Line");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Scalar * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Point");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Scalar * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Direction");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Scalar * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Translator");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Scalar * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Motor");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Scalar * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Scalar * Flector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Scalar * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Spin");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Scalar * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Moment");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (pga3d::Scalar<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Scalar * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Scalar * OriginPlane");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Plane * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Plane * Scalar");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Plane * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Plane * Plane");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Plane * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Plane * Line");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Plane * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Plane * Point");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Plane * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Plane * Direction");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Plane * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Plane * Pseudoscalar");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Plane * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Plane * Rotor");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Plane * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Plane * Translator");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Plane * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Plane * Motor");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Plane * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Plane * Flector");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Plane * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Plane * Multivector");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Plane * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Plane * Spin");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Plane * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Plane * Moment");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (pga3d::Plane<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Plane * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Plane * OriginPlane");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Line * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Line * Scalar");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Line * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Line * Plane");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Line * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Line");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Line * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Line * Point");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Line * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Line * Direction");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Line * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Line * Pseudoscalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Line * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Rotor");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Line * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Translator");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Line * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Motor");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Line * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Line * Flector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Line * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Line * Multivector");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Line * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Spin");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Line * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Line * Moment");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (pga3d::Line<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Line * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Line * OriginPlane");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Point * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Point * Scalar");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Point * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Point * Plane");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Point * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Point * Line");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Point * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Point * Point");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Point * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Point * Direction");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Point * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Point * Pseudoscalar");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Point * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Point * Rotor");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Point * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Point * Translator");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Point * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Point * Motor");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Point * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Point * Flector");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Point * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Point * Multivector");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Point * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Point * Spin");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Point * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Point * Moment");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (pga3d::Point<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Point * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Point * OriginPlane");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Direction * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Direction * Scalar");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Direction * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Direction * Plane");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Direction * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Direction * Line");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Direction * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Direction * Point");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Direction * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Direction * Rotor");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Direction * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Direction * Translator");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Direction * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Direction * Motor");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Direction * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Direction * Flector");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Direction * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Direction * Multivector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Direction * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Direction * Spin");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (pga3d::Direction<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Direction * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Direction * OriginPlane");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Plane");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Line");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Point");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Translator");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Motor");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Flector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Spin");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (pga3d::Pseudoscalar<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * OriginPlane");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Plane");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Line");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Point");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Direction");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Translator");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Motor");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * Flector");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Spin");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Rotor * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Rotor * Moment");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (pga3d::Rotor<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Rotor * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Rotor * OriginPlane");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Scalar");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Translator * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Translator * Plane");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Line");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Translator * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Translator * Point");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Translator * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Translator * Direction");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), &rhs), "Translator * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), 1e-12), "Translator * Pseudoscalar");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Rotor");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Translator");
     }
     #[inline(never)]
     fn p100(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Motor");
     }
     #[inline(never)]
     fn p101(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Translator * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Translator * Flector");
     }
     #[inline(never)]
     fn p102(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Translator * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Translator * Multivector");
     }
     #[inline(never)]
     fn p103(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Translator * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Translator * Spin");
     }
     #[inline(never)]
     fn p104(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Translator * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Translator * Moment");
     }
     #[inline(never)]
     fn p105(rng: &mut Rng) {
         let (a, b): (pga3d::Translator<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Translator * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Translator * OriginPlane");
     }
     #[inline(never)]
     fn p106(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Scalar");
     }
     #[inline(never)]
     fn p107(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * Plane");
     }
     #[inline(never)]
     fn p108(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Line");
     }
     #[inline(never)]
     fn p109(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * Point");
     }
     #[inline(never)]
     fn p110(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * Direction");
     }
     #[inline(never)]
     fn p111(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Pseudoscalar");
     }
     #[inline(never)]
     fn p112(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Rotor");
     }
     #[inline(never)]
     fn p113(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Translator");
     }
     #[inline(never)]
     fn p114(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Motor");
     }
     #[inline(never)]
     fn p115(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * Flector");
     }
     #[inline(never)]
     fn p116(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Motor * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Motor * Multivector");
     }
     #[inline(never)]
     fn p117(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Spin");
     }
     #[inline(never)]
     fn p118(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Moment");
     }
     #[inline(never)]
     fn p119(rng: &mut Rng) {
         let (a, b): (pga3d::Motor<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * OriginPlane");
     }
     #[inline(never)]
     fn p120(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Scalar");
     }
     #[inline(never)]
     fn p121(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Flector * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * Plane");
     }
     #[inline(never)]
     fn p122(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Line");
     }
     #[inline(never)]
     fn p123(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Flector * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * Point");
     }
     #[inline(never)]
     fn p124(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Flector * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * Direction");
     }
     #[inline(never)]
     fn p125(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Pseudoscalar");
     }
     #[inline(never)]
     fn p126(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Rotor");
     }
     #[inline(never)]
     fn p127(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Translator");
     }
     #[inline(never)]
     fn p128(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Motor");
     }
     #[inline(never)]
     fn p129(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Flector * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * Flector");
     }
     #[inline(never)]
     fn p130(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Flector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Flector * Multivector");
     }
     #[inline(never)]
     fn p131(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Spin");
     }
     #[inline(never)]
     fn p132(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Flector * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Flector * Moment");
     }
     #[inline(never)]
     fn p133(rng: &mut Rng) {
         let (a, b): (pga3d::Flector<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Flector * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Flector * OriginPlane");
     }
     #[inline(never)]
     fn p134(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p135(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Plane");
     }
     #[inline(never)]
     fn p136(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Line");
     }
     #[inline(never)]
     fn p137(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Point");
     }
     #[inline(never)]
     fn p138(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Direction");
     }
     #[inline(never)]
     fn p139(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p140(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p141(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Translator");
     }
     #[inline(never)]
     fn p142(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Motor");
     }
     #[inline(never)]
     fn p143(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Flector");
     }
     #[inline(never)]
     fn p144(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p145(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Spin");
     }
     #[inline(never)]
     fn p146(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Moment");
     }
     #[inline(never)]
     fn p147(rng: &mut Rng) {
         let (a, b): (pga3d::Multivector<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * OriginPlane");
     }
     #[inline(never)]
     fn p148(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Spin * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Spin * Scalar");
     }
     #[inline(never)]
     fn p149(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Spin * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Spin * Plane");
     }
     #[inline(never)]
     fn p150(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Spin * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Spin * Line");
     }
     #[inline(never)]
     fn p151(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Spin * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Spin * Point");
     }
     #[inline(never)]
     fn p152(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Spin * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Spin * Direction");
     }
     #[inline(never)]
     fn p153(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Spin * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Spin * Pseudoscalar");
     }
     #[inline(never)]
     fn p154(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Spin * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Spin * Rotor");
     }
     #[inline(never)]
     fn p155(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Spin * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Spin * Translator");
     }
     #[inline(never)]
     fn p156(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Spin * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Spin * Motor");
     }
     #[inline(never)]
     fn p157(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Spin * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Spin * Flector");
     }
     #[inline(never)]
     fn p158(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Spin * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Spin * Multivector");
     }
     #[inline(never)]
     fn p159(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Spin * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Spin * Spin");
     }
     #[inline(never)]
     fn p160(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Spin * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Spin * Moment");
     }
     #[inline(never)]
     fn p161(rng: &mut Rng) {
         let (a, b): (pga3d::Spin<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Spin * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Spin * OriginPlane");
     }
     #[inline(never)]
     fn p162(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Moment * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Moment * Scalar");
     }
     #[inline(never)]
     fn p163(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Moment * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Moment * Plane");
     }
     #[inline(never)]
     fn p164(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Moment * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Moment * Line");
     }
     #[inline(never)]
     fn p165(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Moment * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Moment * Point");
     }
     #[inline(never)]
     fn p166(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Moment * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Moment * Rotor");
     }
     #[inline(never)]
     fn p167(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Moment * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Moment * Translator");
     }
     #[inline(never)]
     fn p168(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Moment * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Moment * Motor");
     }
     #[inline(never)]
     fn p169(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Moment * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Moment * Flector");
     }
     #[inline(never)]
     fn p170(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Moment * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Moment * Multivector");
     }
     #[inline(never)]
     fn p171(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Moment * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Moment * Spin");
     }
     #[inline(never)]
     fn p172(rng: &mut Rng) {
         let (a, b): (pga3d::Moment<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Moment * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Moment * OriginPlane");
     }
     #[inline(never)]
     fn p173(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "OriginPlane * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "OriginPlane * Scalar");
     }
     #[inline(never)]
     fn p174(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Plane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Plane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Plane");
     }
     #[inline(never)]
     fn p175(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Line<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Line");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Line");
     }
     #[inline(never)]
     fn p176(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Point<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Point");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Point");
     }
     #[inline(never)]
     fn p177(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Direction<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Direction");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Direction");
     }
     #[inline(never)]
     fn p178(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "OriginPlane * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "OriginPlane * Pseudoscalar");
     }
     #[inline(never)]
     fn p179(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Rotor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Rotor");
     }
     #[inline(never)]
     fn p180(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Translator<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Translator");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Translator");
     }
     #[inline(never)]
     fn p181(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Motor");
     }
     #[inline(never)]
     fn p182(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Flector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "OriginPlane * Flector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * Flector");
     }
     #[inline(never)]
     fn p183(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "OriginPlane * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "OriginPlane * Multivector");
     }
     #[inline(never)]
     fn p184(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Spin<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Spin");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Spin");
     }
     #[inline(never)]
     fn p185(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::Moment<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "OriginPlane * Moment");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "OriginPlane * Moment");
     }
     #[inline(never)]
     fn p186(rng: &mut Rng) {
         let (a, b): (pga3d::OriginPlane<(), f64>, pga3d::OriginPlane<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "OriginPlane * OriginPlane");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "OriginPlane * OriginPlane");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -6302,601 +6297,601 @@ fn cga2d_to_cga3d() {
     fn p0(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Scalar * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Scalar * Twist");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Scalar * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Trivector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Scalar * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Scalar * Motor");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Scalar * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Scalar * Even");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (cga2d::Scalar<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Vector * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Vector * Twist");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Vector * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Vector * Trivector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Vector * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Vector * Motor");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Vector * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Vector * Even");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (cga2d::Vector<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), &rhs), "Twist * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a * b)), 1e-12), "Twist * Scalar");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Twist * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Twist * Vector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Twist * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Twist * Twist");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Twist * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Twist * Bivector");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Twist * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Twist * Trivector");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), &rhs), "Twist * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), 1e-12), "Twist * Pseudoscalar");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Twist * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Twist * Motor");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Twist * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Twist * Even");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Twist * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Twist * Odd");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (cga2d::Twist<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Twist * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Twist * Multivector");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Bivector * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Bivector * Twist");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Bivector * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Bivector * Trivector");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Bivector * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Bivector * Motor");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Bivector * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Bivector * Even");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (cga2d::Bivector<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Trivector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Trivector * Scalar");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Trivector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Trivector * Vector");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Trivector * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Trivector * Twist");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Trivector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Trivector * Bivector");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Trivector * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Trivector * Trivector");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Trivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Trivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Trivector * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Trivector * Motor");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Trivector * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Trivector * Even");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Trivector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Trivector * Odd");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (cga2d::Trivector<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Trivector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Trivector * Multivector");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Twist");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Trivector");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Motor");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Even");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (cga2d::Pseudoscalar<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Scalar");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * Vector");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Twist");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Motor * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Motor * Bivector");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * Trivector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Motor * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Motor * Pseudoscalar");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), &rhs), "Motor * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a * b)), 1e-12), "Motor * Motor");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Motor * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Motor * Even");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Motor * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Motor * Odd");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (cga2d::Motor<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Motor * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Motor * Multivector");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Even * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Even * Scalar");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Even * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Even * Vector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Even * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Even * Twist");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Even * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Even * Bivector");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Even * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Even * Trivector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Even * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Even * Pseudoscalar");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Even * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Even * Motor");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Even * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Even * Even");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Even * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Even * Odd");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (cga2d::Even<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Even * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Even * Multivector");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Twist");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Odd * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Odd * Trivector");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Motor");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), &rhs), "Odd * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a * b)), 1e-12), "Odd * Even");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (cga2d::Odd<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Scalar::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Vector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Twist::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Twist");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Bivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Trivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Trivector");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Quadvector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Motor::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Motor");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Motor");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Even::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Even");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Even");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Odd::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (cga2d::Multivector<(), f64>, cga2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a) * cga3d::oriented::Multivector::from(b));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x89829));
     for _ in 0..4 {
@@ -7012,727 +7007,727 @@ fn cga3d_to_csta() {
     fn p0(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Scalar * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Scalar * Twist");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Scalar * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Trivector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), &rhs), "Scalar * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), 1e-12), "Scalar * Quadvector");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Scalar * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Scalar * Motor");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Scalar * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Scalar * Even");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (cga3d::Scalar<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Twist");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Vector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Vector * Trivector");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Quadvector");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Motor");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Even");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (cga3d::Vector<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Twist * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Twist * Scalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Twist * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Twist * Vector");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Twist * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Twist * Twist");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Twist * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Twist * Bivector");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Twist * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Twist * Trivector");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Twist * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Twist * Quadvector");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Twist * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Twist * Pseudoscalar");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Twist * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Twist * Motor");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Twist * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Twist * Even");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Twist * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Twist * Odd");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (cga3d::Twist<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Twist * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Twist * Multivector");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Bivector * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Bivector * Twist");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Bivector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Trivector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Bivector * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Bivector * Quadvector");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Bivector * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Bivector * Motor");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Bivector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Bivector * Even");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (cga3d::Bivector<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Trivector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Trivector * Scalar");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Trivector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Trivector * Vector");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Twist");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Bivector");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Trivector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Trivector * Trivector");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Quadvector");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), &rhs), "Trivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), 1e-12), "Trivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Motor");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Even");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Trivector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Trivector * Odd");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (cga3d::Trivector<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Trivector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Trivector * Multivector");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), &rhs), "Quadvector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), 1e-12), "Quadvector * Scalar");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Quadvector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Quadvector * Vector");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Quadvector * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Quadvector * Twist");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Quadvector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Quadvector * Bivector");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Quadvector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Quadvector * Trivector");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Quadvector * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Quadvector * Quadvector");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Quadvector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Quadvector * Pseudoscalar");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Quadvector * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Quadvector * Motor");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Quadvector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Quadvector * Even");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Quadvector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Quadvector * Odd");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (cga3d::Quadvector<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Quadvector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Quadvector * Multivector");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Twist");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Trivector");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Quadvector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Motor");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Even");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (cga3d::Pseudoscalar<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Motor * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Motor * Scalar");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Motor * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Motor * Vector");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Motor * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Motor * Twist");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Motor * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Motor * Bivector");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Motor * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Motor * Trivector");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Motor * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Motor * Quadvector");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Motor * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Motor * Pseudoscalar");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Motor * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Motor * Motor");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Motor * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Motor * Even");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Motor * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Motor * Odd");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (cga3d::Motor<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Motor * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Motor * Multivector");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Even * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Even * Scalar");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Even * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Even * Vector");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Even * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Even * Twist");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Even * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Even * Bivector");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Even * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Even * Trivector");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Even * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Even * Quadvector");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Even * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Even * Pseudoscalar");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Even * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Even * Motor");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Even * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Even * Even");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Even * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Even * Odd");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (cga3d::Even<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Even * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Even * Multivector");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p100(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p101(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Twist");
     }
     #[inline(never)]
     fn p102(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p103(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Odd * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Odd * Trivector");
     }
     #[inline(never)]
     fn p104(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Quadvector");
     }
     #[inline(never)]
     fn p105(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p106(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Motor");
     }
     #[inline(never)]
     fn p107(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Even");
     }
     #[inline(never)]
     fn p108(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p109(rng: &mut Rng) {
         let (a, b): (cga3d::Odd<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p110(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p111(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p112(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Twist<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Twist");
     }
     #[inline(never)]
     fn p113(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Bivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p114(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Trivector");
     }
     #[inline(never)]
     fn p115(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Quadvector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Quadvector");
     }
     #[inline(never)]
     fn p116(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Quintvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p117(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Motor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Motor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Motor");
     }
     #[inline(never)]
     fn p118(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Even::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Even");
     }
     #[inline(never)]
     fn p119(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p120(rng: &mut Rng) {
         let (a, b): (cga3d::Multivector<(), f64>, cga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff10));
     for _ in 0..4 {
@@ -7869,601 +7864,601 @@ fn vga3d_to_sta() {
     fn p0(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Scalar * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Scalar * Paravector");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Scalar * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Scalar * Rotor");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Scalar * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Horizontal");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (vga3d::Scalar<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Scalar * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Tilt");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Paravector");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Rotor");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Horizontal");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (vga3d::Vector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Tilt");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Paravector");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Rotor");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Horizontal");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (vga3d::Bivector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Tilt");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Paravector");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Rotor");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Horizontal");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (vga3d::Pseudoscalar<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Tilt");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Scalar");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Vector");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Bivector");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Pseudoscalar");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Paravector");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Rotor");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Odd");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Multivector");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Horizontal");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (vga3d::Paravector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Paravector * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Paravector * Tilt");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Scalar");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Vector");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Bivector");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Pseudoscalar");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Paravector");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Rotor");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Odd");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Multivector");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Horizontal");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (vga3d::Rotor<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Rotor * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Rotor * Tilt");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Paravector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Rotor");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Horizontal");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (vga3d::Odd<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Tilt");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Paravector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Rotor");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Horizontal");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (vga3d::Multivector<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Multivector * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Multivector * Tilt");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Horizontal * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Horizontal * Scalar");
     }
     #[inline(never)]
     fn p81(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Vector");
     }
     #[inline(never)]
     fn p82(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Bivector");
     }
     #[inline(never)]
     fn p83(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Horizontal * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Horizontal * Pseudoscalar");
     }
     #[inline(never)]
     fn p84(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Paravector");
     }
     #[inline(never)]
     fn p85(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Rotor");
     }
     #[inline(never)]
     fn p86(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Odd");
     }
     #[inline(never)]
     fn p87(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Multivector");
     }
     #[inline(never)]
     fn p88(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Horizontal");
     }
     #[inline(never)]
     fn p89(rng: &mut Rng) {
         let (a, b): (vga3d::Horizontal<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Horizontal * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Horizontal * Tilt");
     }
     #[inline(never)]
     fn p90(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Tilt * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Tilt * Scalar");
     }
     #[inline(never)]
     fn p91(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Vector");
     }
     #[inline(never)]
     fn p92(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Bivector");
     }
     #[inline(never)]
     fn p93(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Pseudoscalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Tilt * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Tilt * Pseudoscalar");
     }
     #[inline(never)]
     fn p94(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Paravector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Paravector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Paravector");
     }
     #[inline(never)]
     fn p95(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Rotor<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Rotor");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Rotor");
     }
     #[inline(never)]
     fn p96(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Odd");
     }
     #[inline(never)]
     fn p97(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Multivector");
     }
     #[inline(never)]
     fn p98(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Horizontal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Horizontal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Horizontal");
     }
     #[inline(never)]
     fn p99(rng: &mut Rng) {
         let (a, b): (vga3d::Tilt<(), f64>, vga3d::Tilt<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Tilt * Tilt");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Tilt * Tilt");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x565f7));
     for _ in 0..4 {
@@ -8579,487 +8574,487 @@ fn sta2d_to_sta() {
     fn p0(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Scalar * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Scalar * Even");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Scalar * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Scalar * Spatial");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (sta2d::Scalar<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Scalar * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Temporal");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Vector * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Vector * Even");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Vector * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Vector * Spatial");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (sta2d::Vector<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Vector * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Vector * Temporal");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Even");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Bivector * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Spatial");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (sta2d::Bivector<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Bivector * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Bivector * Temporal");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Even");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Spatial");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (sta2d::Pseudoscalar<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Temporal");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Even * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Even * Scalar");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Even * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Even * Vector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Even * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Even * Bivector");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Even * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Even * Pseudoscalar");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Even * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Even * Even");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Even * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Even * Odd");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Even * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Even * Multivector");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Even * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Even * Spatial");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (sta2d::Even<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Even * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Even * Temporal");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Odd * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Odd * Even");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Odd * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Odd * Spatial");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (sta2d::Odd<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Odd * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Odd * Temporal");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Even");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Spatial");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (sta2d::Multivector<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Temporal");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Spatial * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Spatial * Scalar");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Spatial * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Spatial * Vector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Spatial * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Spatial * Bivector");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Spatial * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Spatial * Pseudoscalar");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Spatial * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Spatial * Even");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Spatial * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Spatial * Odd");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Spatial * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Spatial * Multivector");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Spatial * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Spatial * Spatial");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (sta2d::Spatial<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Spatial * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Spatial * Temporal");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Scalar::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), &rhs), "Temporal * Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::from(a * b)), 1e-12), "Temporal * Scalar");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Temporal * Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Temporal * Vector");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Temporal * Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Temporal * Bivector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Trivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), &rhs), "Temporal * Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::from(a * b)), 1e-12), "Temporal * Pseudoscalar");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Even::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Temporal * Even");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Temporal * Even");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Odd::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Temporal * Odd");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Temporal * Odd");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Multivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), &rhs), "Temporal * Multivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Multivector::from(a * b)), 1e-12), "Temporal * Multivector");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Spatial<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Vector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), &rhs), "Temporal * Spatial");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::from(a * b)), 1e-12), "Temporal * Spatial");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (sta2d::Temporal<(), f64>, sta2d::Temporal<(), f64>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::from(a) * sta::oriented::Bivector::from(b));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), &rhs), "Temporal * Temporal");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::from(a * b)), 1e-12), "Temporal * Temporal");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x565f7));
     for _ in 0..4 {
@@ -9156,487 +9151,487 @@ fn sta_to_stap() {
     fn p0(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Scalar * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Trivector");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Scalar * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Scalar * Phasor");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Scalar * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Scalar * Even");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Vector * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Vector * Trivector");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Vector * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Vector * Phasor");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Vector * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Vector * Even");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Bivector * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Bivector * Trivector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Bivector * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Bivector * Phasor");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Bivector * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Bivector * Even");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Trivector * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Trivector * Scalar");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Trivector * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Trivector * Vector");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Trivector * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Trivector * Bivector");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Trivector * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Trivector * Trivector");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Trivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Trivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Trivector * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Trivector * Phasor");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Trivector * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Trivector * Even");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Trivector * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Trivector * Odd");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Trivector * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Trivector * Multivector");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Trivector");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Phasor");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Even");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Phasor * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Phasor * Scalar");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Phasor * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Phasor * Vector");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), &rhs), "Phasor * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::from(a * b)), 1e-12), "Phasor * Bivector");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Phasor * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Phasor * Trivector");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Phasor * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Phasor * Pseudoscalar");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Phasor * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Phasor * Phasor");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Phasor * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Phasor * Even");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Phasor * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Phasor * Odd");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Phasor * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Phasor * Multivector");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Even * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Even * Scalar");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Even * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Even * Vector");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Even * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Even * Bivector");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Even * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Even * Trivector");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Even * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Even * Pseudoscalar");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Even * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Even * Phasor");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Even * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Even * Even");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Even * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Even * Odd");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Even * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Even * Multivector");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Odd * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Odd * Trivector");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Odd * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Odd * Phasor");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), &rhs), "Odd * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::from(a * b)), 1e-12), "Odd * Even");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Scalar::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Vector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Bivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Trivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Trivector");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Quadvector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Phasor");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Phasor");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Motor::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Even");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Even");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Odd::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::from(a) * stap::oriented::Multivector::from(b));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6c132));
     for _ in 0..4 {
@@ -9733,487 +9728,487 @@ fn sta_to_csta() {
     fn p0(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), &rhs), "Scalar * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), 1e-12), "Scalar * Scalar");
     }
     #[inline(never)]
     fn p1(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Scalar * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Scalar * Vector");
     }
     #[inline(never)]
     fn p2(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Scalar * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Scalar * Bivector");
     }
     #[inline(never)]
     fn p3(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Scalar * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Scalar * Trivector");
     }
     #[inline(never)]
     fn p4(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), &rhs), "Scalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), 1e-12), "Scalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p5(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Scalar * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Scalar * Phasor");
     }
     #[inline(never)]
     fn p6(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Scalar * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Scalar * Even");
     }
     #[inline(never)]
     fn p7(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Scalar * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Scalar * Odd");
     }
     #[inline(never)]
     fn p8(rng: &mut Rng) {
         let (a, b): (sta::Scalar<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Scalar * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Scalar * Multivector");
     }
     #[inline(never)]
     fn p9(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Vector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Vector * Scalar");
     }
     #[inline(never)]
     fn p10(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Vector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Vector * Vector");
     }
     #[inline(never)]
     fn p11(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Bivector");
     }
     #[inline(never)]
     fn p12(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Vector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Vector * Trivector");
     }
     #[inline(never)]
     fn p13(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Vector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Vector * Pseudoscalar");
     }
     #[inline(never)]
     fn p14(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Phasor");
     }
     #[inline(never)]
     fn p15(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Vector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Vector * Even");
     }
     #[inline(never)]
     fn p16(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Vector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Vector * Odd");
     }
     #[inline(never)]
     fn p17(rng: &mut Rng) {
         let (a, b): (sta::Vector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Vector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Vector * Multivector");
     }
     #[inline(never)]
     fn p18(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Bivector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Bivector * Scalar");
     }
     #[inline(never)]
     fn p19(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Bivector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Vector");
     }
     #[inline(never)]
     fn p20(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Bivector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Bivector * Bivector");
     }
     #[inline(never)]
     fn p21(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Bivector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Trivector");
     }
     #[inline(never)]
     fn p22(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Bivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Bivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p23(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Bivector * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Bivector * Phasor");
     }
     #[inline(never)]
     fn p24(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Bivector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Bivector * Even");
     }
     #[inline(never)]
     fn p25(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Bivector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Bivector * Odd");
     }
     #[inline(never)]
     fn p26(rng: &mut Rng) {
         let (a, b): (sta::Bivector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Bivector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Bivector * Multivector");
     }
     #[inline(never)]
     fn p27(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Trivector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Trivector * Scalar");
     }
     #[inline(never)]
     fn p28(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Trivector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Trivector * Vector");
     }
     #[inline(never)]
     fn p29(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Bivector");
     }
     #[inline(never)]
     fn p30(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Trivector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Trivector * Trivector");
     }
     #[inline(never)]
     fn p31(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Trivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Trivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p32(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Phasor");
     }
     #[inline(never)]
     fn p33(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Trivector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Trivector * Even");
     }
     #[inline(never)]
     fn p34(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Trivector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Trivector * Odd");
     }
     #[inline(never)]
     fn p35(rng: &mut Rng) {
         let (a, b): (sta::Trivector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Trivector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Trivector * Multivector");
     }
     #[inline(never)]
     fn p36(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), &rhs), "Pseudoscalar * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a * b)), 1e-12), "Pseudoscalar * Scalar");
     }
     #[inline(never)]
     fn p37(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), &rhs), "Pseudoscalar * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::from(a * b)), 1e-12), "Pseudoscalar * Vector");
     }
     #[inline(never)]
     fn p38(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Pseudoscalar * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Pseudoscalar * Bivector");
     }
     #[inline(never)]
     fn p39(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), &rhs), "Pseudoscalar * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::from(a * b)), 1e-12), "Pseudoscalar * Trivector");
     }
     #[inline(never)]
     fn p40(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), &rhs), "Pseudoscalar * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::from(a * b)), 1e-12), "Pseudoscalar * Pseudoscalar");
     }
     #[inline(never)]
     fn p41(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Phasor");
     }
     #[inline(never)]
     fn p42(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Pseudoscalar * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Pseudoscalar * Even");
     }
     #[inline(never)]
     fn p43(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Pseudoscalar * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Pseudoscalar * Odd");
     }
     #[inline(never)]
     fn p44(rng: &mut Rng) {
         let (a, b): (sta::Pseudoscalar<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Pseudoscalar * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Pseudoscalar * Multivector");
     }
     #[inline(never)]
     fn p45(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Phasor * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Phasor * Scalar");
     }
     #[inline(never)]
     fn p46(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Phasor * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Phasor * Vector");
     }
     #[inline(never)]
     fn p47(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), &rhs), "Phasor * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::from(a * b)), 1e-12), "Phasor * Bivector");
     }
     #[inline(never)]
     fn p48(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Phasor * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Phasor * Trivector");
     }
     #[inline(never)]
     fn p49(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Phasor * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Phasor * Pseudoscalar");
     }
     #[inline(never)]
     fn p50(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Phasor * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Phasor * Phasor");
     }
     #[inline(never)]
     fn p51(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Phasor * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Phasor * Even");
     }
     #[inline(never)]
     fn p52(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Phasor * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Phasor * Odd");
     }
     #[inline(never)]
     fn p53(rng: &mut Rng) {
         let (a, b): (sta::Phasor<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Phasor * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Phasor * Multivector");
     }
     #[inline(never)]
     fn p54(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Even * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Even * Scalar");
     }
     #[inline(never)]
     fn p55(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Even * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Even * Vector");
     }
     #[inline(never)]
     fn p56(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Even * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Even * Bivector");
     }
     #[inline(never)]
     fn p57(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Even * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Even * Trivector");
     }
     #[inline(never)]
     fn p58(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Even * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Even * Pseudoscalar");
     }
     #[inline(never)]
     fn p59(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Even * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Even * Phasor");
     }
     #[inline(never)]
     fn p60(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Even * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Even * Even");
     }
     #[inline(never)]
     fn p61(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Even * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Even * Odd");
     }
     #[inline(never)]
     fn p62(rng: &mut Rng) {
         let (a, b): (sta::Even<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Even * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Even * Multivector");
     }
     #[inline(never)]
     fn p63(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Scalar");
     }
     #[inline(never)]
     fn p64(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Odd * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Odd * Vector");
     }
     #[inline(never)]
     fn p65(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Bivector");
     }
     #[inline(never)]
     fn p66(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Odd * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Odd * Trivector");
     }
     #[inline(never)]
     fn p67(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Pseudoscalar");
     }
     #[inline(never)]
     fn p68(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Phasor");
     }
     #[inline(never)]
     fn p69(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), &rhs), "Odd * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::from(a * b)), 1e-12), "Odd * Even");
     }
     #[inline(never)]
     fn p70(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), &rhs), "Odd * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::from(a * b)), 1e-12), "Odd * Odd");
     }
     #[inline(never)]
     fn p71(rng: &mut Rng) {
         let (a, b): (sta::Odd<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Odd * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Odd * Multivector");
     }
     #[inline(never)]
     fn p72(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Scalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Scalar::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Scalar");
     }
     #[inline(never)]
     fn p73(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Vector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Vector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Vector");
     }
     #[inline(never)]
     fn p74(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Bivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Twist::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Bivector");
     }
     #[inline(never)]
     fn p75(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Trivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Trivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Trivector");
     }
     #[inline(never)]
     fn p76(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Pseudoscalar<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Quadvector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Pseudoscalar");
     }
     #[inline(never)]
     fn p77(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Phasor<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Phasor");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Phasor");
     }
     #[inline(never)]
     fn p78(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Even<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Motor::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Even");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Even");
     }
     #[inline(never)]
     fn p79(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Odd<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Odd::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Odd");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Odd");
     }
     #[inline(never)]
     fn p80(rng: &mut Rng) {
         let (a, b): (sta::Multivector<(), f64>, sta::Multivector<(), f64>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::from(a) * csta::oriented::Multivector::from(b));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), &rhs), "Multivector * Multivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Multivector::from(a * b)), 1e-12), "Multivector * Multivector");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6c132));
     for _ in 0..4 {

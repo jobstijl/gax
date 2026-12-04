@@ -193,6 +193,18 @@ where
 /// assert!(p.approx_eq(&q, 1e-3) && !p.abs_diff_eq(&q, 1e-3));
 /// ```
 ///
+/// A plain number (`f32`, `f64`) compares the same way, as a value of one coefficient: a
+/// volume, a norm, an angle.
+///
+/// ```
+/// use gax::ApproxEq;
+/// assert!(0.1f64.approx_eq(&(0.3 - 0.2), 1e-15));
+/// // Relative for a large number, absolute below 1.
+/// assert!(1e9f64.approx_eq(&(1e9 + 1.0), 1e-8) && !1e-9f64.approx_eq(&2e-9, 1e-12));
+/// assert_eq!(3.0f64.max_abs_diff(&1.0), 2.0);
+/// assert!(f64::NAN.max_abs_diff(&0.0).is_nan() && !f64::NAN.approx_eq(&f64::NAN, 1.0));
+/// ```
+///
 /// [`abs_diff_eq`]: ApproxEq::abs_diff_eq
 pub trait ApproxEq {
     /// Whether every coefficient is within `tol` (relative to the magnitude, see above).
@@ -227,6 +239,26 @@ where
         })
     }
 }
+
+/// A plain number compares as a value of one coefficient.
+macro_rules! approx_eq_for_number {
+    ($($t:ty),*) => {$(
+        impl ApproxEq for $t {
+            #[inline]
+            fn approx_eq(&self, other: &Self, tol: f64) -> bool {
+                let (a, b) = (f64::from(*self), f64::from(*other));
+                // A NaN is dropped from the scale and kept in the difference: never close.
+                (a - b).abs() <= tol * a.abs().max(b.abs()).max(1.0)
+            }
+
+            #[inline]
+            fn max_abs_diff(&self, other: &Self) -> f64 {
+                (f64::from(*self) - f64::from(*other)).abs()
+            }
+        }
+    )*};
+}
+approx_eq_for_number!(f32, f64);
 
 /// The zero value, map or form of `M`'s type.
 #[inline(always)]

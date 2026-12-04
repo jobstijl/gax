@@ -7,20 +7,15 @@
 
 #![cfg_attr(rustfmt, rustfmt::skip)]
 // The helpers go unused when no pair of algebras here is enabled.
-#![allow(dead_code, clippy::pedantic, clippy::too_many_lines, clippy::useless_conversion)]
+#![allow(dead_code, unused_imports, clippy::pedantic, clippy::too_many_lines, clippy::useless_conversion)]
 
-use gax::Extensor;
+use gax::{ApproxEq, Extensor};
 
 struct Rng(rand::rngs::StdRng);
 impl Rng {
     fn value<M: Extensor<Slots = (), Coef = f64>>(&mut self) -> M {
         M::from_coeffs(<M::Kind as gax::Kind>::arr_from_fn(|_| rand::Rng::random_range(&mut self.0, -1.0..1.0)))
     }
-}
-
-fn close<M: Extensor<Slots = (), Coef = f64>>(a: &M, b: &M) -> bool {
-    let (a, b) = (a.coeffs().as_ref(), b.coeffs().as_ref());
-    a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-12 * (1.0 + x.abs().max(y.abs())))
 }
 
 /// The inclusion of `cga2d` in `cga3d`.
@@ -33,536 +28,536 @@ fn cga2d_in_cga3d() {
         let x: cga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: cga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: cga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: cga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: cga2d::oriented::Twist<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Twist dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Twist dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: cga2d::oriented::Twist<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Twist undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Twist undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: cga2d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: cga2d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: cga2d::oriented::Trivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Trivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: cga2d::oriented::Trivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Trivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: cga2d::oriented::Motor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Motor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: cga2d::oriented::Motor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Motor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: cga2d::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: cga2d::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: cga2d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: cga2d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: cga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: cga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Twist");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Trivector");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Scalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Vector");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Twist");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Bivector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Trivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Twist");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Trivector");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Twist");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Trivector");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Scalar<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Bivector");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Trivector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Pseudoscalar");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Twist");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Twist");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Twist");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Scalar<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c66(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c67(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c68(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Bivector");
     }
     #[inline(never)]
     fn c69(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Trivector");
     }
     #[inline(never)]
     fn c70(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Pseudoscalar");
     }
     #[inline(never)]
     fn c71(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Twist");
     }
     #[inline(never)]
     fn c72(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c73(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c74(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c75(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c76(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Twist");
     }
     #[inline(never)]
     fn c77(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c78(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c79(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c80(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c81(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c82(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Twist");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Twist");
     }
     #[inline(never)]
     fn c83(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c84(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c85(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -665,536 +660,536 @@ fn cga2d_in_csta() {
         let x: cga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: cga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: cga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: cga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: cga2d::oriented::Twist<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Twist dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Twist dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: cga2d::oriented::Twist<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Twist undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Twist undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: cga2d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: cga2d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: cga2d::oriented::Trivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Trivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: cga2d::oriented::Trivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Trivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: cga2d::oriented::Motor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Motor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: cga2d::oriented::Motor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Motor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: cga2d::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: cga2d::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: cga2d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: cga2d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: cga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: cga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Twist");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Trivector");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Scalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Vector");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Twist");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Bivector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Trivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Motor<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Twist");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Trivector");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Even<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Twist");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Trivector");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Odd<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Scalar<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Bivector");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Trivector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Pseudoscalar");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Twist");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Twist");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Twist");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Scalar<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c66(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c67(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Vector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c68(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Bivector");
     }
     #[inline(never)]
     fn c69(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Trivector");
     }
     #[inline(never)]
     fn c70(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Twist<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Pseudoscalar");
     }
     #[inline(never)]
     fn c71(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Twist");
     }
     #[inline(never)]
     fn c72(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c73(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c74(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Bivector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c75(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c76(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Twist");
     }
     #[inline(never)]
     fn c77(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c78(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c79(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Trivector<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c80(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Twist::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c81(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c82(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Twist");
     }
     #[inline(never)]
     fn c83(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c84(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c85(rng: &mut Rng) {
         let (a, b): (cga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -1297,646 +1292,646 @@ fn cga3d_in_csta() {
         let x: cga3d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: cga3d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: cga3d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: cga3d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: cga3d::oriented::Twist<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Twist dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Twist dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: cga3d::oriented::Twist<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Twist undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Twist undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: cga3d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: cga3d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: cga3d::oriented::Trivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Trivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: cga3d::oriented::Trivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Trivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: cga3d::oriented::Quadvector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Quadvector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Quadvector dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: cga3d::oriented::Quadvector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Quadvector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Quadvector undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: cga3d::oriented::Motor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Motor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: cga3d::oriented::Motor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Motor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: cga3d::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: cga3d::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: cga3d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: cga3d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let x: cga3d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let x: cga3d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Twist");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Trivector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Quadvector");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Motor<(), f64, gax::Extrinsic>, cga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Scalar");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Motor<(), f64, gax::Extrinsic>, cga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Vector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Motor<(), f64, gax::Extrinsic>, cga3d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Twist");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Motor<(), f64, gax::Extrinsic>, cga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Bivector");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Motor<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Trivector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Motor<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Quadvector");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Motor<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Even<(), f64, gax::Extrinsic>, cga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Even<(), f64, gax::Extrinsic>, cga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Even<(), f64, gax::Extrinsic>, cga3d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Twist");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Even<(), f64, gax::Extrinsic>, cga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Even<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Trivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Even<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Quadvector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Even<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Odd<(), f64, gax::Extrinsic>, cga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Odd<(), f64, gax::Extrinsic>, cga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Odd<(), f64, gax::Extrinsic>, cga3d::oriented::Twist<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Twist");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Odd<(), f64, gax::Extrinsic>, cga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Odd<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Trivector");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Odd<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Quadvector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Odd<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Scalar<(), f64, gax::Intrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Intrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Quadvector");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Intrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Twist<(), f64, gax::Intrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Trivector");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Twist<(), f64, gax::Intrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Quadvector");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Twist<(), f64, gax::Intrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Pseudoscalar");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Bivector<(), f64, gax::Intrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Bivector<(), f64, gax::Intrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Quadvector");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Bivector<(), f64, gax::Intrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Intrinsic>, cga3d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Twist");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Intrinsic>, cga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Intrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Intrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Quadvector");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Intrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>, cga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Vector");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>, cga3d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Twist");
     }
     #[inline(never)]
     fn c66(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>, cga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Bivector");
     }
     #[inline(never)]
     fn c67(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Trivector");
     }
     #[inline(never)]
     fn c68(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Quadvector");
     }
     #[inline(never)]
     fn c69(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c70(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c71(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c72(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga3d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Twist");
     }
     #[inline(never)]
     fn c73(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c74(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c75(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Quadvector");
     }
     #[inline(never)]
     fn c76(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c77(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Scalar<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c78(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Quadvector");
     }
     #[inline(never)]
     fn c79(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Vector<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c80(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Twist<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Trivector");
     }
     #[inline(never)]
     fn c81(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Twist<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Quadvector");
     }
     #[inline(never)]
     fn c82(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Twist<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Twist vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Twist vee Pseudoscalar");
     }
     #[inline(never)]
     fn c83(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Bivector<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c84(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Bivector<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Quadvector");
     }
     #[inline(never)]
     fn c85(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Bivector<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c86(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Extrinsic>, cga3d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Twist");
     }
     #[inline(never)]
     fn c87(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Extrinsic>, cga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c88(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c89(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Quadvector");
     }
     #[inline(never)]
     fn c90(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Trivector<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c91(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>, cga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Vector");
     }
     #[inline(never)]
     fn c92(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>, cga3d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Twist");
     }
     #[inline(never)]
     fn c93(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>, cga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Bivector");
     }
     #[inline(never)]
     fn c94(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Trivector");
     }
     #[inline(never)]
     fn c95(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Quadvector");
     }
     #[inline(never)]
     fn c96(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Quadvector<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Quadvector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Quadvector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c97(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c98(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c99(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga3d::oriented::Twist<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Twist");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Twist");
     }
     #[inline(never)]
     fn c100(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c101(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga3d::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c102(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga3d::oriented::Quadvector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Quadvector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Quadvector");
     }
     #[inline(never)]
     fn c103(rng: &mut Rng) {
         let (a, b): (cga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, cga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -2057,418 +2052,418 @@ fn pga2d_in_pga3d() {
         let x: pga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: pga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: pga2d::oriented::Line<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Line dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Line dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: pga2d::oriented::Line<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Line undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Line undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: pga2d::oriented::Point<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Point dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Point dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: pga2d::oriented::Point<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Point undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Point undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: pga2d::oriented::Direction<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Direction dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Direction dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: pga2d::oriented::Direction<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Direction undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Direction undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: pga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: pga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: pga2d::oriented::Translator<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Translator dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Translator dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: pga2d::oriented::Translator<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Translator undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Translator undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: pga2d::oriented::Motor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Motor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: pga2d::oriented::Motor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Motor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: pga2d::oriented::Flector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Flector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Flector dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: pga2d::oriented::Flector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Flector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Flector undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: pga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: pga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let x: pga2d::oriented::OriginLine<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "OriginLine dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "OriginLine dual");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let x: pga2d::oriented::OriginLine<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "OriginLine undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "OriginLine undual");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Line");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Point");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Pseudoscalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Scalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Line");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Point");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Pseudoscalar");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Line");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Point");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Scalar");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Line");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Point");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Translator::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Line");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Point");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Scalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Line");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Point");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Scalar<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Intrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Point");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Pseudoscalar");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Intrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Line");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Intrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Point");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Pseudoscalar");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Line");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Point");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Scalar<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Point");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Pseudoscalar");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Line");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Point");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Pseudoscalar");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::OriginPlane::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Line");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Line");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Point::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Point");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Line::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Point");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -2551,418 +2546,418 @@ fn pga2d_in_stap() {
         let x: pga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: pga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: pga2d::oriented::Line<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Line dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Line dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: pga2d::oriented::Line<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Line undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Line undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: pga2d::oriented::Point<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Point dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Point dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: pga2d::oriented::Point<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Point undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Point undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: pga2d::oriented::Direction<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Direction dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Direction dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: pga2d::oriented::Direction<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Direction undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Direction undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: pga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: pga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: pga2d::oriented::Translator<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Translator dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Translator dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: pga2d::oriented::Translator<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Translator undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Translator undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: pga2d::oriented::Motor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Motor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: pga2d::oriented::Motor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Motor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: pga2d::oriented::Flector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Flector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Flector dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: pga2d::oriented::Flector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Flector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Flector undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: pga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: pga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let x: pga2d::oriented::OriginLine<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "OriginLine dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "OriginLine dual");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let x: pga2d::oriented::OriginLine<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "OriginLine undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "OriginLine undual");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Line");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Point");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Pseudoscalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Scalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Line");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Point");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Pseudoscalar");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Line");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Point");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Rotor<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Scalar");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Line");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Point");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Translator<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Line");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Point");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Motor<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Scalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Line");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Point");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Flector<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Scalar<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Intrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Point");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Pseudoscalar");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Intrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Line");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Intrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Point");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Pseudoscalar");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Line");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Point");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Scalar<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Point");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Line<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Pseudoscalar");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Line");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Point");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Point<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Pseudoscalar");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Line");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Point");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (pga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -3045,614 +3040,614 @@ fn pga3d_in_stap() {
         let x: pga3d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: pga3d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: pga3d::oriented::Plane<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Plane dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Plane dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: pga3d::oriented::Plane<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Plane undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Plane undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: pga3d::oriented::Line<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Line dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Line dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: pga3d::oriented::Line<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Line undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Line undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: pga3d::oriented::Point<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Point dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Point dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: pga3d::oriented::Point<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Point undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Point undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: pga3d::oriented::Direction<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Direction dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Direction dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: pga3d::oriented::Direction<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Direction undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Direction undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: pga3d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: pga3d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: pga3d::oriented::Translator<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Translator dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Translator dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: pga3d::oriented::Translator<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Translator undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Translator undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: pga3d::oriented::Motor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Motor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: pga3d::oriented::Motor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Motor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Motor undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: pga3d::oriented::Flector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Flector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Flector dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: pga3d::oriented::Flector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Flector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Flector undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let x: pga3d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let x: pga3d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let x: pga3d::oriented::Spin<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Spin dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spin dual");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let x: pga3d::oriented::Spin<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Spin undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spin undual");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let x: pga3d::oriented::Moment<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Moment dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Moment dual");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let x: pga3d::oriented::Moment<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Moment undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Moment undual");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let x: pga3d::oriented::OriginPlane<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "OriginPlane dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "OriginPlane dual");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let x: pga3d::oriented::OriginPlane<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "OriginPlane undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "OriginPlane undual");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let x: pga3d::oriented::Tilt<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Tilt dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt dual");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let x: pga3d::oriented::Tilt<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Tilt undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt undual");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let x: pga3d::oriented::TiltMoment<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "TiltMoment dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "TiltMoment dual");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let x: pga3d::oriented::TiltMoment<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "TiltMoment undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "TiltMoment undual");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Plane gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Plane gp Scalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Plane gp Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Plane gp Plane");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Plane gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Plane gp Line");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Plane gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Plane gp Point");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Plane gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Plane gp Pseudoscalar");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Scalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Plane");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Line");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Point");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Line gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Line gp Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Scalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Plane");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Line");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Point");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Point gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Point gp Pseudoscalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Rotor<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Rotor<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Plane");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Rotor<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Line");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Rotor<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Point");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Rotor<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Translator<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Scalar");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Translator<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Plane");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Translator<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Line");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Translator<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Point");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Translator<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Translator gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Translator gp Pseudoscalar");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Motor<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Scalar");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Motor<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Plane");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Motor<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Line");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Motor<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Point");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Motor<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Motor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Motor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Flector<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Scalar");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Flector<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Plane");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Flector<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Line");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Flector<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Point");
     }
     #[inline(never)]
     fn c66(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Flector<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Flector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Flector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c67(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Scalar<(), f64, gax::Intrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c68(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Intrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Plane vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Plane vee Point");
     }
     #[inline(never)]
     fn c69(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Intrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Plane vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Plane vee Pseudoscalar");
     }
     #[inline(never)]
     fn c70(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Intrinsic>, pga3d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Line");
     }
     #[inline(never)]
     fn c71(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Intrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Point");
     }
     #[inline(never)]
     fn c72(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Intrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Pseudoscalar");
     }
     #[inline(never)]
     fn c73(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Intrinsic>, pga3d::oriented::Plane<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Plane");
     }
     #[inline(never)]
     fn c74(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Intrinsic>, pga3d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Line");
     }
     #[inline(never)]
     fn c75(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Intrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Point");
     }
     #[inline(never)]
     fn c76(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Intrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Pseudoscalar");
     }
     #[inline(never)]
     fn c77(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c78(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga3d::oriented::Plane<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Plane");
     }
     #[inline(never)]
     fn c79(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga3d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Line");
     }
     #[inline(never)]
     fn c80(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Point");
     }
     #[inline(never)]
     fn c81(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c82(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Scalar<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c83(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Plane vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Plane vee Point");
     }
     #[inline(never)]
     fn c84(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Plane<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Plane vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Plane vee Pseudoscalar");
     }
     #[inline(never)]
     fn c85(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Line");
     }
     #[inline(never)]
     fn c86(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Point");
     }
     #[inline(never)]
     fn c87(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Line<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Line vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Line vee Pseudoscalar");
     }
     #[inline(never)]
     fn c88(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Plane");
     }
     #[inline(never)]
     fn c89(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Line");
     }
     #[inline(never)]
     fn c90(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Point");
     }
     #[inline(never)]
     fn c91(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Point<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Point vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Point vee Pseudoscalar");
     }
     #[inline(never)]
     fn c92(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::OriginHyperplane::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c93(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga3d::oriented::Plane<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Plane");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Plane");
     }
     #[inline(never)]
     fn c94(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga3d::oriented::Line<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Line");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Line");
     }
     #[inline(never)]
     fn c95(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga3d::oriented::Point<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Point");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Point");
     }
     #[inline(never)]
     fn c96(rng: &mut Rng) {
         let (a, b): (pga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, pga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -3766,424 +3761,424 @@ fn sta_in_csta() {
         let x: sta::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: sta::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: sta::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: sta::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: sta::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: sta::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: sta::oriented::Trivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Trivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: sta::oriented::Trivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Trivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: sta::oriented::Phasor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Phasor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Phasor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: sta::oriented::Phasor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Phasor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Phasor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: sta::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: sta::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: sta::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: sta::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: sta::oriented::ScreenSlice<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "ScreenSlice dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "ScreenSlice dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: sta::oriented::ScreenSlice<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "ScreenSlice undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "ScreenSlice undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: sta::oriented::Screen<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Screen dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Screen dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: sta::oriented::Screen<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Screen undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Screen undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let x: sta::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let x: sta::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Trivector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Trivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Trivector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (sta::oriented::Scalar<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Intrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (sta::oriented::Scalar<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c66(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6c134));
     for _ in 0..4 {
@@ -4267,424 +4262,424 @@ fn sta_in_stap() {
         let x: sta::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: sta::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: sta::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: sta::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: sta::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: sta::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: sta::oriented::Trivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Trivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: sta::oriented::Trivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Trivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Trivector undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: sta::oriented::Phasor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Phasor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Phasor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: sta::oriented::Phasor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Phasor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Phasor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: sta::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: sta::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: sta::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: sta::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: sta::oriented::ScreenSlice<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "ScreenSlice dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "ScreenSlice dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: sta::oriented::ScreenSlice<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "ScreenSlice undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "ScreenSlice undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: sta::oriented::Screen<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Screen dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Screen dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: sta::oriented::Screen<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Screen undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Screen undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let x: sta::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let x: sta::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Trivector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Trivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (sta::oriented::Even<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Trivector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (sta::oriented::Odd<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (sta::oriented::Scalar<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Intrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c52(rng: &mut Rng) {
         let (a, b): (sta::oriented::Scalar<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c53(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Trivector");
     }
     #[inline(never)]
     fn c54(rng: &mut Rng) {
         let (a, b): (sta::oriented::Vector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c55(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c56(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Trivector");
     }
     #[inline(never)]
     fn c57(rng: &mut Rng) {
         let (a, b): (sta::oriented::Bivector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c58(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Vector");
     }
     #[inline(never)]
     fn c59(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Bivector");
     }
     #[inline(never)]
     fn c60(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Trivector");
     }
     #[inline(never)]
     fn c61(rng: &mut Rng) {
         let (a, b): (sta::oriented::Trivector<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Trivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Trivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c62(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c63(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c64(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c65(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Trivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Trivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Trivector");
     }
     #[inline(never)]
     fn c66(rng: &mut Rng) {
         let (a, b): (sta::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Quadvector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6c134));
     for _ in 0..4 {
@@ -4768,318 +4763,318 @@ fn sta2d_in_csta() {
         let x: sta2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: sta2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: sta2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: sta2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: sta2d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: sta2d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: sta2d::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: sta2d::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: sta2d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: sta2d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: sta2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: sta2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: sta2d::oriented::Spatial<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Spatial dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spatial dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: sta2d::oriented::Spatial<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Spatial undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spatial undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: sta2d::oriented::Temporal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Temporal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Temporal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: sta2d::oriented::Temporal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Temporal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Temporal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Scalar<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Scalar<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -5146,318 +5141,318 @@ fn sta2d_in_sta() {
         let x: sta2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: sta2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: sta2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: sta2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: sta2d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: sta2d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: sta2d::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: sta2d::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: sta2d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: sta2d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: sta2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: sta2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: sta2d::oriented::Spatial<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Spatial dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spatial dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: sta2d::oriented::Spatial<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Spatial undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spatial undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: sta2d::oriented::Temporal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Temporal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Temporal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: sta2d::oriented::Temporal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Temporal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Temporal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Scalar<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Scalar<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x565f9));
     for _ in 0..4 {
@@ -5524,318 +5519,318 @@ fn sta2d_in_stap() {
         let x: sta2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: sta2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: sta2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: sta2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: sta2d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: sta2d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: sta2d::oriented::Even<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Even dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: sta2d::oriented::Even<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Even undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Even undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: sta2d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: sta2d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: sta2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: sta2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: sta2d::oriented::Spatial<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Spatial dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spatial dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: sta2d::oriented::Spatial<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Spatial undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Spatial undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: sta2d::oriented::Temporal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Temporal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Temporal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: sta2d::oriented::Temporal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Temporal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Temporal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Scalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Bivector");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Even<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Even gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Even gp Pseudoscalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Odd<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Scalar<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Scalar<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Vector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Bivector<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (sta2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, sta2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -5902,178 +5897,178 @@ fn vga2d_in_cga2d() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga2d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga2d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga2d::oriented::Multivector::from(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga2d::oriented::Multivector::from(cga2d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -6118,178 +6113,178 @@ fn vga2d_in_cga3d() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -6334,178 +6329,178 @@ fn vga2d_in_csta() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -6550,178 +6545,178 @@ fn vga2d_in_pga2d() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga2d::oriented::Line::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga2d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::OriginLine::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga2d::oriented::Multivector::from(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga2d::oriented::Multivector::from(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga2d::oriented::Multivector::from(pga2d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -6766,178 +6761,178 @@ fn vga2d_in_pga3d() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -6982,178 +6977,178 @@ fn vga2d_in_sta() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x565f9));
     for _ in 0..4 {
@@ -7198,178 +7193,178 @@ fn vga2d_in_sta2d() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta2d::oriented::Multivector::from(sta2d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta2d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta2d::oriented::Temporal::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Spatial::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta2d::oriented::Multivector::from(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta2d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta2d::oriented::Multivector::from(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta2d::oriented::Multivector::from(sta2d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -7414,178 +7409,178 @@ fn vga2d_in_stap() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -7630,178 +7625,178 @@ fn vga2d_in_vga3d() {
         let x: vga2d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga2d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga2d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga2d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga2d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Rotor<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Scalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Vector");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Vector<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(vga3d::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(vga3d::oriented::Tilt::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Horizontal::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga2d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga2d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(vga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&vga3d::oriented::Multivector::from(vga3d::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -7846,332 +7841,332 @@ fn vga3d_in_cga3d() {
         let x: vga3d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga3d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Paravector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Paravector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Horizontal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Horizontal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Extrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Tilt dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Intrinsic> = rng.value();
         let lhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Tilt undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Bivector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(cga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&cga3d::oriented::Multivector::from(cga3d::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -8240,332 +8235,332 @@ fn vga3d_in_csta() {
         let x: vga3d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga3d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Paravector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Paravector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Horizontal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Horizontal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Extrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Tilt dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Intrinsic> = rng.value();
         let lhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Tilt undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Bivector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quadvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Quintvector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Twist::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(csta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&csta::oriented::Multivector::from(csta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
@@ -8634,332 +8629,332 @@ fn vga3d_in_pga3d() {
         let x: vga3d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga3d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Paravector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Paravector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Horizontal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Horizontal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Extrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Tilt dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Intrinsic> = rng.value();
         let lhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Tilt undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Bivector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Flector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Rotor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Plane::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Moment::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::OriginPlane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Spin::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(pga3d::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&pga3d::oriented::Multivector::from(pga3d::oriented::Point::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x8982b));
     for _ in 0..4 {
@@ -9028,332 +9023,332 @@ fn vga3d_in_sta() {
         let x: vga3d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga3d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Paravector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Paravector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Horizontal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Horizontal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Extrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Tilt dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Intrinsic> = rng.value();
         let lhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Tilt undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Bivector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Even::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Vector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Vector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(sta::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&sta::oriented::Multivector::from(sta::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x565f9));
     for _ in 0..4 {
@@ -9422,332 +9417,332 @@ fn vga3d_in_stap() {
         let x: vga3d::oriented::Scalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Scalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar dual");
     }
     #[inline(never)]
     fn c1(rng: &mut Rng) {
         let x: vga3d::oriented::Scalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Scalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Scalar undual");
     }
     #[inline(never)]
     fn c2(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Vector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector dual");
     }
     #[inline(never)]
     fn c3(rng: &mut Rng) {
         let x: vga3d::oriented::Vector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Vector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Vector undual");
     }
     #[inline(never)]
     fn c4(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Bivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector dual");
     }
     #[inline(never)]
     fn c5(rng: &mut Rng) {
         let x: vga3d::oriented::Bivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Bivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Bivector undual");
     }
     #[inline(never)]
     fn c6(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar dual");
     }
     #[inline(never)]
     fn c7(rng: &mut Rng) {
         let x: vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Pseudoscalar undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Pseudoscalar undual");
     }
     #[inline(never)]
     fn c8(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Paravector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector dual");
     }
     #[inline(never)]
     fn c9(rng: &mut Rng) {
         let x: vga3d::oriented::Paravector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Paravector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Paravector undual");
     }
     #[inline(never)]
     fn c10(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Rotor dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor dual");
     }
     #[inline(never)]
     fn c11(rng: &mut Rng) {
         let x: vga3d::oriented::Rotor<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Rotor undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Rotor undual");
     }
     #[inline(never)]
     fn c12(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Odd dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd dual");
     }
     #[inline(never)]
     fn c13(rng: &mut Rng) {
         let x: vga3d::oriented::Odd<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Odd undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Odd undual");
     }
     #[inline(never)]
     fn c14(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Multivector dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector dual");
     }
     #[inline(never)]
     fn c15(rng: &mut Rng) {
         let x: vga3d::oriented::Multivector<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Multivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Multivector undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Multivector undual");
     }
     #[inline(never)]
     fn c16(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Horizontal dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal dual");
     }
     #[inline(never)]
     fn c17(rng: &mut Rng) {
         let x: vga3d::oriented::Horizontal<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Horizontal undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Horizontal undual");
     }
     #[inline(never)]
     fn c18(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Extrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(x.dual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(x).dual());
-        assert!(close(&lhs, &rhs), "Tilt dual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt dual");
     }
     #[inline(never)]
     fn c19(rng: &mut Rng) {
         let x: vga3d::oriented::Tilt<(), f64, gax::Intrinsic> = rng.value();
         let lhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(x.undual()));
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(x).undual());
-        assert!(close(&lhs, &rhs), "Tilt undual");
+        assert!(lhs.approx_eq(&rhs, 1e-12), "Tilt undual");
     }
     #[inline(never)]
     fn c20(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Scalar");
     }
     #[inline(never)]
     fn c21(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Vector");
     }
     #[inline(never)]
     fn c22(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Bivector");
     }
     #[inline(never)]
     fn c23(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Vector gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Vector gp Pseudoscalar");
     }
     #[inline(never)]
     fn c24(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Scalar");
     }
     #[inline(never)]
     fn c25(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Vector");
     }
     #[inline(never)]
     fn c26(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Bivector");
     }
     #[inline(never)]
     fn c27(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Rotor<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Rotor gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Rotor gp Pseudoscalar");
     }
     #[inline(never)]
     fn c28(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Scalar");
     }
     #[inline(never)]
     fn c29(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Vector");
     }
     #[inline(never)]
     fn c30(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Bivector");
     }
     #[inline(never)]
     fn c31(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Odd<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Odd::<(), f64, gax::Extrinsic>::from_subalgebra(a).gp(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), &rhs), "Odd gp Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Motor::<(), f64, gax::Extrinsic>::from_subalgebra(a.gp(b))), 1e-12), "Odd gp Pseudoscalar");
     }
     #[inline(never)]
     fn c32(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c33(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c34(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c35(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c36(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c37(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c38(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c39(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c40(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c41(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c42(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Scalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Scalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Scalar vee Pseudoscalar");
     }
     #[inline(never)]
     fn c43(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Bivector");
     }
     #[inline(never)]
     fn c44(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Vector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Vector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Vector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c45(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Vector");
     }
     #[inline(never)]
     fn c46(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Bivector");
     }
     #[inline(never)]
     fn c47(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Bivector<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Bivector vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Bivector vee Pseudoscalar");
     }
     #[inline(never)]
     fn c48(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Scalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Bivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Scalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Scalar::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Scalar");
     }
     #[inline(never)]
     fn c49(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Vector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Trivector::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Vector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::OriginHyperplane::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Vector");
     }
     #[inline(never)]
     fn c50(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Bivector<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Direction::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Bivector");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Bivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Bivector");
     }
     #[inline(never)]
     fn c51(rng: &mut Rng) {
         let (a, b): (vga3d::oriented::Pseudoscalar<(), f64, gax::Extrinsic>, vga3d::oriented::Pseudoscalar<(), f64, gax::Intrinsic>) = (rng.value(), rng.value());
         let rhs = stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a).vee(stap::oriented::Pseudoscalar::<(), f64, gax::Intrinsic>::from_subalgebra(b)));
-        assert!(close(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), &rhs), "Pseudoscalar vee Pseudoscalar");
+        assert!(rhs.approx_eq(&stap::oriented::Multivector::from(stap::oriented::Trivector::<(), f64, gax::Extrinsic>::from_subalgebra(a.vee(b))), 1e-12), "Pseudoscalar vee Pseudoscalar");
     }
     let mut rng = Rng(rand::SeedableRng::seed_from_u64(0x6ff12));
     for _ in 0..4 {
