@@ -1,10 +1,10 @@
 name: CI
 
 # Phase branches run CI too: work pushed for review before it merges (there is no `gh` for a
-# pull request on the owner's machine). So does `ga-idioms`, a branch from a phase branch.
+# pull request on the owner's machine).
 on:
   push:
-    branches: [main, "phase-*", ga-idioms]
+    branches: [main, "phase-*"]
   pull_request:
 
 # On a phase branch a newer push replaces the runs of the pushes before it: a full run takes
