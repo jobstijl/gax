@@ -8,851 +8,907 @@ The operation count of every generated sandwich kernel, per algebra: the fused v
 algebras and checked by CI, so a change to the generator that changes any kernel's cost
 shows up here, in review. See [performance.md](performance.md) for timings.
 
+The last column is a lower bound on the multiplications of any program for the same
+polynomials, beside the number the generated program has: `6 of 18; 9 of 12` reads at
+least 6 where the value path has 18, and at least 9 where the map's matrix has 12. Both
+count the multiplications of two values that depend on the inputs (a product with a
+constant, which the other columns count, is not one); the bound is from the ranks of
+the flattenings of the kernel's coefficient tensor and holds for programs in which no
+value has a degree above two in the versor or above one in the passenger, as in every
+program here ([design.md](design.md), ADR-064). The section at the end lists the
+programs farthest above theirs.
+
 ## cga2d
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 5 mul, 2 add | 4 mul, 2 add |
-| `Unit<Vector>` `>>` `Scalar` | 5 mul, 2 add | 4 mul, 2 add |
-| `Vector` `>>` `Vector` | 28 mul, 14 add | 18 mul, 4 add |
-| `Unit<Vector>` `>>` `Vector` | 25 mul, 11 add | 18 mul, 4 add |
-| `Vector` `>>` `Twist` | 29 mul, 11 add | 16 mul, 3 add |
-| `Unit<Vector>` `>>` `Twist` | 29 mul, 11 add | 16 mul, 3 add |
-| `Vector` `>>` `Bivector` | 47 mul, 27 add | 19 mul, 3 add |
-| `Unit<Vector>` `>>` `Bivector` | 47 mul, 27 add | 19 mul, 3 add |
-| `Vector` `>>` `Trivector` | 28 mul, 14 add | 18 mul, 4 add |
-| `Unit<Vector>` `>>` `Trivector` | 25 mul, 11 add | 18 mul, 4 add |
-| `Vector` `>>` `Pseudoscalar` | 5 mul, 2 add | 4 mul, 2 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 5 mul, 2 add | 4 mul, 2 add |
-| `Vector` `>>` `Motor` | 32 mul, 13 add | 16 mul, 4 add |
-| `Unit<Vector>` `>>` `Motor` | 32 mul, 13 add | 16 mul, 4 add |
-| `Vector` `>>` `Even` | 49 mul, 28 add | 21 mul, 4 add |
-| `Unit<Vector>` `>>` `Even` | 49 mul, 28 add | 20 mul, 4 add |
-| `Vector` `>>` `Odd` | 47 mul, 24 add | 21 mul, 4 add |
-| `Unit<Vector>` `>>` `Odd` | 43 mul, 20 add | 21 mul, 4 add |
-| `Vector` `>>` `Multivector` | 89 mul, 54 add | 25 mul, 6 add |
-| `Unit<Vector>` `>>` `Multivector` | 88 mul, 46 add | 22 mul, 8 add |
-| `Motor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Motor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Motor` `>>` `Vector` | 24 mul, 12 add | 15 mul, 7 add |
-| `Unit<Motor>` `>>` `Vector` | 24 mul, 12 add | 15 mul, 7 add |
-| `Motor` `>>` `Twist` | 16 mul, 8 add | 10 mul, 4 add |
-| `Unit<Motor>` `>>` `Twist` | 16 mul, 8 add | 10 mul, 4 add |
-| `Motor` `>>` `Bivector` | 40 mul, 23 add | 17 mul, 7 add |
-| `Unit<Motor>` `>>` `Bivector` | 40 mul, 23 add | 17 mul, 7 add |
-| `Motor` `>>` `Trivector` | 24 mul, 12 add | 15 mul, 7 add |
-| `Unit<Motor>` `>>` `Trivector` | 24 mul, 12 add | 15 mul, 7 add |
-| `Motor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Motor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Motor` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add |
-| `Unit<Motor>` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add |
-| `Motor` `>>` `Even` | 42 mul, 23 add | 17 mul, 7 add |
-| `Unit<Motor>` `>>` `Even` | 42 mul, 23 add | 17 mul, 7 add |
-| `Motor` `>>` `Odd` | 37 mul, 21 add | 15 mul, 7 add |
-| `Unit<Motor>` `>>` `Odd` | 37 mul, 21 add | 15 mul, 7 add |
-| `Motor` `>>` `Multivector` | 70 mul, 38 add | 18 mul, 8 add |
-| `Unit<Motor>` `>>` `Multivector` | 70 mul, 38 add | 18 mul, 8 add |
-| `Even` `>>` `Scalar` | 14 mul, 8 add | 12 mul, 8 add |
-| `Unit<Even>` `>>` `Scalar` | 8 mul, 5 add | 7 mul, 5 add |
-| `Even` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Unit<Even>` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Even` `>>` `Twist` | 56 mul, 34 add | 42 mul, 24 add |
-| `Unit<Even>` `>>` `Twist` | 55 mul, 32 add | 40 mul, 22 add |
-| `Even` `>>` `Bivector` | 84 mul, 56 add | 57 mul, 34 add |
-| `Unit<Even>` `>>` `Bivector` | 84 mul, 54 add | 58 mul, 30 add |
-| `Even` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Unit<Even>` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Even` `>>` `Pseudoscalar` | 14 mul, 8 add | 12 mul, 8 add |
-| `Unit<Even>` `>>` `Pseudoscalar` | 8 mul, 5 add | 7 mul, 5 add |
-| `Even` `>>` `Motor` | 59 mul, 36 add | 43 mul, 26 add |
-| `Unit<Even>` `>>` `Motor` | 56 mul, 33 add | 40 mul, 23 add |
-| `Even` `>>` `Even` | 90 mul, 60 add | 60 mul, 36 add |
-| `Unit<Even>` `>>` `Even` | 86 mul, 55 add | 58 mul, 31 add |
-| `Even` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add |
-| `Unit<Even>` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add |
-| `Even` `>>` `Multivector` | 140 mul, 110 add | 82 mul, 54 add |
-| `Unit<Even>` `>>` `Multivector` | 136 mul, 105 add | 76 mul, 52 add |
-| `Odd` `>>` `Scalar` | 14 mul, 8 add | 12 mul, 8 add |
-| `Unit<Odd>` `>>` `Scalar` | 8 mul, 5 add | 7 mul, 5 add |
-| `Odd` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Unit<Odd>` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Odd` `>>` `Twist` | 56 mul, 34 add | 42 mul, 24 add |
-| `Unit<Odd>` `>>` `Twist` | 55 mul, 32 add | 40 mul, 22 add |
-| `Odd` `>>` `Bivector` | 84 mul, 56 add | 57 mul, 34 add |
-| `Unit<Odd>` `>>` `Bivector` | 84 mul, 54 add | 58 mul, 30 add |
-| `Odd` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Unit<Odd>` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add |
-| `Odd` `>>` `Pseudoscalar` | 14 mul, 8 add | 12 mul, 8 add |
-| `Unit<Odd>` `>>` `Pseudoscalar` | 8 mul, 5 add | 7 mul, 5 add |
-| `Odd` `>>` `Motor` | 59 mul, 36 add | 43 mul, 26 add |
-| `Unit<Odd>` `>>` `Motor` | 56 mul, 33 add | 40 mul, 23 add |
-| `Odd` `>>` `Even` | 90 mul, 60 add | 60 mul, 36 add |
-| `Unit<Odd>` `>>` `Even` | 86 mul, 55 add | 59 mul, 31 add |
-| `Odd` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add |
-| `Unit<Odd>` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add |
-| `Odd` `>>` `Multivector` | 140 mul, 110 add | 82 mul, 54 add |
-| `Unit<Odd>` `>>` `Multivector` | 136 mul, 105 add | 77 mul, 52 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 5 mul, 2 add | 4 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Vector>` `>>` `Scalar` | 5 mul, 2 add | 4 mul, 2 add | 3 of 4; 2 of 3 |
+| `Vector` `>>` `Vector` | 28 mul, 14 add | 18 mul, 4 add | 8 of 24; 10 of 10 |
+| `Unit<Vector>` `>>` `Vector` | 25 mul, 11 add | 18 mul, 4 add | 8 of 20; 10 of 10 |
+| `Vector` `>>` `Twist` | 29 mul, 11 add | 16 mul, 3 add | 8 of 23; 8 of 9 |
+| `Unit<Vector>` `>>` `Twist` | 29 mul, 11 add | 16 mul, 3 add | 8 of 23; 8 of 9 |
+| `Vector` `>>` `Bivector` | 47 mul, 27 add | 19 mul, 3 add | 9 of 40; 9 of 10 |
+| `Unit<Vector>` `>>` `Bivector` | 47 mul, 27 add | 19 mul, 3 add | 9 of 40; 9 of 10 |
+| `Vector` `>>` `Trivector` | 28 mul, 14 add | 18 mul, 4 add | 8 of 24; 10 of 10 |
+| `Unit<Vector>` `>>` `Trivector` | 25 mul, 11 add | 18 mul, 4 add | 8 of 20; 10 of 10 |
+| `Vector` `>>` `Pseudoscalar` | 5 mul, 2 add | 4 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 5 mul, 2 add | 4 mul, 2 add | 3 of 4; 2 of 3 |
+| `Vector` `>>` `Motor` | 32 mul, 13 add | 16 mul, 4 add | 9 of 25; 9 of 9 |
+| `Unit<Vector>` `>>` `Motor` | 32 mul, 13 add | 16 mul, 4 add | 9 of 25; 9 of 9 |
+| `Vector` `>>` `Even` | 49 mul, 28 add | 21 mul, 4 add | 12 of 42; 10 of 10 |
+| `Unit<Vector>` `>>` `Even` | 49 mul, 28 add | 20 mul, 4 add | 12 of 42; 10 of 10 |
+| `Vector` `>>` `Odd` | 47 mul, 24 add | 21 mul, 4 add | 12 of 38; 10 of 10 |
+| `Unit<Vector>` `>>` `Odd` | 43 mul, 20 add | 21 mul, 4 add | 12 of 34; 10 of 10 |
+| `Vector` `>>` `Multivector` | 89 mul, 54 add | 25 mul, 6 add | 20 of 74; 10 of 10 |
+| `Unit<Vector>` `>>` `Multivector` | 88 mul, 46 add | 22 mul, 8 add | 20 of 70; 10 of 10 |
+| `Motor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Motor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Motor` `>>` `Vector` | 24 mul, 12 add | 15 mul, 7 add | 7 of 21; 8 of 9 |
+| `Unit<Motor>` `>>` `Vector` | 24 mul, 12 add | 15 mul, 7 add | 7 of 21; 8 of 9 |
+| `Motor` `>>` `Twist` | 16 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Unit<Motor>` `>>` `Twist` | 16 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Motor` `>>` `Bivector` | 40 mul, 23 add | 17 mul, 7 add | 9 of 32; 9 of 10 |
+| `Unit<Motor>` `>>` `Bivector` | 40 mul, 23 add | 17 mul, 7 add | 9 of 32; 9 of 10 |
+| `Motor` `>>` `Trivector` | 24 mul, 12 add | 15 mul, 7 add | 7 of 21; 8 of 9 |
+| `Unit<Motor>` `>>` `Trivector` | 24 mul, 12 add | 15 mul, 7 add | 7 of 21; 8 of 9 |
+| `Motor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Motor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Motor` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Unit<Motor>` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Motor` `>>` `Even` | 42 mul, 23 add | 17 mul, 7 add | 11 of 34; 9 of 10 |
+| `Unit<Motor>` `>>` `Even` | 42 mul, 23 add | 17 mul, 7 add | 11 of 34; 9 of 10 |
+| `Motor` `>>` `Odd` | 37 mul, 21 add | 15 mul, 7 add | 11 of 31; 8 of 9 |
+| `Unit<Motor>` `>>` `Odd` | 37 mul, 21 add | 15 mul, 7 add | 11 of 31; 8 of 9 |
+| `Motor` `>>` `Multivector` | 70 mul, 38 add | 18 mul, 8 add | 20 of 56; 10 of 10 |
+| `Unit<Motor>` `>>` `Multivector` | 70 mul, 38 add | 18 mul, 8 add | 20 of 56; 10 of 10 |
+| `Even` `>>` `Scalar` | 14 mul, 8 add | 12 mul, 8 add | 6 of 12; 4 of 10 |
+| `Unit<Even>` `>>` `Scalar` | 8 mul, 5 add | 7 mul, 5 add | 5 of 7; 4 of 6 |
+| `Even` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Unit<Even>` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Even` `>>` `Twist` | 56 mul, 34 add | 42 mul, 24 add | 9 of 46; 12 of 28 |
+| `Unit<Even>` `>>` `Twist` | 55 mul, 32 add | 40 mul, 22 add | 9 of 44; 12 of 26 |
+| `Even` `>>` `Bivector` | 84 mul, 56 add | 57 mul, 34 add | 11 of 72; 18 of 36 |
+| `Unit<Even>` `>>` `Bivector` | 84 mul, 54 add | 58 mul, 30 add | 11 of 70; 18 of 36 |
+| `Even` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Unit<Even>` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Even` `>>` `Pseudoscalar` | 14 mul, 8 add | 12 mul, 8 add | 6 of 12; 4 of 10 |
+| `Unit<Even>` `>>` `Pseudoscalar` | 8 mul, 5 add | 7 mul, 5 add | 5 of 7; 4 of 6 |
+| `Even` `>>` `Motor` | 59 mul, 36 add | 43 mul, 26 add | 11 of 48; 14 of 28 |
+| `Unit<Even>` `>>` `Motor` | 56 mul, 33 add | 40 mul, 23 add | 10 of 45; 13 of 26 |
+| `Even` `>>` `Even` | 90 mul, 60 add | 60 mul, 36 add | 13 of 76; 20 of 36 |
+| `Unit<Even>` `>>` `Even` | 86 mul, 55 add | 58 mul, 31 add | 14 of 72; 19 of 36 |
+| `Even` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add | 12 of 64; 16 of 32 |
+| `Unit<Even>` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add | 12 of 64; 16 of 32 |
+| `Even` `>>` `Multivector` | 140 mul, 110 add | 82 mul, 54 add | 22 of 112; 36 of 40 |
+| `Unit<Even>` `>>` `Multivector` | 136 mul, 105 add | 76 mul, 52 add | 22 of 108; 35 of 38 |
+| `Odd` `>>` `Scalar` | 14 mul, 8 add | 12 mul, 8 add | 6 of 12; 4 of 10 |
+| `Unit<Odd>` `>>` `Scalar` | 8 mul, 5 add | 7 mul, 5 add | 5 of 7; 4 of 6 |
+| `Odd` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Unit<Odd>` `>>` `Vector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Odd` `>>` `Twist` | 56 mul, 34 add | 42 mul, 24 add | 9 of 46; 12 of 28 |
+| `Unit<Odd>` `>>` `Twist` | 55 mul, 32 add | 40 mul, 22 add | 9 of 44; 12 of 26 |
+| `Odd` `>>` `Bivector` | 84 mul, 56 add | 57 mul, 34 add | 11 of 72; 18 of 36 |
+| `Unit<Odd>` `>>` `Bivector` | 84 mul, 54 add | 58 mul, 30 add | 11 of 70; 18 of 36 |
+| `Odd` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Unit<Odd>` `>>` `Trivector` | 54 mul, 40 add | 46 mul, 28 add | 8 of 48; 16 of 32 |
+| `Odd` `>>` `Pseudoscalar` | 14 mul, 8 add | 12 mul, 8 add | 6 of 12; 4 of 10 |
+| `Unit<Odd>` `>>` `Pseudoscalar` | 8 mul, 5 add | 7 mul, 5 add | 5 of 7; 4 of 6 |
+| `Odd` `>>` `Motor` | 59 mul, 36 add | 43 mul, 26 add | 11 of 48; 14 of 28 |
+| `Unit<Odd>` `>>` `Motor` | 56 mul, 33 add | 40 mul, 23 add | 10 of 45; 13 of 26 |
+| `Odd` `>>` `Even` | 90 mul, 60 add | 60 mul, 36 add | 13 of 76; 20 of 36 |
+| `Unit<Odd>` `>>` `Even` | 86 mul, 55 add | 59 mul, 31 add | 14 of 72; 19 of 36 |
+| `Odd` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add | 12 of 64; 16 of 32 |
+| `Unit<Odd>` `>>` `Odd` | 74 mul, 52 add | 52 mul, 32 add | 12 of 64; 16 of 32 |
+| `Odd` `>>` `Multivector` | 140 mul, 110 add | 82 mul, 54 add | 22 of 112; 36 of 40 |
+| `Unit<Odd>` `>>` `Multivector` | 136 mul, 105 add | 77 mul, 52 add | 22 of 108; 35 of 38 |
 
 ## cga3d
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 6 mul, 3 add | 5 mul, 3 add |
-| `Unit<Vector>` `>>` `Scalar` | 6 mul, 3 add | 5 mul, 3 add |
-| `Vector` `>>` `Vector` | 36 mul, 22 add | 28 mul, 8 add |
-| `Unit<Vector>` `>>` `Vector` | 25 mul, 12 add | 28 mul, 8 add |
-| `Vector` `>>` `Twist` | 65 mul, 34 add | 25 mul, 9 add |
-| `Unit<Vector>` `>>` `Twist` | 65 mul, 34 add | 25 mul, 9 add |
-| `Vector` `>>` `Bivector` | 100 mul, 62 add | 27 mul, 10 add |
-| `Unit<Vector>` `>>` `Bivector` | 95 mul, 58 add | 27 mul, 10 add |
-| `Vector` `>>` `Trivector` | 100 mul, 62 add | 27 mul, 10 add |
-| `Unit<Vector>` `>>` `Trivector` | 95 mul, 58 add | 27 mul, 10 add |
-| `Vector` `>>` `Quadvector` | 36 mul, 22 add | 28 mul, 8 add |
-| `Unit<Vector>` `>>` `Quadvector` | 25 mul, 12 add | 28 mul, 8 add |
-| `Vector` `>>` `Pseudoscalar` | 6 mul, 3 add | 5 mul, 3 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 6 mul, 3 add | 5 mul, 3 add |
-| `Vector` `>>` `Motor` | 78 mul, 36 add | 26 mul, 12 add |
-| `Unit<Vector>` `>>` `Motor` | 78 mul, 36 add | 25 mul, 11 add |
-| `Vector` `>>` `Even` | 126 mul, 80 add | 28 mul, 16 add |
-| `Unit<Vector>` `>>` `Even` | 116 mul, 67 add | 28 mul, 16 add |
-| `Vector` `>>` `Odd` | 126 mul, 80 add | 28 mul, 16 add |
-| `Unit<Vector>` `>>` `Odd` | 116 mul, 67 add | 28 mul, 16 add |
-| `Vector` `>>` `Multivector` | 224 mul, 144 add | 28 mul, 16 add |
-| `Unit<Vector>` `>>` `Multivector` | 221 mul, 126 add | 28 mul, 16 add |
-| `Motor` `>>` `Scalar` | 11 mul, 6 add | 9 mul, 6 add |
-| `Unit<Motor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Motor` `>>` `Vector` | 54 mul, 45 add | 44 mul, 32 add |
-| `Unit<Motor>` `>>` `Vector` | 49 mul, 31 add | 39 mul, 29 add |
-| `Motor` `>>` `Twist` | 58 mul, 45 add | 41 mul, 32 add |
-| `Unit<Motor>` `>>` `Twist` | 58 mul, 45 add | 40 mul, 28 add |
-| `Motor` `>>` `Bivector` | 110 mul, 109 add | 66 mul, 58 add |
-| `Unit<Motor>` `>>` `Bivector` | 112 mul, 105 add | 65 mul, 54 add |
-| `Motor` `>>` `Trivector` | 110 mul, 109 add | 66 mul, 58 add |
-| `Unit<Motor>` `>>` `Trivector` | 112 mul, 105 add | 65 mul, 54 add |
-| `Motor` `>>` `Quadvector` | 54 mul, 45 add | 44 mul, 32 add |
-| `Unit<Motor>` `>>` `Quadvector` | 49 mul, 31 add | 39 mul, 29 add |
-| `Motor` `>>` `Pseudoscalar` | 11 mul, 6 add | 9 mul, 6 add |
-| `Unit<Motor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Motor` `>>` `Motor` | 63 mul, 56 add | 42 mul, 34 add |
-| `Unit<Motor>` `>>` `Motor` | 63 mul, 50 add | 40 mul, 29 add |
-| `Motor` `>>` `Even` | 136 mul, 126 add | 68 mul, 60 add |
-| `Unit<Motor>` `>>` `Even` | 135 mul, 119 add | 66 mul, 55 add |
-| `Motor` `>>` `Odd` | 136 mul, 126 add | 68 mul, 60 add |
-| `Unit<Motor>` `>>` `Odd` | 135 mul, 119 add | 66 mul, 55 add |
-| `Motor` `>>` `Multivector` | 236 mul, 192 add | 68 mul, 60 add |
-| `Unit<Motor>` `>>` `Multivector` | 235 mul, 183 add | 66 mul, 55 add |
-| `Even` `>>` `Scalar` | 64 mul, 46 add | 58 mul, 46 add |
-| `Unit<Even>` `>>` `Scalar` | 14 mul, 11 add | 13 mul, 11 add |
-| `Even` `>>` `Vector` | 156 mul, 162 add | 145 mul, 138 add |
-| `Unit<Even>` `>>` `Vector` | 130 mul, 127 add | 120 mul, 107 add |
-| `Even` `>>` `Twist` | 204 mul, 227 add | 185 mul, 177 add |
-| `Unit<Even>` `>>` `Twist` | 206 mul, 204 add | 180 mul, 154 add |
-| `Even` `>>` `Bivector` | 283 mul, 364 add | 257 mul, 274 add |
-| `Unit<Even>` `>>` `Bivector` | 285 mul, 341 add | 255 mul, 251 add |
-| `Even` `>>` `Trivector` | 283 mul, 364 add | 257 mul, 274 add |
-| `Unit<Even>` `>>` `Trivector` | 285 mul, 341 add | 255 mul, 251 add |
-| `Even` `>>` `Quadvector` | 156 mul, 162 add | 145 mul, 138 add |
-| `Unit<Even>` `>>` `Quadvector` | 130 mul, 127 add | 120 mul, 107 add |
-| `Even` `>>` `Pseudoscalar` | 64 mul, 46 add | 58 mul, 46 add |
-| `Unit<Even>` `>>` `Pseudoscalar` | 14 mul, 11 add | 13 mul, 11 add |
-| `Even` `>>` `Motor` | 225 mul, 252 add | 198 mul, 196 add |
-| `Unit<Even>` `>>` `Motor` | 218 mul, 215 add | 185 mul, 164 add |
-| `Even` `>>` `Even` | 326 mul, 428 add | 288 mul, 308 add |
-| `Unit<Even>` `>>` `Even` | 323 mul, 399 add | 281 mul, 284 add |
-| `Even` `>>` `Odd` | 326 mul, 428 add | 288 mul, 308 add |
-| `Unit<Even>` `>>` `Odd` | 323 mul, 399 add | 281 mul, 284 add |
-| `Even` `>>` `Multivector` | 484 mul, 548 add | 300 mul, 308 add |
-| `Unit<Even>` `>>` `Multivector` | 480 mul, 514 add | 293 mul, 284 add |
-| `Odd` `>>` `Scalar` | 64 mul, 46 add | 58 mul, 46 add |
-| `Unit<Odd>` `>>` `Scalar` | 14 mul, 11 add | 13 mul, 11 add |
-| `Odd` `>>` `Vector` | 156 mul, 158 add | 145 mul, 134 add |
-| `Unit<Odd>` `>>` `Vector` | 130 mul, 127 add | 120 mul, 107 add |
-| `Odd` `>>` `Twist` | 203 mul, 223 add | 184 mul, 173 add |
-| `Unit<Odd>` `>>` `Twist` | 205 mul, 204 add | 179 mul, 154 add |
-| `Odd` `>>` `Bivector` | 286 mul, 352 add | 260 mul, 262 add |
-| `Unit<Odd>` `>>` `Bivector` | 288 mul, 337 add | 258 mul, 247 add |
-| `Odd` `>>` `Trivector` | 286 mul, 352 add | 260 mul, 262 add |
-| `Unit<Odd>` `>>` `Trivector` | 288 mul, 337 add | 258 mul, 247 add |
-| `Odd` `>>` `Quadvector` | 156 mul, 158 add | 145 mul, 134 add |
-| `Unit<Odd>` `>>` `Quadvector` | 130 mul, 127 add | 120 mul, 107 add |
-| `Odd` `>>` `Pseudoscalar` | 64 mul, 46 add | 58 mul, 46 add |
-| `Unit<Odd>` `>>` `Pseudoscalar` | 14 mul, 11 add | 13 mul, 11 add |
-| `Odd` `>>` `Motor` | 223 mul, 244 add | 196 mul, 188 add |
-| `Unit<Odd>` `>>` `Motor` | 218 mul, 215 add | 185 mul, 164 add |
-| `Odd` `>>` `Even` | 326 mul, 428 add | 288 mul, 308 add |
-| `Unit<Odd>` `>>` `Even` | 323 mul, 399 add | 281 mul, 284 add |
-| `Odd` `>>` `Odd` | 326 mul, 428 add | 288 mul, 308 add |
-| `Unit<Odd>` `>>` `Odd` | 323 mul, 399 add | 281 mul, 284 add |
-| `Odd` `>>` `Multivector` | 484 mul, 548 add | 300 mul, 308 add |
-| `Unit<Odd>` `>>` `Multivector` | 480 mul, 514 add | 293 mul, 284 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 6 mul, 3 add | 5 mul, 3 add | 4 of 5; 3 of 4 |
+| `Unit<Vector>` `>>` `Scalar` | 6 mul, 3 add | 5 mul, 3 add | 4 of 5; 3 of 4 |
+| `Vector` `>>` `Vector` | 36 mul, 22 add | 28 mul, 8 add | 9 of 30; 15 of 15 |
+| `Unit<Vector>` `>>` `Vector` | 25 mul, 12 add | 28 mul, 8 add | 9 of 19; 15 of 15 |
+| `Vector` `>>` `Twist` | 65 mul, 34 add | 25 mul, 9 add | 13 of 55; 14 of 14 |
+| `Unit<Vector>` `>>` `Twist` | 65 mul, 34 add | 25 mul, 9 add | 13 of 55; 14 of 14 |
+| `Vector` `>>` `Bivector` | 100 mul, 62 add | 27 mul, 10 add | 14 of 90; 15 of 15 |
+| `Unit<Vector>` `>>` `Bivector` | 95 mul, 58 add | 27 mul, 10 add | 14 of 80; 15 of 15 |
+| `Vector` `>>` `Trivector` | 100 mul, 62 add | 27 mul, 10 add | 14 of 90; 15 of 15 |
+| `Unit<Vector>` `>>` `Trivector` | 95 mul, 58 add | 27 mul, 10 add | 14 of 80; 15 of 15 |
+| `Vector` `>>` `Quadvector` | 36 mul, 22 add | 28 mul, 8 add | 9 of 30; 15 of 15 |
+| `Unit<Vector>` `>>` `Quadvector` | 25 mul, 12 add | 28 mul, 8 add | 9 of 19; 15 of 15 |
+| `Vector` `>>` `Pseudoscalar` | 6 mul, 3 add | 5 mul, 3 add | 4 of 5; 3 of 4 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 6 mul, 3 add | 5 mul, 3 add | 4 of 5; 3 of 4 |
+| `Vector` `>>` `Motor` | 78 mul, 36 add | 26 mul, 12 add | 18 of 63; 14 of 14 |
+| `Unit<Vector>` `>>` `Motor` | 78 mul, 36 add | 25 mul, 11 add | 18 of 63; 14 of 14 |
+| `Vector` `>>` `Even` | 126 mul, 80 add | 28 mul, 16 add | 20 of 110; 15 of 15 |
+| `Unit<Vector>` `>>` `Even` | 116 mul, 67 add | 28 mul, 16 add | 20 of 96; 15 of 15 |
+| `Vector` `>>` `Odd` | 126 mul, 80 add | 28 mul, 16 add | 20 of 110; 15 of 15 |
+| `Unit<Vector>` `>>` `Odd` | 116 mul, 67 add | 28 mul, 16 add | 20 of 96; 15 of 15 |
+| `Vector` `>>` `Multivector` | 224 mul, 144 add | 28 mul, 16 add | 36 of 193; 15 of 15 |
+| `Unit<Vector>` `>>` `Multivector` | 221 mul, 126 add | 28 mul, 16 add | 36 of 183; 15 of 15 |
+| `Motor` `>>` `Scalar` | 11 mul, 6 add | 9 mul, 6 add | 6 of 10; 4 of 8 |
+| `Unit<Motor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Motor` `>>` `Vector` | 54 mul, 45 add | 44 mul, 32 add | 10 of 49; 18 of 30 |
+| `Unit<Motor>` `>>` `Vector` | 49 mul, 31 add | 39 mul, 29 add | 10 of 45; 17 of 26 |
+| `Motor` `>>` `Twist` | 58 mul, 45 add | 41 mul, 32 add | 11 of 52; 18 of 26 |
+| `Unit<Motor>` `>>` `Twist` | 58 mul, 45 add | 40 mul, 28 add | 11 of 52; 18 of 25 |
+| `Motor` `>>` `Bivector` | 110 mul, 109 add | 66 mul, 58 add | 16 of 97; 34 of 36 |
+| `Unit<Motor>` `>>` `Bivector` | 112 mul, 105 add | 65 mul, 54 add | 17 of 96; 34 of 35 |
+| `Motor` `>>` `Trivector` | 110 mul, 109 add | 66 mul, 58 add | 16 of 97; 34 of 36 |
+| `Unit<Motor>` `>>` `Trivector` | 112 mul, 105 add | 65 mul, 54 add | 17 of 96; 34 of 35 |
+| `Motor` `>>` `Quadvector` | 54 mul, 45 add | 44 mul, 32 add | 10 of 49; 18 of 30 |
+| `Unit<Motor>` `>>` `Quadvector` | 49 mul, 31 add | 39 mul, 29 add | 10 of 45; 17 of 26 |
+| `Motor` `>>` `Pseudoscalar` | 11 mul, 6 add | 9 mul, 6 add | 6 of 10; 4 of 8 |
+| `Unit<Motor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Motor` `>>` `Motor` | 63 mul, 56 add | 42 mul, 34 add | 13 of 56; 20 of 26 |
+| `Unit<Motor>` `>>` `Motor` | 63 mul, 50 add | 40 mul, 29 add | 13 of 54; 19 of 25 |
+| `Motor` `>>` `Even` | 136 mul, 126 add | 68 mul, 60 add | 22 of 118; 36 of 36 |
+| `Unit<Motor>` `>>` `Even` | 135 mul, 119 add | 66 mul, 55 add | 22 of 115; 35 of 35 |
+| `Motor` `>>` `Odd` | 136 mul, 126 add | 68 mul, 60 add | 22 of 118; 36 of 36 |
+| `Unit<Motor>` `>>` `Odd` | 135 mul, 119 add | 66 mul, 55 add | 22 of 115; 35 of 35 |
+| `Motor` `>>` `Multivector` | 236 mul, 192 add | 68 mul, 60 add | 38 of 200; 36 of 36 |
+| `Unit<Motor>` `>>` `Multivector` | 235 mul, 183 add | 66 mul, 55 add | 38 of 195; 35 of 35 |
+| `Even` `>>` `Scalar` | 64 mul, 46 add | 58 mul, 46 add | 12 of 58; 8 of 52 |
+| `Unit<Even>` `>>` `Scalar` | 14 mul, 11 add | 13 mul, 11 add | 9 of 13; 8 of 12 |
+| `Even` `>>` `Vector` | 156 mul, 162 add | 145 mul, 138 add | 14 of 146; 30 of 116 |
+| `Unit<Even>` `>>` `Vector` | 130 mul, 127 add | 120 mul, 107 add | 13 of 121; 25 of 96 |
+| `Even` `>>` `Twist` | 204 mul, 227 add | 185 mul, 177 add | 16 of 176; 60 of 116 |
+| `Unit<Even>` `>>` `Twist` | 206 mul, 204 add | 180 mul, 154 add | 17 of 171; 60 of 111 |
+| `Even` `>>` `Bivector` | 283 mul, 364 add | 257 mul, 274 add | 20 of 252; 100 of 152 |
+| `Unit<Even>` `>>` `Bivector` | 285 mul, 341 add | 255 mul, 251 add | 20 of 250; 100 of 150 |
+| `Even` `>>` `Trivector` | 283 mul, 364 add | 257 mul, 274 add | 20 of 252; 100 of 152 |
+| `Unit<Even>` `>>` `Trivector` | 285 mul, 341 add | 255 mul, 251 add | 20 of 250; 100 of 150 |
+| `Even` `>>` `Quadvector` | 156 mul, 162 add | 145 mul, 138 add | 14 of 146; 30 of 116 |
+| `Unit<Even>` `>>` `Quadvector` | 130 mul, 127 add | 120 mul, 107 add | 13 of 121; 25 of 96 |
+| `Even` `>>` `Pseudoscalar` | 64 mul, 46 add | 58 mul, 46 add | 12 of 58; 8 of 52 |
+| `Unit<Even>` `>>` `Pseudoscalar` | 14 mul, 11 add | 13 mul, 11 add | 9 of 13; 8 of 12 |
+| `Even` `>>` `Motor` | 225 mul, 252 add | 198 mul, 196 add | 22 of 188; 72 of 116 |
+| `Unit<Even>` `>>` `Motor` | 218 mul, 215 add | 185 mul, 164 add | 22 of 178; 67 of 111 |
+| `Even` `>>` `Even` | 326 mul, 428 add | 288 mul, 308 add | 28 of 288; 136 of 152 |
+| `Unit<Even>` `>>` `Even` | 323 mul, 399 add | 281 mul, 284 add | 28 of 281; 131 of 150 |
+| `Even` `>>` `Odd` | 326 mul, 428 add | 288 mul, 308 add | 28 of 288; 136 of 152 |
+| `Unit<Even>` `>>` `Odd` | 323 mul, 399 add | 281 mul, 284 add | 28 of 281; 131 of 150 |
+| `Even` `>>` `Multivector` | 484 mul, 548 add | 300 mul, 308 add | 44 of 424; 136 of 152 |
+| `Unit<Even>` `>>` `Multivector` | 480 mul, 514 add | 293 mul, 284 add | 44 of 412; 131 of 150 |
+| `Odd` `>>` `Scalar` | 64 mul, 46 add | 58 mul, 46 add | 12 of 58; 8 of 52 |
+| `Unit<Odd>` `>>` `Scalar` | 14 mul, 11 add | 13 mul, 11 add | 9 of 13; 8 of 12 |
+| `Odd` `>>` `Vector` | 156 mul, 158 add | 145 mul, 134 add | 14 of 146; 30 of 116 |
+| `Unit<Odd>` `>>` `Vector` | 130 mul, 127 add | 120 mul, 107 add | 13 of 121; 25 of 96 |
+| `Odd` `>>` `Twist` | 203 mul, 223 add | 184 mul, 173 add | 16 of 176; 60 of 116 |
+| `Unit<Odd>` `>>` `Twist` | 205 mul, 204 add | 179 mul, 154 add | 17 of 171; 60 of 111 |
+| `Odd` `>>` `Bivector` | 286 mul, 352 add | 260 mul, 262 add | 20 of 252; 100 of 152 |
+| `Unit<Odd>` `>>` `Bivector` | 288 mul, 337 add | 258 mul, 247 add | 20 of 250; 100 of 150 |
+| `Odd` `>>` `Trivector` | 286 mul, 352 add | 260 mul, 262 add | 20 of 252; 100 of 152 |
+| `Unit<Odd>` `>>` `Trivector` | 288 mul, 337 add | 258 mul, 247 add | 20 of 250; 100 of 150 |
+| `Odd` `>>` `Quadvector` | 156 mul, 158 add | 145 mul, 134 add | 14 of 146; 30 of 116 |
+| `Unit<Odd>` `>>` `Quadvector` | 130 mul, 127 add | 120 mul, 107 add | 13 of 121; 25 of 96 |
+| `Odd` `>>` `Pseudoscalar` | 64 mul, 46 add | 58 mul, 46 add | 12 of 58; 8 of 52 |
+| `Unit<Odd>` `>>` `Pseudoscalar` | 14 mul, 11 add | 13 mul, 11 add | 9 of 13; 8 of 12 |
+| `Odd` `>>` `Motor` | 223 mul, 244 add | 196 mul, 188 add | 22 of 188; 72 of 116 |
+| `Unit<Odd>` `>>` `Motor` | 218 mul, 215 add | 185 mul, 164 add | 22 of 178; 67 of 111 |
+| `Odd` `>>` `Even` | 326 mul, 428 add | 288 mul, 308 add | 28 of 288; 136 of 152 |
+| `Unit<Odd>` `>>` `Even` | 323 mul, 399 add | 281 mul, 284 add | 28 of 281; 131 of 150 |
+| `Odd` `>>` `Odd` | 326 mul, 428 add | 288 mul, 308 add | 28 of 288; 136 of 152 |
+| `Unit<Odd>` `>>` `Odd` | 323 mul, 399 add | 281 mul, 284 add | 28 of 281; 131 of 150 |
+| `Odd` `>>` `Multivector` | 484 mul, 548 add | 300 mul, 308 add | 44 of 424; 136 of 152 |
+| `Unit<Odd>` `>>` `Multivector` | 480 mul, 514 add | 293 mul, 284 add | 44 of 412; 131 of 150 |
 
 ## csta
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 7 mul, 4 add | 6 mul, 4 add |
-| `Unit<Vector>` `>>` `Scalar` | 7 mul, 4 add | 6 mul, 4 add |
-| `Vector` `>>` `Vector` | 49 mul, 34 add | 41 mul, 11 add |
-| `Unit<Vector>` `>>` `Vector` | 30 mul, 15 add | 42 mul, 9 add |
-| `Vector` `>>` `Twist` | 118 mul, 71 add | 40 mul, 17 add |
-| `Unit<Vector>` `>>` `Twist` | 76 mul, 39 add | 40 mul, 17 add |
-| `Vector` `>>` `Bivector` | 140 mul, 101 add | 44 mul, 19 add |
-| `Unit<Vector>` `>>` `Bivector` | 98 mul, 59 add | 44 mul, 19 add |
-| `Vector` `>>` `Trivector` | 234 mul, 160 add | 43 mul, 13 add |
-| `Unit<Vector>` `>>` `Trivector` | 234 mul, 153 add | 43 mul, 13 add |
-| `Vector` `>>` `Quadvector` | 140 mul, 101 add | 44 mul, 19 add |
-| `Unit<Vector>` `>>` `Quadvector` | 98 mul, 59 add | 44 mul, 19 add |
-| `Vector` `>>` `Quintvector` | 49 mul, 34 add | 41 mul, 11 add |
-| `Unit<Vector>` `>>` `Quintvector` | 30 mul, 15 add | 42 mul, 9 add |
-| `Vector` `>>` `Pseudoscalar` | 7 mul, 4 add | 6 mul, 4 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 7 mul, 4 add | 6 mul, 4 add |
-| `Vector` `>>` `Motor` | 179 mul, 98 add | 43 mul, 20 add |
-| `Unit<Vector>` `>>` `Motor` | 136 mul, 60 add | 42 mul, 21 add |
-| `Vector` `>>` `Even` | 263 mul, 189 add | 49 mul, 20 add |
-| `Unit<Vector>` `>>` `Even` | 191 mul, 113 add | 49 mul, 20 add |
-| `Vector` `>>` `Odd` | 303 mul, 206 add | 49 mul, 20 add |
-| `Unit<Vector>` `>>` `Odd` | 282 mul, 175 add | 49 mul, 20 add |
-| `Vector` `>>` `Multivector` | 627 mul, 444 add | 49 mul, 32 add |
-| `Unit<Vector>` `>>` `Multivector` | 466 mul, 283 add | 49 mul, 32 add |
-| `Motor` `>>` `Scalar` | 55 mul, 38 add | 49 mul, 38 add |
-| `Unit<Motor>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Motor` `>>` `Vector` | 162 mul, 146 add | 143 mul, 122 add |
-| `Unit<Motor>` `>>` `Vector` | 100 mul, 79 add | 93 mul, 82 add |
-| `Motor` `>>` `Twist` | 186 mul, 232 add | 151 mul, 166 add |
-| `Unit<Motor>` `>>` `Twist` | 187 mul, 208 add | 142 mul, 142 add |
-| `Motor` `>>` `Bivector` | 298 mul, 434 add | 236 mul, 304 add |
-| `Unit<Motor>` `>>` `Bivector` | 293 mul, 393 add | 226 mul, 267 add |
-| `Motor` `>>` `Trivector` | 398 mul, 496 add | 229 mul, 280 add |
-| `Unit<Motor>` `>>` `Trivector` | 407 mul, 472 add | 224 mul, 256 add |
-| `Motor` `>>` `Quadvector` | 298 mul, 434 add | 236 mul, 304 add |
-| `Unit<Motor>` `>>` `Quadvector` | 293 mul, 393 add | 226 mul, 267 add |
-| `Motor` `>>` `Quintvector` | 162 mul, 146 add | 143 mul, 122 add |
-| `Unit<Motor>` `>>` `Quintvector` | 100 mul, 79 add | 93 mul, 82 add |
-| `Motor` `>>` `Pseudoscalar` | 55 mul, 38 add | 49 mul, 38 add |
-| `Unit<Motor>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Motor` `>>` `Motor` | 220 mul, 264 add | 160 mul, 176 add |
-| `Unit<Motor>` `>>` `Motor` | 213 mul, 229 add | 146 mul, 147 add |
-| `Motor` `>>` `Even` | 476 mul, 580 add | 240 mul, 308 add |
-| `Unit<Motor>` `>>` `Even` | 471 mul, 531 add | 230 mul, 271 add |
-| `Motor` `>>` `Odd` | 488 mul, 596 add | 248 mul, 316 add |
-| `Unit<Motor>` `>>` `Odd` | 483 mul, 547 add | 238 mul, 279 add |
-| `Motor` `>>` `Multivector` | 832 mul, 904 add | 264 mul, 352 add |
-| `Unit<Motor>` `>>` `Multivector` | 827 mul, 843 add | 254 mul, 315 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 7 mul, 4 add | 6 mul, 4 add | 4 of 6; 3 of 5 |
+| `Unit<Vector>` `>>` `Scalar` | 7 mul, 4 add | 6 mul, 4 add | 4 of 6; 3 of 5 |
+| `Vector` `>>` `Vector` | 49 mul, 34 add | 41 mul, 11 add | 11 of 42; 21 of 21 |
+| `Unit<Vector>` `>>` `Vector` | 30 mul, 15 add | 42 mul, 9 add | 11 of 23; 21 of 21 |
+| `Vector` `>>` `Twist` | 118 mul, 71 add | 40 mul, 17 add | 18 of 102; 20 of 20 |
+| `Unit<Vector>` `>>` `Twist` | 76 mul, 39 add | 40 mul, 17 add | 18 of 60; 20 of 20 |
+| `Vector` `>>` `Bivector` | 140 mul, 101 add | 44 mul, 19 add | 20 of 124; 21 of 21 |
+| `Unit<Vector>` `>>` `Bivector` | 98 mul, 59 add | 44 mul, 19 add | 20 of 81; 21 of 21 |
+| `Vector` `>>` `Trivector` | 234 mul, 160 add | 43 mul, 13 add | 25 of 213; 20 of 21 |
+| `Unit<Vector>` `>>` `Trivector` | 234 mul, 153 add | 43 mul, 13 add | 25 of 204; 20 of 21 |
+| `Vector` `>>` `Quadvector` | 140 mul, 101 add | 44 mul, 19 add | 20 of 124; 21 of 21 |
+| `Unit<Vector>` `>>` `Quadvector` | 98 mul, 59 add | 44 mul, 19 add | 20 of 81; 21 of 21 |
+| `Vector` `>>` `Quintvector` | 49 mul, 34 add | 41 mul, 11 add | 11 of 42; 21 of 21 |
+| `Unit<Vector>` `>>` `Quintvector` | 30 mul, 15 add | 42 mul, 9 add | 11 of 23; 21 of 21 |
+| `Vector` `>>` `Pseudoscalar` | 7 mul, 4 add | 6 mul, 4 add | 4 of 6; 3 of 5 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 7 mul, 4 add | 6 mul, 4 add | 4 of 6; 3 of 5 |
+| `Vector` `>>` `Motor` | 179 mul, 98 add | 43 mul, 20 add | 33 of 146; 20 of 20 |
+| `Unit<Vector>` `>>` `Motor` | 136 mul, 60 add | 42 mul, 21 add | 33 of 103; 20 of 20 |
+| `Vector` `>>` `Even` | 263 mul, 189 add | 49 mul, 20 add | 37 of 227; 21 of 21 |
+| `Unit<Vector>` `>>` `Even` | 191 mul, 113 add | 49 mul, 20 add | 37 of 157; 21 of 21 |
+| `Vector` `>>` `Odd` | 303 mul, 206 add | 49 mul, 20 add | 37 of 267; 21 of 21 |
+| `Unit<Vector>` `>>` `Odd` | 282 mul, 175 add | 49 mul, 20 add | 37 of 240; 21 of 21 |
+| `Vector` `>>` `Multivector` | 627 mul, 444 add | 49 mul, 32 add | 69 of 561; 21 of 21 |
+| `Unit<Vector>` `>>` `Multivector` | 466 mul, 283 add | 49 mul, 32 add | 69 of 392; 21 of 21 |
+| `Motor` `>>` `Scalar` | 55 mul, 38 add | 49 mul, 38 add | 12 of 50; 8 of 44 |
+| `Unit<Motor>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Motor` `>>` `Vector` | 162 mul, 146 add | 143 mul, 122 add | 17 of 150; 36 of 112 |
+| `Unit<Motor>` `>>` `Vector` | 100 mul, 79 add | 93 mul, 82 add | 14 of 95; 26 of 72 |
+| `Motor` `>>` `Twist` | 186 mul, 232 add | 151 mul, 166 add | 18 of 176; 58 of 100 |
+| `Unit<Motor>` `>>` `Twist` | 187 mul, 208 add | 142 mul, 142 add | 19 of 167; 58 of 91 |
+| `Motor` `>>` `Bivector` | 298 mul, 434 add | 236 mul, 304 add | 27 of 278; 112 of 132 |
+| `Unit<Motor>` `>>` `Bivector` | 293 mul, 393 add | 226 mul, 267 add | 27 of 268; 107 of 127 |
+| `Motor` `>>` `Trivector` | 398 mul, 496 add | 229 mul, 280 add | 30 of 372; 100 of 136 |
+| `Unit<Motor>` `>>` `Trivector` | 407 mul, 472 add | 224 mul, 256 add | 31 of 367; 100 of 131 |
+| `Motor` `>>` `Quadvector` | 298 mul, 434 add | 236 mul, 304 add | 27 of 278; 112 of 132 |
+| `Unit<Motor>` `>>` `Quadvector` | 293 mul, 393 add | 226 mul, 267 add | 27 of 268; 107 of 127 |
+| `Motor` `>>` `Quintvector` | 162 mul, 146 add | 143 mul, 122 add | 17 of 150; 36 of 112 |
+| `Unit<Motor>` `>>` `Quintvector` | 100 mul, 79 add | 93 mul, 82 add | 14 of 95; 26 of 72 |
+| `Motor` `>>` `Pseudoscalar` | 55 mul, 38 add | 49 mul, 38 add | 12 of 50; 8 of 44 |
+| `Unit<Motor>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Motor` `>>` `Motor` | 220 mul, 264 add | 160 mul, 176 add | 25 of 204; 68 of 100 |
+| `Unit<Motor>` `>>` `Motor` | 213 mul, 229 add | 146 mul, 147 add | 24 of 189; 63 of 91 |
+| `Motor` `>>` `Even` | 476 mul, 580 add | 240 mul, 308 add | 43 of 436; 116 of 132 |
+| `Unit<Motor>` `>>` `Even` | 471 mul, 531 add | 230 mul, 271 add | 43 of 419; 111 of 127 |
+| `Motor` `>>` `Odd` | 488 mul, 596 add | 248 mul, 316 add | 43 of 448; 120 of 136 |
+| `Unit<Motor>` `>>` `Odd` | 483 mul, 547 add | 238 mul, 279 add | 43 of 431; 115 of 131 |
+| `Motor` `>>` `Multivector` | 832 mul, 904 add | 264 mul, 352 add | 76 of 752; 136 of 136 |
+| `Unit<Motor>` `>>` `Multivector` | 827 mul, 843 add | 254 mul, 315 add | 76 of 723; 131 of 131 |
 
 ## pga2d
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Line` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Line>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Line` `>>` `Line` | 15 mul, 6 add | 8 mul, 2 add |
-| `Unit<Line>` `>>` `Line` | 15 mul, 6 add | 8 mul, 2 add |
-| `Line` `>>` `Point` | 14 mul, 6 add | 8 mul, 2 add |
-| `Unit<Line>` `>>` `Point` | 13 mul, 6 add | 8 mul, 2 add |
-| `Line` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Unit<Line>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Line` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Line>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Line` `>>` `Rotor` | 9 mul, 1 add | 6 mul, 1 add |
-| `Unit<Line>` `>>` `Rotor` | 9 mul, 1 add | 6 mul, 1 add |
-| `Line` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Unit<Line>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Line` `>>` `Motor` | 14 mul, 6 add | 8 mul, 2 add |
-| `Unit<Line>` `>>` `Motor` | 14 mul, 6 add | 8 mul, 2 add |
-| `Line` `>>` `Flector` | 16 mul, 6 add | 8 mul, 2 add |
-| `Unit<Line>` `>>` `Flector` | 16 mul, 6 add | 8 mul, 2 add |
-| `Line` `>>` `Multivector` | 26 mul, 10 add | 8 mul, 2 add |
-| `Unit<Line>` `>>` `Multivector` | 26 mul, 10 add | 8 mul, 2 add |
-| `Line` `>>` `OriginLine` | 14 mul, 4 add | 8 mul, 1 add |
-| `Unit<Line>` `>>` `OriginLine` | 14 mul, 4 add | 8 mul, 1 add |
-| `Point` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add |
-| `Unit<Point>` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add |
-| `Point` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add |
-| `Unit<Point>` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add |
-| `Point` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add |
-| `Unit<Point>` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add |
-| `Point` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add |
-| `Unit<Point>` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add |
-| `Point` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add |
-| `Unit<Point>` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add |
-| `Point` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add |
-| `Unit<Point>` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add |
-| `Point` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add |
-| `Unit<Point>` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add |
-| `Rotor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Rotor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Rotor` `>>` `Line` | 10 mul, 4 add | 4 mul, 2 add |
-| `Unit<Rotor>` `>>` `Line` | 10 mul, 4 add | 4 mul, 2 add |
-| `Rotor` `>>` `Point` | 10 mul, 4 add | 4 mul, 2 add |
-| `Unit<Rotor>` `>>` `Point` | 10 mul, 4 add | 4 mul, 2 add |
-| `Rotor` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Unit<Rotor>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Rotor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Rotor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Rotor` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add |
-| `Unit<Rotor>` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add |
-| `Rotor` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Unit<Rotor>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Rotor` `>>` `Motor` | 11 mul, 4 add | 4 mul, 2 add |
-| `Unit<Rotor>` `>>` `Motor` | 11 mul, 4 add | 4 mul, 2 add |
-| `Rotor` `>>` `Flector` | 11 mul, 4 add | 4 mul, 2 add |
-| `Unit<Rotor>` `>>` `Flector` | 11 mul, 4 add | 4 mul, 2 add |
-| `Rotor` `>>` `Multivector` | 19 mul, 6 add | 4 mul, 2 add |
-| `Unit<Rotor>` `>>` `Multivector` | 19 mul, 6 add | 4 mul, 2 add |
-| `Rotor` `>>` `OriginLine` | 9 mul, 3 add | 4 mul, 1 add |
-| `Unit<Rotor>` `>>` `OriginLine` | 9 mul, 3 add | 4 mul, 1 add |
-| `Translator` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add |
-| `Unit<Translator>` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add |
-| `Translator` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add |
-| `Unit<Translator>` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add |
-| `Translator` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add |
-| `Unit<Translator>` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add |
-| `Translator` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add |
-| `Unit<Translator>` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add |
-| `Translator` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add |
-| `Unit<Translator>` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add |
-| `Translator` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add |
-| `Unit<Translator>` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add |
-| `Translator` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add |
-| `Unit<Translator>` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add |
-| `Motor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Motor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Motor` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add |
-| `Unit<Motor>` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add |
-| `Motor` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add |
-| `Unit<Motor>` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add |
-| `Motor` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Unit<Motor>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Motor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Motor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Motor` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add |
-| `Unit<Motor>` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add |
-| `Motor` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Unit<Motor>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Motor` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add |
-| `Unit<Motor>` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add |
-| `Motor` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add |
-| `Unit<Motor>` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add |
-| `Motor` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add |
-| `Unit<Motor>` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add |
-| `Motor` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add |
-| `Unit<Motor>` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add |
-| `Flector` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Flector>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Flector` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add |
-| `Unit<Flector>` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add |
-| `Flector` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add |
-| `Unit<Flector>` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add |
-| `Flector` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Unit<Flector>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add |
-| `Flector` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Flector>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Flector` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add |
-| `Unit<Flector>` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add |
-| `Flector` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Unit<Flector>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add |
-| `Flector` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add |
-| `Unit<Flector>` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add |
-| `Flector` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add |
-| `Unit<Flector>` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add |
-| `Flector` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add |
-| `Unit<Flector>` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add |
-| `Flector` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add |
-| `Unit<Flector>` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Line` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Line>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Line` `>>` `Line` | 15 mul, 6 add | 8 mul, 2 add | 6 of 12; 5 of 5 |
+| `Unit<Line>` `>>` `Line` | 15 mul, 6 add | 8 mul, 2 add | 6 of 12; 5 of 5 |
+| `Line` `>>` `Point` | 14 mul, 6 add | 8 mul, 2 add | 6 of 12; 5 of 5 |
+| `Unit<Line>` `>>` `Point` | 13 mul, 6 add | 8 mul, 2 add | 6 of 11; 5 of 5 |
+| `Line` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Unit<Line>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Line` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Line>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Line` `>>` `Rotor` | 9 mul, 1 add | 6 mul, 1 add | 5 of 7; 3 of 4 |
+| `Unit<Line>` `>>` `Rotor` | 9 mul, 1 add | 6 mul, 1 add | 5 of 7; 3 of 4 |
+| `Line` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Unit<Line>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Line` `>>` `Motor` | 14 mul, 6 add | 8 mul, 2 add | 7 of 12; 5 of 5 |
+| `Unit<Line>` `>>` `Motor` | 14 mul, 6 add | 8 mul, 2 add | 7 of 12; 5 of 5 |
+| `Line` `>>` `Flector` | 16 mul, 6 add | 8 mul, 2 add | 7 of 13; 5 of 5 |
+| `Unit<Line>` `>>` `Flector` | 16 mul, 6 add | 8 mul, 2 add | 7 of 13; 5 of 5 |
+| `Line` `>>` `Multivector` | 26 mul, 10 add | 8 mul, 2 add | 11 of 21; 5 of 5 |
+| `Unit<Line>` `>>` `Multivector` | 26 mul, 10 add | 8 mul, 2 add | 11 of 21; 5 of 5 |
+| `Line` `>>` `OriginLine` | 14 mul, 4 add | 8 mul, 1 add | 5 of 11; 4 of 5 |
+| `Unit<Line>` `>>` `OriginLine` | 14 mul, 4 add | 8 mul, 1 add | 5 of 11; 4 of 5 |
+| `Point` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Point>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Point` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add | 5 of 8; 3 of 3 |
+| `Unit<Point>` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add | 5 of 8; 3 of 3 |
+| `Point` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Unit<Point>` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Point` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add | 3 of 3; 1 of 1 |
+| `Unit<Point>` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add | 3 of 3; 1 of 1 |
+| `Point` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Point>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Point` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add | 5 of 6; 3 of 3 |
+| `Unit<Point>` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add | 5 of 6; 3 of 3 |
+| `Point` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Unit<Point>` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Point` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add | 6 of 8; 3 of 3 |
+| `Unit<Point>` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add | 6 of 8; 3 of 3 |
+| `Point` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add | 6 of 9; 3 of 3 |
+| `Unit<Point>` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add | 6 of 9; 3 of 3 |
+| `Point` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add | 10 of 15; 3 of 3 |
+| `Unit<Point>` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add | 10 of 15; 3 of 3 |
+| `Point` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Unit<Point>` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Rotor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Rotor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Rotor` `>>` `Line` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Unit<Rotor>` `>>` `Line` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Rotor` `>>` `Point` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Unit<Rotor>` `>>` `Point` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Rotor` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Unit<Rotor>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Rotor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Rotor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Rotor` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add | 3 of 4; 1 of 2 |
+| `Unit<Rotor>` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add | 3 of 4; 1 of 2 |
+| `Rotor` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Unit<Rotor>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Rotor` `>>` `Motor` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
+| `Unit<Rotor>` `>>` `Motor` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
+| `Rotor` `>>` `Flector` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
+| `Unit<Rotor>` `>>` `Flector` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
+| `Rotor` `>>` `Multivector` | 19 mul, 6 add | 4 mul, 2 add | 10 of 15; 3 of 3 |
+| `Unit<Rotor>` `>>` `Multivector` | 19 mul, 6 add | 4 mul, 2 add | 10 of 15; 3 of 3 |
+| `Rotor` `>>` `OriginLine` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Unit<Rotor>` `>>` `OriginLine` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Translator` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Translator>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Translator` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add | 5 of 8; 3 of 3 |
+| `Unit<Translator>` `>>` `Line` | 9 mul, 2 add | 5 mul, 0 add | 5 of 8; 3 of 3 |
+| `Translator` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Unit<Translator>` `>>` `Point` | 9 mul, 2 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Translator` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add | 3 of 3; 1 of 1 |
+| `Unit<Translator>` `>>` `Direction` | 3 mul, 0 add | 1 mul, 0 add | 3 of 3; 1 of 1 |
+| `Translator` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Translator>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Translator` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add | 5 of 6; 3 of 3 |
+| `Unit<Translator>` `>>` `Rotor` | 8 mul, 0 add | 5 mul, 0 add | 5 of 6; 3 of 3 |
+| `Translator` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Unit<Translator>` `>>` `Translator` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Translator` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add | 6 of 8; 3 of 3 |
+| `Unit<Translator>` `>>` `Motor` | 10 mul, 2 add | 5 mul, 0 add | 6 of 8; 3 of 3 |
+| `Translator` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add | 6 of 9; 3 of 3 |
+| `Unit<Translator>` `>>` `Flector` | 10 mul, 2 add | 5 mul, 0 add | 6 of 9; 3 of 3 |
+| `Translator` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add | 10 of 15; 3 of 3 |
+| `Unit<Translator>` `>>` `Multivector` | 18 mul, 4 add | 5 mul, 0 add | 10 of 15; 3 of 3 |
+| `Translator` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Unit<Translator>` `>>` `OriginLine` | 8 mul, 1 add | 5 mul, 0 add | 5 of 7; 3 of 3 |
+| `Motor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Motor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Motor` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Unit<Motor>` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Motor` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Unit<Motor>` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Motor` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Unit<Motor>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Motor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Motor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Motor` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add | 5 of 10; 3 of 6 |
+| `Unit<Motor>` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add | 5 of 10; 3 of 6 |
+| `Motor` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Unit<Motor>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Motor` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Unit<Motor>` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Motor` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Unit<Motor>` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Motor` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add | 11 of 23; 7 of 7 |
+| `Unit<Motor>` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add | 11 of 23; 7 of 7 |
+| `Motor` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add | 5 of 13; 4 of 7 |
+| `Unit<Motor>` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add | 5 of 13; 4 of 7 |
+| `Flector` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Flector>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Flector` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Unit<Flector>` `>>` `Line` | 17 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Flector` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Unit<Flector>` `>>` `Point` | 16 mul, 8 add | 10 mul, 4 add | 6 of 14; 5 of 7 |
+| `Flector` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Unit<Flector>` `>>` `Direction` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Flector` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Flector>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Flector` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add | 5 of 10; 3 of 6 |
+| `Unit<Flector>` `>>` `Rotor` | 12 mul, 3 add | 8 mul, 3 add | 5 of 10; 3 of 6 |
+| `Flector` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Unit<Flector>` `>>` `Translator` | 10 mul, 4 add | 4 mul, 2 add | 5 of 8; 3 of 3 |
+| `Flector` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Unit<Flector>` `>>` `Motor` | 17 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Flector` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Unit<Flector>` `>>` `Flector` | 18 mul, 8 add | 10 mul, 4 add | 7 of 15; 5 of 7 |
+| `Flector` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add | 11 of 23; 7 of 7 |
+| `Unit<Flector>` `>>` `Multivector` | 28 mul, 14 add | 12 mul, 6 add | 11 of 23; 7 of 7 |
+| `Flector` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add | 5 of 13; 4 of 7 |
+| `Unit<Flector>` `>>` `OriginLine` | 16 mul, 6 add | 10 mul, 3 add | 5 of 13; 4 of 7 |
 
 ## pga3d
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Plane` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Unit<Plane>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Plane` `>>` `Plane` | 26 mul, 14 add | 15 mul, 6 add |
-| `Unit<Plane>` `>>` `Plane` | 18 mul, 8 add | 15 mul, 6 add |
-| `Plane` `>>` `Line` | 39 mul, 23 add | 15 mul, 5 add |
-| `Unit<Plane>` `>>` `Line` | 36 mul, 18 add | 15 mul, 5 add |
-| `Plane` `>>` `Point` | 25 mul, 15 add | 15 mul, 6 add |
-| `Unit<Plane>` `>>` `Point` | 17 mul, 8 add | 15 mul, 6 add |
-| `Plane` `>>` `Direction` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Plane>` `>>` `Direction` | 15 mul, 7 add | 9 mul, 5 add |
-| `Plane` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Unit<Plane>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Plane` `>>` `Rotor` | 31 mul, 15 add | 15 mul, 6 add |
-| `Unit<Plane>` `>>` `Rotor` | 28 mul, 10 add | 15 mul, 6 add |
-| `Plane` `>>` `Translator` | 19 mul, 12 add | 9 mul, 6 add |
-| `Unit<Plane>` `>>` `Translator` | 16 mul, 7 add | 9 mul, 6 add |
-| `Plane` `>>` `Motor` | 41 mul, 24 add | 15 mul, 6 add |
-| `Unit<Plane>` `>>` `Motor` | 38 mul, 18 add | 15 mul, 6 add |
-| `Plane` `>>` `Flector` | 41 mul, 22 add | 15 mul, 6 add |
-| `Unit<Plane>` `>>` `Flector` | 32 mul, 14 add | 15 mul, 6 add |
-| `Plane` `>>` `Multivector` | 74 mul, 40 add | 15 mul, 6 add |
-| `Unit<Plane>` `>>` `Multivector` | 67 mul, 30 add | 15 mul, 6 add |
-| `Plane` `>>` `Spin` | 30 mul, 14 add | 15 mul, 5 add |
-| `Unit<Plane>` `>>` `Spin` | 27 mul, 10 add | 15 mul, 5 add |
-| `Plane` `>>` `Moment` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Plane>` `>>` `Moment` | 15 mul, 7 add | 9 mul, 5 add |
-| `Plane` `>>` `OriginPlane` | 25 mul, 12 add | 15 mul, 5 add |
-| `Unit<Plane>` `>>` `OriginPlane` | 17 mul, 7 add | 15 mul, 5 add |
-| `Line` `>>` `Scalar` | 9 mul, 4 add | 7 mul, 4 add |
-| `Unit<Line>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Line` `>>` `Plane` | 29 mul, 18 add | 18 mul, 9 add |
-| `Unit<Line>` `>>` `Plane` | 29 mul, 13 add | 18 mul, 9 add |
-| `Line` `>>` `Line` | 48 mul, 31 add | 24 mul, 13 add |
-| `Unit<Line>` `>>` `Line` | 48 mul, 24 add | 24 mul, 8 add |
-| `Line` `>>` `Point` | 28 mul, 18 add | 18 mul, 9 add |
-| `Unit<Line>` `>>` `Point` | 25 mul, 13 add | 18 mul, 9 add |
-| `Line` `>>` `Direction` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Line>` `>>` `Direction` | 15 mul, 7 add | 9 mul, 5 add |
-| `Line` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Unit<Line>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Line` `>>` `Rotor` | 42 mul, 27 add | 25 mul, 15 add |
-| `Unit<Line>` `>>` `Rotor` | 40 mul, 16 add | 24 mul, 9 add |
-| `Line` `>>` `Translator` | 24 mul, 14 add | 13 mul, 8 add |
-| `Unit<Line>` `>>` `Translator` | 16 mul, 7 add | 9 mul, 6 add |
-| `Line` `>>` `Motor` | 52 mul, 37 add | 25 mul, 15 add |
-| `Unit<Line>` `>>` `Motor` | 50 mul, 24 add | 24 mul, 9 add |
-| `Line` `>>` `Flector` | 45 mul, 27 add | 18 mul, 9 add |
-| `Unit<Line>` `>>` `Flector` | 42 mul, 21 add | 18 mul, 9 add |
-| `Line` `>>` `Multivector` | 85 mul, 58 add | 28 mul, 18 add |
-| `Unit<Line>` `>>` `Multivector` | 83 mul, 43 add | 27 mul, 12 add |
-| `Line` `>>` `Spin` | 39 mul, 25 add | 24 mul, 13 add |
-| `Unit<Line>` `>>` `Spin` | 39 mul, 16 add | 24 mul, 8 add |
-| `Line` `>>` `Moment` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Line>` `>>` `Moment` | 15 mul, 7 add | 9 mul, 5 add |
-| `Line` `>>` `OriginPlane` | 28 mul, 16 add | 18 mul, 8 add |
-| `Unit<Line>` `>>` `OriginPlane` | 28 mul, 12 add | 18 mul, 8 add |
-| `Point` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add |
-| `Point` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add |
-| `Point` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add |
-| `Point` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add |
-| `Point` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add |
-| `Point` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add |
-| `Point` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add |
-| `Point` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add |
-| `Point` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add |
-| `Unit<Point>` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add |
-| `Point` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add |
-| `Unit<Point>` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add |
-| `Rotor` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Rotor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Rotor` `>>` `Plane` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Plane` | 26 mul, 15 add | 16 mul, 14 add |
-| `Rotor` `>>` `Line` | 34 mul, 25 add | 16 mul, 13 add |
-| `Unit<Rotor>` `>>` `Line` | 34 mul, 25 add | 16 mul, 13 add |
-| `Rotor` `>>` `Point` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Point` | 26 mul, 15 add | 16 mul, 14 add |
-| `Rotor` `>>` `Direction` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Rotor>` `>>` `Direction` | 25 mul, 15 add | 16 mul, 13 add |
-| `Rotor` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Rotor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Rotor` `>>` `Rotor` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Rotor` | 26 mul, 15 add | 16 mul, 14 add |
-| `Rotor` `>>` `Translator` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Translator` | 26 mul, 15 add | 16 mul, 14 add |
-| `Rotor` `>>` `Motor` | 36 mul, 26 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Motor` | 36 mul, 26 add | 16 mul, 14 add |
-| `Rotor` `>>` `Flector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Flector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Rotor` `>>` `Multivector` | 62 mul, 38 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Multivector` | 62 mul, 38 add | 16 mul, 14 add |
-| `Rotor` `>>` `Spin` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Rotor>` `>>` `Spin` | 25 mul, 15 add | 16 mul, 13 add |
-| `Rotor` `>>` `Moment` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Rotor>` `>>` `Moment` | 25 mul, 15 add | 16 mul, 13 add |
-| `Rotor` `>>` `OriginPlane` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Rotor>` `>>` `OriginPlane` | 25 mul, 15 add | 16 mul, 13 add |
-| `Translator` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add |
-| `Translator` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add |
-| `Translator` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add |
-| `Translator` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add |
-| `Translator` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add |
-| `Translator` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add |
-| `Translator` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add |
-| `Translator` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add |
-| `Translator` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add |
-| `Unit<Translator>` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add |
-| `Translator` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add |
-| `Unit<Translator>` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add |
-| `Motor` `>>` `Scalar` | 11 mul, 6 add | 9 mul, 6 add |
-| `Unit<Motor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Motor` `>>` `Plane` | 39 mul, 32 add | 31 mul, 23 add |
-| `Unit<Motor>` `>>` `Plane` | 36 mul, 21 add | 31 mul, 23 add |
-| `Motor` `>>` `Line` | 58 mul, 45 add | 41 mul, 32 add |
-| `Unit<Motor>` `>>` `Line` | 58 mul, 45 add | 40 mul, 28 add |
-| `Motor` `>>` `Point` | 38 mul, 32 add | 31 mul, 23 add |
-| `Unit<Motor>` `>>` `Point` | 33 mul, 21 add | 31 mul, 23 add |
-| `Motor` `>>` `Direction` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Motor>` `>>` `Direction` | 25 mul, 15 add | 16 mul, 13 add |
-| `Motor` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Motor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Motor` `>>` `Rotor` | 53 mul, 46 add | 42 mul, 34 add |
-| `Unit<Motor>` `>>` `Rotor` | 53 mul, 41 add | 40 mul, 29 add |
-| `Motor` `>>` `Translator` | 29 mul, 23 add | 21 mul, 17 add |
-| `Unit<Motor>` `>>` `Translator` | 26 mul, 15 add | 16 mul, 14 add |
-| `Motor` `>>` `Motor` | 63 mul, 56 add | 42 mul, 34 add |
-| `Unit<Motor>` `>>` `Motor` | 63 mul, 50 add | 40 mul, 29 add |
-| `Motor` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add |
-| `Unit<Motor>` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add |
-| `Motor` `>>` `Multivector` | 96 mul, 86 add | 48 mul, 46 add |
-| `Unit<Motor>` `>>` `Multivector` | 96 mul, 80 add | 46 mul, 41 add |
-| `Motor` `>>` `Spin` | 50 mul, 44 add | 41 mul, 32 add |
-| `Unit<Motor>` `>>` `Spin` | 52 mul, 40 add | 40 mul, 28 add |
-| `Motor` `>>` `Moment` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Motor>` `>>` `Moment` | 25 mul, 15 add | 16 mul, 13 add |
-| `Motor` `>>` `OriginPlane` | 38 mul, 30 add | 31 mul, 22 add |
-| `Unit<Motor>` `>>` `OriginPlane` | 35 mul, 20 add | 31 mul, 22 add |
-| `Flector` `>>` `Scalar` | 11 mul, 6 add | 9 mul, 6 add |
-| `Unit<Flector>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Flector` `>>` `Plane` | 39 mul, 32 add | 31 mul, 23 add |
-| `Unit<Flector>` `>>` `Plane` | 36 mul, 21 add | 31 mul, 23 add |
-| `Flector` `>>` `Line` | 58 mul, 45 add | 41 mul, 32 add |
-| `Unit<Flector>` `>>` `Line` | 58 mul, 45 add | 40 mul, 28 add |
-| `Flector` `>>` `Point` | 38 mul, 32 add | 31 mul, 23 add |
-| `Unit<Flector>` `>>` `Point` | 33 mul, 21 add | 31 mul, 23 add |
-| `Flector` `>>` `Direction` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Flector>` `>>` `Direction` | 25 mul, 15 add | 16 mul, 13 add |
-| `Flector` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Flector>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Flector` `>>` `Rotor` | 53 mul, 46 add | 42 mul, 34 add |
-| `Unit<Flector>` `>>` `Rotor` | 53 mul, 41 add | 40 mul, 29 add |
-| `Flector` `>>` `Translator` | 29 mul, 23 add | 21 mul, 17 add |
-| `Unit<Flector>` `>>` `Translator` | 26 mul, 15 add | 16 mul, 14 add |
-| `Flector` `>>` `Motor` | 63 mul, 56 add | 42 mul, 34 add |
-| `Unit<Flector>` `>>` `Motor` | 63 mul, 50 add | 40 mul, 29 add |
-| `Flector` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add |
-| `Unit<Flector>` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add |
-| `Flector` `>>` `Multivector` | 96 mul, 86 add | 48 mul, 46 add |
-| `Unit<Flector>` `>>` `Multivector` | 96 mul, 80 add | 46 mul, 41 add |
-| `Flector` `>>` `Spin` | 50 mul, 44 add | 41 mul, 32 add |
-| `Unit<Flector>` `>>` `Spin` | 52 mul, 40 add | 40 mul, 28 add |
-| `Flector` `>>` `Moment` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Flector>` `>>` `Moment` | 25 mul, 15 add | 16 mul, 13 add |
-| `Flector` `>>` `OriginPlane` | 38 mul, 30 add | 31 mul, 22 add |
-| `Unit<Flector>` `>>` `OriginPlane` | 35 mul, 20 add | 31 mul, 22 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Plane` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Plane>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Plane` `>>` `Plane` | 26 mul, 14 add | 15 mul, 6 add | 7 of 22; 9 of 9 |
+| `Unit<Plane>` `>>` `Plane` | 18 mul, 8 add | 15 mul, 6 add | 7 of 14; 9 of 9 |
+| `Plane` `>>` `Line` | 39 mul, 23 add | 15 mul, 5 add | 9 of 33; 9 of 9 |
+| `Unit<Plane>` `>>` `Line` | 36 mul, 18 add | 15 mul, 5 add | 9 of 30; 9 of 9 |
+| `Plane` `>>` `Point` | 25 mul, 15 add | 15 mul, 6 add | 7 of 22; 9 of 9 |
+| `Unit<Plane>` `>>` `Point` | 17 mul, 8 add | 15 mul, 6 add | 7 of 14; 9 of 9 |
+| `Plane` `>>` `Direction` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Plane>` `>>` `Direction` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Plane` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Plane>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Plane` `>>` `Rotor` | 31 mul, 15 add | 15 mul, 6 add | 9 of 25; 9 of 9 |
+| `Unit<Plane>` `>>` `Rotor` | 28 mul, 10 add | 15 mul, 6 add | 9 of 22; 9 of 9 |
+| `Plane` `>>` `Translator` | 19 mul, 12 add | 9 mul, 6 add | 7 of 16; 6 of 6 |
+| `Unit<Plane>` `>>` `Translator` | 16 mul, 7 add | 9 mul, 6 add | 7 of 13; 6 of 6 |
+| `Plane` `>>` `Motor` | 41 mul, 24 add | 15 mul, 6 add | 11 of 35; 9 of 9 |
+| `Unit<Plane>` `>>` `Motor` | 38 mul, 18 add | 15 mul, 6 add | 11 of 32; 9 of 9 |
+| `Plane` `>>` `Flector` | 41 mul, 22 add | 15 mul, 6 add | 11 of 34; 9 of 9 |
+| `Unit<Plane>` `>>` `Flector` | 32 mul, 14 add | 15 mul, 6 add | 11 of 25; 9 of 9 |
+| `Plane` `>>` `Multivector` | 74 mul, 40 add | 15 mul, 6 add | 19 of 61; 9 of 9 |
+| `Unit<Plane>` `>>` `Multivector` | 67 mul, 30 add | 15 mul, 6 add | 19 of 54; 9 of 9 |
+| `Plane` `>>` `Spin` | 30 mul, 14 add | 15 mul, 5 add | 8 of 24; 9 of 9 |
+| `Unit<Plane>` `>>` `Spin` | 27 mul, 10 add | 15 mul, 5 add | 8 of 21; 9 of 9 |
+| `Plane` `>>` `Moment` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Plane>` `>>` `Moment` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Plane` `>>` `OriginPlane` | 25 mul, 12 add | 15 mul, 5 add | 7 of 21; 9 of 9 |
+| `Unit<Plane>` `>>` `OriginPlane` | 17 mul, 7 add | 15 mul, 5 add | 7 of 13; 9 of 9 |
+| `Line` `>>` `Scalar` | 9 mul, 4 add | 7 mul, 4 add | 5 of 8; 3 of 6 |
+| `Unit<Line>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Line` `>>` `Plane` | 29 mul, 18 add | 18 mul, 9 add | 7 of 25; 9 of 12 |
+| `Unit<Line>` `>>` `Plane` | 29 mul, 13 add | 18 mul, 9 add | 7 of 25; 9 of 12 |
+| `Line` `>>` `Line` | 48 mul, 31 add | 24 mul, 13 add | 10 of 42; 12 of 15 |
+| `Unit<Line>` `>>` `Line` | 48 mul, 24 add | 24 mul, 8 add | 10 of 39; 12 of 15 |
+| `Line` `>>` `Point` | 28 mul, 18 add | 18 mul, 9 add | 7 of 25; 9 of 12 |
+| `Unit<Line>` `>>` `Point` | 25 mul, 13 add | 18 mul, 9 add | 7 of 22; 9 of 12 |
+| `Line` `>>` `Direction` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Line>` `>>` `Direction` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Line` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Line>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Line` `>>` `Rotor` | 42 mul, 27 add | 25 mul, 15 add | 10 of 35; 12 of 15 |
+| `Unit<Line>` `>>` `Rotor` | 40 mul, 16 add | 24 mul, 9 add | 10 of 31; 12 of 15 |
+| `Line` `>>` `Translator` | 24 mul, 14 add | 13 mul, 8 add | 8 of 20; 7 of 9 |
+| `Unit<Line>` `>>` `Translator` | 16 mul, 7 add | 9 mul, 6 add | 7 of 13; 6 of 6 |
+| `Line` `>>` `Motor` | 52 mul, 37 add | 25 mul, 15 add | 12 of 45; 12 of 15 |
+| `Unit<Line>` `>>` `Motor` | 50 mul, 24 add | 24 mul, 9 add | 12 of 41; 12 of 15 |
+| `Line` `>>` `Flector` | 45 mul, 27 add | 18 mul, 9 add | 11 of 38; 9 of 12 |
+| `Unit<Line>` `>>` `Flector` | 42 mul, 21 add | 18 mul, 9 add | 11 of 35; 9 of 12 |
+| `Line` `>>` `Multivector` | 85 mul, 58 add | 28 mul, 18 add | 20 of 71; 15 of 15 |
+| `Unit<Line>` `>>` `Multivector` | 83 mul, 43 add | 27 mul, 12 add | 20 of 67; 15 of 15 |
+| `Line` `>>` `Spin` | 39 mul, 25 add | 24 mul, 13 add | 9 of 33; 12 of 15 |
+| `Unit<Line>` `>>` `Spin` | 39 mul, 16 add | 24 mul, 8 add | 9 of 30; 12 of 15 |
+| `Line` `>>` `Moment` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Line>` `>>` `Moment` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Line` `>>` `OriginPlane` | 28 mul, 16 add | 18 mul, 8 add | 7 of 24; 9 of 12 |
+| `Unit<Line>` `>>` `OriginPlane` | 28 mul, 12 add | 18 mul, 8 add | 7 of 24; 9 of 12 |
+| `Point` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Point>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Point` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add | 6 of 11; 4 of 4 |
+| `Unit<Point>` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add | 6 of 11; 4 of 4 |
+| `Point` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add | 8 of 16; 4 of 4 |
+| `Unit<Point>` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add | 8 of 16; 4 of 4 |
+| `Point` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add | 6 of 9; 4 of 4 |
+| `Unit<Point>` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add | 6 of 9; 4 of 4 |
+| `Point` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Unit<Point>` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Point` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Point>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Point` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add | 8 of 14; 4 of 4 |
+| `Unit<Point>` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add | 8 of 14; 4 of 4 |
+| `Point` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add | 5 of 5; 1 of 1 |
+| `Unit<Point>` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add | 5 of 5; 1 of 1 |
+| `Point` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Unit<Point>` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Point` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Unit<Point>` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Point` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add | 18 of 32; 4 of 4 |
+| `Unit<Point>` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add | 18 of 32; 4 of 4 |
+| `Point` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add | 7 of 13; 4 of 4 |
+| `Unit<Point>` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add | 7 of 13; 4 of 4 |
+| `Point` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Unit<Point>` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Point` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add | 6 of 10; 4 of 4 |
+| `Unit<Point>` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add | 6 of 10; 4 of 4 |
+| `Rotor` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Rotor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Rotor` `>>` `Plane` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Rotor>` `>>` `Plane` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Rotor` `>>` `Line` | 34 mul, 25 add | 16 mul, 13 add | 9 of 28; 9 of 10 |
+| `Unit<Rotor>` `>>` `Line` | 34 mul, 25 add | 16 mul, 13 add | 9 of 28; 9 of 10 |
+| `Rotor` `>>` `Point` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Rotor>` `>>` `Point` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Rotor` `>>` `Direction` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Rotor>` `>>` `Direction` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Rotor` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Rotor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Rotor` `>>` `Rotor` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Rotor>` `>>` `Rotor` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Rotor` `>>` `Translator` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Rotor>` `>>` `Translator` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Rotor` `>>` `Motor` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Unit<Rotor>` `>>` `Motor` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Rotor` `>>` `Flector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Unit<Rotor>` `>>` `Flector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Rotor` `>>` `Multivector` | 62 mul, 38 add | 16 mul, 14 add | 20 of 50; 10 of 10 |
+| `Unit<Rotor>` `>>` `Multivector` | 62 mul, 38 add | 16 mul, 14 add | 20 of 50; 10 of 10 |
+| `Rotor` `>>` `Spin` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Rotor>` `>>` `Spin` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Rotor` `>>` `Moment` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Rotor>` `>>` `Moment` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Rotor` `>>` `OriginPlane` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Rotor>` `>>` `OriginPlane` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Translator` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Translator>` `>>` `Scalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Translator` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add | 6 of 11; 4 of 4 |
+| `Unit<Translator>` `>>` `Plane` | 12 mul, 3 add | 7 mul, 0 add | 6 of 11; 4 of 4 |
+| `Translator` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add | 8 of 16; 4 of 4 |
+| `Unit<Translator>` `>>` `Line` | 19 mul, 6 add | 7 mul, 0 add | 8 of 16; 4 of 4 |
+| `Translator` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add | 6 of 9; 4 of 4 |
+| `Unit<Translator>` `>>` `Point` | 12 mul, 3 add | 7 mul, 0 add | 6 of 9; 4 of 4 |
+| `Translator` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Unit<Translator>` `>>` `Direction` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Translator` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Unit<Translator>` `>>` `Pseudoscalar` | 2 mul, 0 add | 1 mul, 0 add | 2 of 2; 1 of 1 |
+| `Translator` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add | 8 of 14; 4 of 4 |
+| `Unit<Translator>` `>>` `Rotor` | 17 mul, 3 add | 7 mul, 0 add | 8 of 14; 4 of 4 |
+| `Translator` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add | 5 of 5; 1 of 1 |
+| `Unit<Translator>` `>>` `Translator` | 5 mul, 0 add | 1 mul, 0 add | 5 of 5; 1 of 1 |
+| `Translator` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Unit<Translator>` `>>` `Motor` | 21 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Translator` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Unit<Translator>` `>>` `Flector` | 22 mul, 6 add | 7 mul, 0 add | 10 of 18; 4 of 4 |
+| `Translator` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add | 18 of 32; 4 of 4 |
+| `Unit<Translator>` `>>` `Multivector` | 39 mul, 12 add | 7 mul, 0 add | 18 of 32; 4 of 4 |
+| `Translator` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add | 7 of 13; 4 of 4 |
+| `Unit<Translator>` `>>` `Spin` | 16 mul, 3 add | 7 mul, 0 add | 7 of 13; 4 of 4 |
+| `Translator` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Unit<Translator>` `>>` `Moment` | 4 mul, 0 add | 1 mul, 0 add | 4 of 4; 1 of 1 |
+| `Translator` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add | 6 of 10; 4 of 4 |
+| `Unit<Translator>` `>>` `OriginPlane` | 11 mul, 2 add | 7 mul, 0 add | 6 of 10; 4 of 4 |
+| `Motor` `>>` `Scalar` | 11 mul, 6 add | 9 mul, 6 add | 6 of 10; 4 of 8 |
+| `Unit<Motor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Motor` `>>` `Plane` | 39 mul, 32 add | 31 mul, 23 add | 8 of 35; 13 of 22 |
+| `Unit<Motor>` `>>` `Plane` | 36 mul, 21 add | 31 mul, 23 add | 8 of 32; 13 of 22 |
+| `Motor` `>>` `Line` | 58 mul, 45 add | 41 mul, 32 add | 11 of 52; 18 of 26 |
+| `Unit<Motor>` `>>` `Line` | 58 mul, 45 add | 40 mul, 28 add | 11 of 52; 18 of 25 |
+| `Motor` `>>` `Point` | 38 mul, 32 add | 31 mul, 23 add | 8 of 35; 13 of 22 |
+| `Unit<Motor>` `>>` `Point` | 33 mul, 21 add | 31 mul, 23 add | 8 of 30; 13 of 22 |
+| `Motor` `>>` `Direction` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Motor>` `>>` `Direction` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Motor` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Motor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Motor` `>>` `Rotor` | 53 mul, 46 add | 42 mul, 34 add | 11 of 46; 20 of 26 |
+| `Unit<Motor>` `>>` `Rotor` | 53 mul, 41 add | 40 mul, 29 add | 11 of 44; 19 of 25 |
+| `Motor` `>>` `Translator` | 29 mul, 23 add | 21 mul, 17 add | 9 of 25; 11 of 14 |
+| `Unit<Motor>` `>>` `Translator` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Motor` `>>` `Motor` | 63 mul, 56 add | 42 mul, 34 add | 13 of 56; 20 of 26 |
+| `Unit<Motor>` `>>` `Motor` | 63 mul, 50 add | 40 mul, 29 add | 13 of 54; 19 of 25 |
+| `Motor` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add | 12 of 48; 16 of 22 |
+| `Unit<Motor>` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add | 12 of 48; 16 of 22 |
+| `Motor` `>>` `Multivector` | 96 mul, 86 add | 48 mul, 46 add | 22 of 82; 26 of 26 |
+| `Unit<Motor>` `>>` `Multivector` | 96 mul, 80 add | 46 mul, 41 add | 21 of 80; 25 of 25 |
+| `Motor` `>>` `Spin` | 50 mul, 44 add | 41 mul, 32 add | 9 of 44; 18 of 26 |
+| `Unit<Motor>` `>>` `Spin` | 52 mul, 40 add | 40 mul, 28 add | 9 of 43; 18 of 25 |
+| `Motor` `>>` `Moment` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Motor>` `>>` `Moment` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Motor` `>>` `OriginPlane` | 38 mul, 30 add | 31 mul, 22 add | 8 of 34; 12 of 22 |
+| `Unit<Motor>` `>>` `OriginPlane` | 35 mul, 20 add | 31 mul, 22 add | 8 of 31; 12 of 22 |
+| `Flector` `>>` `Scalar` | 11 mul, 6 add | 9 mul, 6 add | 6 of 10; 4 of 8 |
+| `Unit<Flector>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Flector` `>>` `Plane` | 39 mul, 32 add | 31 mul, 23 add | 8 of 35; 13 of 22 |
+| `Unit<Flector>` `>>` `Plane` | 36 mul, 21 add | 31 mul, 23 add | 8 of 32; 13 of 22 |
+| `Flector` `>>` `Line` | 58 mul, 45 add | 41 mul, 32 add | 11 of 52; 18 of 26 |
+| `Unit<Flector>` `>>` `Line` | 58 mul, 45 add | 40 mul, 28 add | 11 of 52; 18 of 25 |
+| `Flector` `>>` `Point` | 38 mul, 32 add | 31 mul, 23 add | 8 of 35; 13 of 22 |
+| `Unit<Flector>` `>>` `Point` | 33 mul, 21 add | 31 mul, 23 add | 8 of 30; 13 of 22 |
+| `Flector` `>>` `Direction` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Flector>` `>>` `Direction` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Flector` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Flector>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Flector` `>>` `Rotor` | 53 mul, 46 add | 42 mul, 34 add | 11 of 46; 20 of 26 |
+| `Unit<Flector>` `>>` `Rotor` | 53 mul, 41 add | 40 mul, 29 add | 11 of 44; 19 of 25 |
+| `Flector` `>>` `Translator` | 29 mul, 23 add | 21 mul, 17 add | 9 of 25; 11 of 14 |
+| `Unit<Flector>` `>>` `Translator` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Flector` `>>` `Motor` | 63 mul, 56 add | 42 mul, 34 add | 13 of 56; 20 of 26 |
+| `Unit<Flector>` `>>` `Motor` | 63 mul, 50 add | 40 mul, 29 add | 13 of 54; 19 of 25 |
+| `Flector` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add | 12 of 48; 16 of 22 |
+| `Unit<Flector>` `>>` `Flector` | 55 mul, 44 add | 34 mul, 26 add | 12 of 48; 16 of 22 |
+| `Flector` `>>` `Multivector` | 96 mul, 86 add | 48 mul, 46 add | 22 of 82; 26 of 26 |
+| `Unit<Flector>` `>>` `Multivector` | 96 mul, 80 add | 46 mul, 41 add | 21 of 80; 25 of 25 |
+| `Flector` `>>` `Spin` | 50 mul, 44 add | 41 mul, 32 add | 9 of 44; 18 of 26 |
+| `Unit<Flector>` `>>` `Spin` | 52 mul, 40 add | 40 mul, 28 add | 9 of 43; 18 of 25 |
+| `Flector` `>>` `Moment` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Flector>` `>>` `Moment` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Flector` `>>` `OriginPlane` | 38 mul, 30 add | 31 mul, 22 add | 8 of 34; 12 of 22 |
+| `Unit<Flector>` `>>` `OriginPlane` | 35 mul, 20 add | 31 mul, 22 add | 8 of 31; 12 of 22 |
 
 ## sta
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Vector>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Vector` `>>` `Vector` | 30 mul, 18 add | 16 mul, 8 add |
-| `Unit<Vector>` `>>` `Vector` | 20 mul, 10 add | 16 mul, 8 add |
-| `Vector` `>>` `Bivector` | 46 mul, 31 add | 16 mul, 7 add |
-| `Unit<Vector>` `>>` `Bivector` | 46 mul, 27 add | 16 mul, 7 add |
-| `Vector` `>>` `Trivector` | 30 mul, 18 add | 16 mul, 8 add |
-| `Unit<Vector>` `>>` `Trivector` | 20 mul, 10 add | 16 mul, 8 add |
-| `Vector` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Vector` `>>` `Phasor` | 6 mul, 3 add | 4 mul, 3 add |
-| `Unit<Vector>` `>>` `Phasor` | 6 mul, 3 add | 4 mul, 3 add |
-| `Vector` `>>` `Even` | 48 mul, 32 add | 16 mul, 8 add |
-| `Unit<Vector>` `>>` `Even` | 48 mul, 27 add | 16 mul, 8 add |
-| `Vector` `>>` `Odd` | 46 mul, 28 add | 16 mul, 8 add |
-| `Unit<Vector>` `>>` `Odd` | 36 mul, 17 add | 16 mul, 8 add |
-| `Vector` `>>` `Multivector` | 88 mul, 56 add | 16 mul, 12 add |
-| `Unit<Vector>` `>>` `Multivector` | 80 mul, 41 add | 16 mul, 12 add |
-| `Even` `>>` `Scalar` | 15 mul, 10 add | 13 mul, 10 add |
-| `Unit<Even>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Even` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Unit<Even>` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Even` `>>` `Bivector` | 78 mul, 72 add | 51 mul, 42 add |
-| `Unit<Even>` `>>` `Bivector` | 78 mul, 72 add | 50 mul, 38 add |
-| `Even` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Unit<Even>` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Even` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add |
-| `Unit<Even>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Even` `>>` `Phasor` | 18 mul, 12 add | 13 mul, 10 add |
-| `Unit<Even>` `>>` `Phasor` | 10 mul, 7 add | 8 mul, 7 add |
-| `Even` `>>` `Even` | 84 mul, 76 add | 52 mul, 44 add |
-| `Unit<Even>` `>>` `Even` | 85 mul, 69 add | 50 mul, 39 add |
-| `Even` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add |
-| `Unit<Even>` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add |
-| `Even` `>>` `Multivector` | 124 mul, 136 add | 64 mul, 80 add |
-| `Unit<Even>` `>>` `Multivector` | 125 mul, 129 add | 63 mul, 79 add |
-| `Odd` `>>` `Scalar` | 15 mul, 10 add | 13 mul, 10 add |
-| `Unit<Odd>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Odd` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Unit<Odd>` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Odd` `>>` `Bivector` | 78 mul, 72 add | 51 mul, 42 add |
-| `Unit<Odd>` `>>` `Bivector` | 78 mul, 72 add | 50 mul, 38 add |
-| `Odd` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Unit<Odd>` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add |
-| `Odd` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add |
-| `Unit<Odd>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Odd` `>>` `Phasor` | 18 mul, 12 add | 13 mul, 10 add |
-| `Unit<Odd>` `>>` `Phasor` | 10 mul, 7 add | 8 mul, 7 add |
-| `Odd` `>>` `Even` | 84 mul, 76 add | 52 mul, 44 add |
-| `Unit<Odd>` `>>` `Even` | 85 mul, 69 add | 50 mul, 39 add |
-| `Odd` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add |
-| `Unit<Odd>` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add |
-| `Odd` `>>` `Multivector` | 124 mul, 144 add | 64 mul, 88 add |
-| `Unit<Odd>` `>>` `Multivector` | 125 mul, 137 add | 63 mul, 87 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Vector>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Vector` `>>` `Vector` | 30 mul, 18 add | 16 mul, 8 add | 8 of 26; 10 of 10 |
+| `Unit<Vector>` `>>` `Vector` | 20 mul, 10 add | 16 mul, 8 add | 8 of 16; 10 of 10 |
+| `Vector` `>>` `Bivector` | 46 mul, 31 add | 16 mul, 7 add | 9 of 40; 9 of 10 |
+| `Unit<Vector>` `>>` `Bivector` | 46 mul, 27 add | 16 mul, 7 add | 9 of 40; 9 of 10 |
+| `Vector` `>>` `Trivector` | 30 mul, 18 add | 16 mul, 8 add | 8 of 26; 10 of 10 |
+| `Unit<Vector>` `>>` `Trivector` | 20 mul, 10 add | 16 mul, 8 add | 8 of 16; 10 of 10 |
+| `Vector` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Vector` `>>` `Phasor` | 6 mul, 3 add | 4 mul, 3 add | 4 of 6; 2 of 4 |
+| `Unit<Vector>` `>>` `Phasor` | 6 mul, 3 add | 4 mul, 3 add | 4 of 6; 2 of 4 |
+| `Vector` `>>` `Even` | 48 mul, 32 add | 16 mul, 8 add | 12 of 42; 10 of 10 |
+| `Unit<Vector>` `>>` `Even` | 48 mul, 27 add | 16 mul, 8 add | 12 of 42; 10 of 10 |
+| `Vector` `>>` `Odd` | 46 mul, 28 add | 16 mul, 8 add | 12 of 38; 10 of 10 |
+| `Unit<Vector>` `>>` `Odd` | 36 mul, 17 add | 16 mul, 8 add | 12 of 28; 10 of 10 |
+| `Vector` `>>` `Multivector` | 88 mul, 56 add | 16 mul, 12 add | 20 of 74; 10 of 10 |
+| `Unit<Vector>` `>>` `Multivector` | 80 mul, 41 add | 16 mul, 12 add | 20 of 66; 10 of 10 |
+| `Even` `>>` `Scalar` | 15 mul, 10 add | 13 mul, 10 add | 6 of 14; 4 of 12 |
+| `Unit<Even>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Even` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Unit<Even>` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Even` `>>` `Bivector` | 78 mul, 72 add | 51 mul, 42 add | 11 of 72; 18 of 36 |
+| `Unit<Even>` `>>` `Bivector` | 78 mul, 72 add | 50 mul, 38 add | 11 of 72; 18 of 35 |
+| `Even` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Unit<Even>` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Even` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add | 6 of 14; 4 of 12 |
+| `Unit<Even>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Even` `>>` `Phasor` | 18 mul, 12 add | 13 mul, 10 add | 6 of 16; 4 of 12 |
+| `Unit<Even>` `>>` `Phasor` | 10 mul, 7 add | 8 mul, 7 add | 6 of 10; 4 of 8 |
+| `Even` `>>` `Even` | 84 mul, 76 add | 52 mul, 44 add | 13 of 76; 20 of 36 |
+| `Unit<Even>` `>>` `Even` | 85 mul, 69 add | 50 mul, 39 add | 16 of 73; 19 of 35 |
+| `Even` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add | 12 of 64; 16 of 32 |
+| `Unit<Even>` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add | 12 of 64; 16 of 32 |
+| `Even` `>>` `Multivector` | 124 mul, 136 add | 64 mul, 80 add | 22 of 108; 36 of 36 |
+| `Unit<Even>` `>>` `Multivector` | 125 mul, 129 add | 63 mul, 79 add | 22 of 105; 35 of 36 |
+| `Odd` `>>` `Scalar` | 15 mul, 10 add | 13 mul, 10 add | 6 of 14; 4 of 12 |
+| `Unit<Odd>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Odd` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Unit<Odd>` `>>` `Vector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Odd` `>>` `Bivector` | 78 mul, 72 add | 51 mul, 42 add | 11 of 72; 18 of 36 |
+| `Unit<Odd>` `>>` `Bivector` | 78 mul, 72 add | 50 mul, 38 add | 11 of 72; 18 of 35 |
+| `Odd` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Unit<Odd>` `>>` `Trivector` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Odd` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add | 6 of 14; 4 of 12 |
+| `Unit<Odd>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Odd` `>>` `Phasor` | 18 mul, 12 add | 13 mul, 10 add | 6 of 16; 4 of 12 |
+| `Unit<Odd>` `>>` `Phasor` | 10 mul, 7 add | 8 mul, 7 add | 6 of 10; 4 of 8 |
+| `Odd` `>>` `Even` | 84 mul, 76 add | 52 mul, 44 add | 13 of 76; 20 of 36 |
+| `Unit<Odd>` `>>` `Even` | 85 mul, 69 add | 50 mul, 39 add | 16 of 73; 19 of 35 |
+| `Odd` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add | 12 of 64; 16 of 32 |
+| `Unit<Odd>` `>>` `Odd` | 72 mul, 60 add | 44 mul, 36 add | 12 of 64; 16 of 32 |
+| `Odd` `>>` `Multivector` | 124 mul, 144 add | 64 mul, 88 add | 22 of 108; 36 of 36 |
+| `Unit<Odd>` `>>` `Multivector` | 125 mul, 137 add | 63 mul, 87 add | 22 of 105; 35 of 36 |
 
 ## sta2d
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Unit<Vector>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Vector` `>>` `Vector` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Vector>` `>>` `Vector` | 15 mul, 7 add | 9 mul, 5 add |
-| `Vector` `>>` `Bivector` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Vector>` `>>` `Bivector` | 15 mul, 7 add | 9 mul, 5 add |
-| `Vector` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Vector` `>>` `Even` | 19 mul, 12 add | 9 mul, 6 add |
-| `Unit<Vector>` `>>` `Even` | 16 mul, 7 add | 9 mul, 6 add |
-| `Vector` `>>` `Odd` | 19 mul, 12 add | 9 mul, 6 add |
-| `Unit<Vector>` `>>` `Odd` | 16 mul, 7 add | 9 mul, 6 add |
-| `Vector` `>>` `Multivector` | 32 mul, 18 add | 9 mul, 6 add |
-| `Unit<Vector>` `>>` `Multivector` | 29 mul, 12 add | 9 mul, 6 add |
-| `Vector` `>>` `Spatial` | 15 mul, 6 add | 9 mul, 3 add |
-| `Unit<Vector>` `>>` `Spatial` | 13 mul, 5 add | 9 mul, 3 add |
-| `Vector` `>>` `Temporal` | 15 mul, 6 add | 9 mul, 3 add |
-| `Unit<Vector>` `>>` `Temporal` | 13 mul, 5 add | 9 mul, 3 add |
-| `Even` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Even>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Even` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Even>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Even` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Even>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Even` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Even>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Even` `>>` `Even` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Even>` `>>` `Even` | 26 mul, 15 add | 16 mul, 14 add |
-| `Even` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Even>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add |
-| `Even` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Unit<Even>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Even` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Even>` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add |
-| `Even` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Even>` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add |
-| `Odd` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Odd>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Odd` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Odd>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Odd` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Odd>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Odd` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Odd>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Odd` `>>` `Even` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Odd>` `>>` `Even` | 26 mul, 15 add | 16 mul, 14 add |
-| `Odd` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Odd>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add |
-| `Odd` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Unit<Odd>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Odd` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Odd>` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add |
-| `Odd` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Odd>` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Vector>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Vector` `>>` `Vector` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Vector>` `>>` `Vector` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Vector` `>>` `Bivector` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Vector>` `>>` `Bivector` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Vector` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Vector` `>>` `Even` | 19 mul, 12 add | 9 mul, 6 add | 7 of 16; 6 of 6 |
+| `Unit<Vector>` `>>` `Even` | 16 mul, 7 add | 9 mul, 6 add | 7 of 13; 6 of 6 |
+| `Vector` `>>` `Odd` | 19 mul, 12 add | 9 mul, 6 add | 7 of 16; 6 of 6 |
+| `Unit<Vector>` `>>` `Odd` | 16 mul, 7 add | 9 mul, 6 add | 7 of 13; 6 of 6 |
+| `Vector` `>>` `Multivector` | 32 mul, 18 add | 9 mul, 6 add | 11 of 26; 6 of 6 |
+| `Unit<Vector>` `>>` `Multivector` | 29 mul, 12 add | 9 mul, 6 add | 11 of 23; 6 of 6 |
+| `Vector` `>>` `Spatial` | 15 mul, 6 add | 9 mul, 3 add | 5 of 12; 5 of 6 |
+| `Unit<Vector>` `>>` `Spatial` | 13 mul, 5 add | 9 mul, 3 add | 5 of 10; 5 of 6 |
+| `Vector` `>>` `Temporal` | 15 mul, 6 add | 9 mul, 3 add | 5 of 12; 5 of 6 |
+| `Unit<Vector>` `>>` `Temporal` | 13 mul, 5 add | 9 mul, 3 add | 5 of 10; 5 of 6 |
+| `Even` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Even>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Even` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Even>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Even` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Even>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Even` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Even>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Even` `>>` `Even` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Even>` `>>` `Even` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Even` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Even>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Even` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Unit<Even>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Even` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Even>` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Even` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Even>` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Odd` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Odd>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Odd` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Odd>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Odd` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Odd>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Odd` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Odd>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Odd` `>>` `Even` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Odd>` `>>` `Even` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Odd` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Odd>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Odd` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Unit<Odd>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Odd` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Odd>` `>>` `Spatial` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Odd` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Odd>` `>>` `Temporal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
 
 ## stap
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Vector>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Vector` `>>` `Vector` | 35 mul, 21 add | 24 mul, 9 add |
-| `Unit<Vector>` `>>` `Vector` | 23 mul, 11 add | 24 mul, 9 add |
-| `Vector` `>>` `Bivector` | 84 mul, 53 add | 24 mul, 11 add |
-| `Unit<Vector>` `>>` `Bivector` | 71 mul, 40 add | 24 mul, 11 add |
-| `Vector` `>>` `Trivector` | 84 mul, 53 add | 24 mul, 11 add |
-| `Unit<Vector>` `>>` `Trivector` | 69 mul, 40 add | 24 mul, 11 add |
-| `Vector` `>>` `Quadvector` | 35 mul, 21 add | 24 mul, 9 add |
-| `Unit<Vector>` `>>` `Quadvector` | 22 mul, 11 add | 24 mul, 9 add |
-| `Vector` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Vector` `>>` `Motor` | 105 mul, 66 add | 24 mul, 12 add |
-| `Unit<Vector>` `>>` `Motor` | 90 mul, 48 add | 24 mul, 12 add |
-| `Vector` `>>` `Odd` | 105 mul, 66 add | 24 mul, 12 add |
-| `Unit<Vector>` `>>` `Odd` | 89 mul, 48 add | 24 mul, 12 add |
-| `Vector` `>>` `Multivector` | 199 mul, 120 add | 24 mul, 12 add |
-| `Unit<Vector>` `>>` `Multivector` | 175 mul, 93 add | 24 mul, 12 add |
-| `Vector` `>>` `Direction` | 30 mul, 18 add | 16 mul, 8 add |
-| `Unit<Vector>` `>>` `Direction` | 20 mul, 10 add | 16 mul, 8 add |
-| `Vector` `>>` `OriginHyperplane` | 33 mul, 19 add | 24 mul, 8 add |
-| `Unit<Vector>` `>>` `OriginHyperplane` | 22 mul, 10 add | 24 mul, 8 add |
-| `Motor` `>>` `Scalar` | 55 mul, 38 add | 49 mul, 38 add |
-| `Unit<Motor>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Motor` `>>` `Vector` | 136 mul, 105 add | 121 mul, 102 add |
-| `Unit<Motor>` `>>` `Vector` | 74 mul, 55 add | 80 mul, 71 add |
-| `Motor` `>>` `Bivector` | 186 mul, 232 add | 151 mul, 166 add |
-| `Unit<Motor>` `>>` `Bivector` | 187 mul, 208 add | 142 mul, 142 add |
-| `Motor` `>>` `Trivector` | 186 mul, 232 add | 151 mul, 166 add |
-| `Unit<Motor>` `>>` `Trivector` | 187 mul, 216 add | 146 mul, 150 add |
-| `Motor` `>>` `Quadvector` | 95 mul, 90 add | 85 mul, 74 add |
-| `Unit<Motor>` `>>` `Quadvector` | 73 mul, 55 add | 80 mul, 71 add |
-| `Motor` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add |
-| `Unit<Motor>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Motor` `>>` `Motor` | 220 mul, 264 add | 160 mul, 176 add |
-| `Unit<Motor>` `>>` `Motor` | 213 mul, 229 add | 146 mul, 147 add |
-| `Motor` `>>` `Odd` | 220 mul, 264 add | 160 mul, 176 add |
-| `Unit<Motor>` `>>` `Odd` | 219 mul, 249 add | 154 mul, 163 add |
-| `Motor` `>>` `Multivector` | 340 mul, 480 add | 192 mul, 304 add |
-| `Unit<Motor>` `>>` `Multivector` | 341 mul, 411 add | 182 mul, 243 add |
-| `Motor` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add |
-| `Unit<Motor>` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add |
-| `Motor` `>>` `OriginHyperplane` | 120 mul, 93 add | 116 mul, 92 add |
-| `Unit<Motor>` `>>` `OriginHyperplane` | 73 mul, 54 add | 80 mul, 64 add |
-| `Odd` `>>` `Scalar` | 55 mul, 38 add | 49 mul, 38 add |
-| `Unit<Odd>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Odd` `>>` `Vector` | 143 mul, 107 add | 121 mul, 102 add |
-| `Unit<Odd>` `>>` `Vector` | 74 mul, 55 add | 80 mul, 71 add |
-| `Odd` `>>` `Bivector` | 186 mul, 238 add | 151 mul, 172 add |
-| `Unit<Odd>` `>>` `Bivector` | 187 mul, 214 add | 142 mul, 148 add |
-| `Odd` `>>` `Trivector` | 186 mul, 238 add | 151 mul, 172 add |
-| `Unit<Odd>` `>>` `Trivector` | 187 mul, 222 add | 146 mul, 156 add |
-| `Odd` `>>` `Quadvector` | 95 mul, 90 add | 85 mul, 74 add |
-| `Unit<Odd>` `>>` `Quadvector` | 73 mul, 55 add | 80 mul, 71 add |
-| `Odd` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add |
-| `Unit<Odd>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add |
-| `Odd` `>>` `Motor` | 220 mul, 272 add | 160 mul, 184 add |
-| `Unit<Odd>` `>>` `Motor` | 213 mul, 237 add | 146 mul, 155 add |
-| `Odd` `>>` `Odd` | 220 mul, 272 add | 160 mul, 184 add |
-| `Unit<Odd>` `>>` `Odd` | 219 mul, 257 add | 154 mul, 171 add |
-| `Odd` `>>` `Multivector` | 340 mul, 488 add | 192 mul, 312 add |
-| `Unit<Odd>` `>>` `Multivector` | 341 mul, 419 add | 182 mul, 251 add |
-| `Odd` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add |
-| `Unit<Odd>` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add |
-| `Odd` `>>` `OriginHyperplane` | 127 mul, 95 add | 116 mul, 92 add |
-| `Unit<Odd>` `>>` `OriginHyperplane` | 73 mul, 54 add | 80 mul, 64 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Vector>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Vector` `>>` `Vector` | 35 mul, 21 add | 24 mul, 9 add | 9 of 30; 14 of 14 |
+| `Unit<Vector>` `>>` `Vector` | 23 mul, 11 add | 24 mul, 9 add | 9 of 18; 14 of 14 |
+| `Vector` `>>` `Bivector` | 84 mul, 53 add | 24 mul, 11 add | 14 of 74; 14 of 14 |
+| `Unit<Vector>` `>>` `Bivector` | 71 mul, 40 add | 24 mul, 11 add | 14 of 61; 14 of 14 |
+| `Vector` `>>` `Trivector` | 84 mul, 53 add | 24 mul, 11 add | 14 of 74; 14 of 14 |
+| `Unit<Vector>` `>>` `Trivector` | 69 mul, 40 add | 24 mul, 11 add | 14 of 59; 14 of 14 |
+| `Vector` `>>` `Quadvector` | 35 mul, 21 add | 24 mul, 9 add | 9 of 31; 14 of 14 |
+| `Unit<Vector>` `>>` `Quadvector` | 22 mul, 11 add | 24 mul, 9 add | 9 of 18; 14 of 14 |
+| `Vector` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Vector` `>>` `Motor` | 105 mul, 66 add | 24 mul, 12 add | 20 of 91; 14 of 14 |
+| `Unit<Vector>` `>>` `Motor` | 90 mul, 48 add | 24 mul, 12 add | 20 of 76; 14 of 14 |
+| `Vector` `>>` `Odd` | 105 mul, 66 add | 24 mul, 12 add | 20 of 90; 14 of 14 |
+| `Unit<Vector>` `>>` `Odd` | 89 mul, 48 add | 24 mul, 12 add | 20 of 74; 14 of 14 |
+| `Vector` `>>` `Multivector` | 199 mul, 120 add | 24 mul, 12 add | 36 of 170; 14 of 14 |
+| `Unit<Vector>` `>>` `Multivector` | 175 mul, 93 add | 24 mul, 12 add | 36 of 146; 14 of 14 |
+| `Vector` `>>` `Direction` | 30 mul, 18 add | 16 mul, 8 add | 8 of 26; 10 of 10 |
+| `Unit<Vector>` `>>` `Direction` | 20 mul, 10 add | 16 mul, 8 add | 8 of 16; 10 of 10 |
+| `Vector` `>>` `OriginHyperplane` | 33 mul, 19 add | 24 mul, 8 add | 9 of 28; 14 of 14 |
+| `Unit<Vector>` `>>` `OriginHyperplane` | 22 mul, 10 add | 24 mul, 8 add | 9 of 17; 14 of 14 |
+| `Motor` `>>` `Scalar` | 55 mul, 38 add | 49 mul, 38 add | 12 of 50; 8 of 44 |
+| `Unit<Motor>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Motor` `>>` `Vector` | 136 mul, 105 add | 121 mul, 102 add | 14 of 130; 26 of 100 |
+| `Unit<Motor>` `>>` `Vector` | 74 mul, 55 add | 80 mul, 71 add | 13 of 69; 21 of 64 |
+| `Motor` `>>` `Bivector` | 186 mul, 232 add | 151 mul, 166 add | 18 of 176; 58 of 100 |
+| `Unit<Motor>` `>>` `Bivector` | 187 mul, 208 add | 142 mul, 142 add | 19 of 167; 58 of 91 |
+| `Motor` `>>` `Trivector` | 186 mul, 232 add | 151 mul, 166 add | 18 of 176; 58 of 100 |
+| `Unit<Motor>` `>>` `Trivector` | 187 mul, 216 add | 146 mul, 150 add | 19 of 171; 58 of 95 |
+| `Motor` `>>` `Quadvector` | 95 mul, 90 add | 85 mul, 74 add | 14 of 90; 22 of 68 |
+| `Unit<Motor>` `>>` `Quadvector` | 73 mul, 55 add | 80 mul, 71 add | 13 of 69; 21 of 64 |
+| `Motor` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add | 6 of 14; 4 of 12 |
+| `Unit<Motor>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Motor` `>>` `Motor` | 220 mul, 264 add | 160 mul, 176 add | 25 of 204; 68 of 100 |
+| `Unit<Motor>` `>>` `Motor` | 213 mul, 229 add | 146 mul, 147 add | 24 of 189; 63 of 91 |
+| `Motor` `>>` `Odd` | 220 mul, 264 add | 160 mul, 176 add | 25 of 204; 68 of 100 |
+| `Unit<Motor>` `>>` `Odd` | 219 mul, 249 add | 154 mul, 163 add | 25 of 197; 67 of 95 |
+| `Motor` `>>` `Multivector` | 340 mul, 480 add | 192 mul, 304 add | 42 of 308; 100 of 100 |
+| `Unit<Motor>` `>>` `Multivector` | 341 mul, 411 add | 182 mul, 243 add | 42 of 295; 95 of 95 |
+| `Motor` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Unit<Motor>` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Motor` `>>` `OriginHyperplane` | 120 mul, 93 add | 116 mul, 92 add | 13 of 114; 24 of 96 |
+| `Unit<Motor>` `>>` `OriginHyperplane` | 73 mul, 54 add | 80 mul, 64 add | 13 of 68; 20 of 64 |
+| `Odd` `>>` `Scalar` | 55 mul, 38 add | 49 mul, 38 add | 12 of 50; 8 of 44 |
+| `Unit<Odd>` `>>` `Scalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Odd` `>>` `Vector` | 143 mul, 107 add | 121 mul, 102 add | 14 of 137; 26 of 100 |
+| `Unit<Odd>` `>>` `Vector` | 74 mul, 55 add | 80 mul, 71 add | 13 of 69; 21 of 64 |
+| `Odd` `>>` `Bivector` | 186 mul, 238 add | 151 mul, 172 add | 18 of 176; 58 of 100 |
+| `Unit<Odd>` `>>` `Bivector` | 187 mul, 214 add | 142 mul, 148 add | 19 of 167; 58 of 91 |
+| `Odd` `>>` `Trivector` | 186 mul, 238 add | 151 mul, 172 add | 18 of 176; 58 of 100 |
+| `Unit<Odd>` `>>` `Trivector` | 187 mul, 222 add | 146 mul, 156 add | 19 of 171; 58 of 95 |
+| `Odd` `>>` `Quadvector` | 95 mul, 90 add | 85 mul, 74 add | 14 of 90; 22 of 68 |
+| `Unit<Odd>` `>>` `Quadvector` | 73 mul, 55 add | 80 mul, 71 add | 13 of 69; 21 of 64 |
+| `Odd` `>>` `Pseudoscalar` | 15 mul, 10 add | 13 mul, 10 add | 6 of 14; 4 of 12 |
+| `Unit<Odd>` `>>` `Pseudoscalar` | 9 mul, 7 add | 8 mul, 7 add | 5 of 9; 4 of 8 |
+| `Odd` `>>` `Motor` | 220 mul, 272 add | 160 mul, 184 add | 25 of 204; 68 of 100 |
+| `Unit<Odd>` `>>` `Motor` | 213 mul, 237 add | 146 mul, 155 add | 24 of 189; 63 of 91 |
+| `Odd` `>>` `Odd` | 220 mul, 272 add | 160 mul, 184 add | 25 of 204; 68 of 100 |
+| `Unit<Odd>` `>>` `Odd` | 219 mul, 257 add | 154 mul, 171 add | 25 of 197; 67 of 95 |
+| `Odd` `>>` `Multivector` | 340 mul, 488 add | 192 mul, 312 add | 42 of 308; 100 of 100 |
+| `Unit<Odd>` `>>` `Multivector` | 341 mul, 419 add | 182 mul, 251 add | 42 of 295; 95 of 95 |
+| `Odd` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Unit<Odd>` `>>` `Direction` | 52 mul, 48 add | 44 mul, 36 add | 8 of 48; 16 of 32 |
+| `Odd` `>>` `OriginHyperplane` | 127 mul, 95 add | 116 mul, 92 add | 13 of 121; 24 of 96 |
+| `Unit<Odd>` `>>` `OriginHyperplane` | 73 mul, 54 add | 80 mul, 64 add | 13 of 68; 20 of 64 |
 
 ## vga2d
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Vector>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Vector` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add |
-| `Unit<Vector>` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add |
-| `Vector` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Vector` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add |
-| `Unit<Vector>` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add |
-| `Vector` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add |
-| `Unit<Vector>` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add |
-| `Rotor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Rotor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Rotor` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add |
-| `Unit<Rotor>` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add |
-| `Rotor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Unit<Rotor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add |
-| `Rotor` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add |
-| `Unit<Rotor>` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add |
-| `Rotor` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add |
-| `Unit<Rotor>` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Vector>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Vector` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Unit<Vector>` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Vector` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Vector` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add | 3 of 4; 1 of 2 |
+| `Unit<Vector>` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add | 3 of 4; 1 of 2 |
+| `Vector` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
+| `Unit<Vector>` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
+| `Rotor` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Rotor>` `>>` `Scalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Rotor` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Unit<Rotor>` `>>` `Vector` | 9 mul, 3 add | 4 mul, 1 add | 4 of 7; 2 of 3 |
+| `Rotor` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Unit<Rotor>` `>>` `Pseudoscalar` | 3 mul, 1 add | 2 mul, 1 add | 2 of 3; 1 of 2 |
+| `Rotor` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add | 3 of 4; 1 of 2 |
+| `Unit<Rotor>` `>>` `Rotor` | 4 mul, 1 add | 2 mul, 1 add | 3 of 4; 1 of 2 |
+| `Rotor` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
+| `Unit<Rotor>` `>>` `Multivector` | 11 mul, 4 add | 4 mul, 2 add | 6 of 9; 3 of 3 |
 
 ## vga3d
 
-| kernel | value path | the map's matrix |
-|---|---|---|
-| `Vector` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Unit<Vector>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Vector` `>>` `Vector` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Vector>` `>>` `Vector` | 15 mul, 7 add | 9 mul, 5 add |
-| `Vector` `>>` `Bivector` | 18 mul, 11 add | 9 mul, 5 add |
-| `Unit<Vector>` `>>` `Bivector` | 15 mul, 7 add | 9 mul, 5 add |
-| `Vector` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Unit<Vector>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add |
-| `Vector` `>>` `Paravector` | 19 mul, 12 add | 9 mul, 6 add |
-| `Unit<Vector>` `>>` `Paravector` | 16 mul, 7 add | 9 mul, 6 add |
-| `Vector` `>>` `Rotor` | 19 mul, 12 add | 9 mul, 6 add |
-| `Unit<Vector>` `>>` `Rotor` | 16 mul, 7 add | 9 mul, 6 add |
-| `Vector` `>>` `Odd` | 19 mul, 12 add | 9 mul, 6 add |
-| `Unit<Vector>` `>>` `Odd` | 16 mul, 7 add | 9 mul, 6 add |
-| `Vector` `>>` `Multivector` | 32 mul, 18 add | 9 mul, 6 add |
-| `Unit<Vector>` `>>` `Multivector` | 29 mul, 12 add | 9 mul, 6 add |
-| `Vector` `>>` `Horizontal` | 15 mul, 6 add | 9 mul, 3 add |
-| `Unit<Vector>` `>>` `Horizontal` | 13 mul, 5 add | 9 mul, 3 add |
-| `Vector` `>>` `Tilt` | 15 mul, 6 add | 9 mul, 3 add |
-| `Unit<Vector>` `>>` `Tilt` | 13 mul, 5 add | 9 mul, 3 add |
-| `Rotor` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Rotor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Rotor` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Rotor>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Rotor` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Rotor>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Rotor` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Rotor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Rotor` `>>` `Paravector` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Paravector` | 26 mul, 15 add | 16 mul, 14 add |
-| `Rotor` `>>` `Rotor` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Rotor` | 26 mul, 15 add | 16 mul, 14 add |
-| `Rotor` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add |
-| `Rotor` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Unit<Rotor>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Rotor` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Rotor>` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add |
-| `Rotor` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Rotor>` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add |
-| `Odd` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Odd>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Odd` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Odd>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Odd` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add |
-| `Unit<Odd>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add |
-| `Odd` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Unit<Odd>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add |
-| `Odd` `>>` `Paravector` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Odd>` `>>` `Paravector` | 26 mul, 15 add | 16 mul, 14 add |
-| `Odd` `>>` `Rotor` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Odd>` `>>` `Rotor` | 26 mul, 15 add | 16 mul, 14 add |
-| `Odd` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add |
-| `Unit<Odd>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add |
-| `Odd` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Unit<Odd>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add |
-| `Odd` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Odd>` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add |
-| `Odd` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add |
-| `Unit<Odd>` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add |
+| kernel | value path | the map's matrix | multiplications: at least, of (value; matrix) |
+|---|---|---|---|
+| `Vector` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Vector>` `>>` `Scalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Vector` `>>` `Vector` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Vector>` `>>` `Vector` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Vector` `>>` `Bivector` | 18 mul, 11 add | 9 mul, 5 add | 6 of 15; 6 of 6 |
+| `Unit<Vector>` `>>` `Bivector` | 15 mul, 7 add | 9 mul, 5 add | 6 of 12; 6 of 6 |
+| `Vector` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Unit<Vector>` `>>` `Pseudoscalar` | 4 mul, 2 add | 3 mul, 2 add | 3 of 4; 2 of 3 |
+| `Vector` `>>` `Paravector` | 19 mul, 12 add | 9 mul, 6 add | 7 of 16; 6 of 6 |
+| `Unit<Vector>` `>>` `Paravector` | 16 mul, 7 add | 9 mul, 6 add | 7 of 13; 6 of 6 |
+| `Vector` `>>` `Rotor` | 19 mul, 12 add | 9 mul, 6 add | 7 of 16; 6 of 6 |
+| `Unit<Vector>` `>>` `Rotor` | 16 mul, 7 add | 9 mul, 6 add | 7 of 13; 6 of 6 |
+| `Vector` `>>` `Odd` | 19 mul, 12 add | 9 mul, 6 add | 7 of 16; 6 of 6 |
+| `Unit<Vector>` `>>` `Odd` | 16 mul, 7 add | 9 mul, 6 add | 7 of 13; 6 of 6 |
+| `Vector` `>>` `Multivector` | 32 mul, 18 add | 9 mul, 6 add | 11 of 26; 6 of 6 |
+| `Unit<Vector>` `>>` `Multivector` | 29 mul, 12 add | 9 mul, 6 add | 11 of 23; 6 of 6 |
+| `Vector` `>>` `Horizontal` | 15 mul, 6 add | 9 mul, 3 add | 5 of 12; 5 of 6 |
+| `Unit<Vector>` `>>` `Horizontal` | 13 mul, 5 add | 9 mul, 3 add | 5 of 10; 5 of 6 |
+| `Vector` `>>` `Tilt` | 15 mul, 6 add | 9 mul, 3 add | 5 of 12; 5 of 6 |
+| `Unit<Vector>` `>>` `Tilt` | 13 mul, 5 add | 9 mul, 3 add | 5 of 10; 5 of 6 |
+| `Rotor` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Rotor>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Rotor` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Rotor>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Rotor` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Rotor>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Rotor` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Rotor>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Rotor` `>>` `Paravector` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Rotor>` `>>` `Paravector` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Rotor` `>>` `Rotor` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Rotor>` `>>` `Rotor` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Rotor` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Rotor>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Rotor` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Unit<Rotor>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Rotor` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Rotor>` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Rotor` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Rotor>` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Odd` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Odd>` `>>` `Scalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Odd` `>>` `Vector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Odd>` `>>` `Vector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Odd` `>>` `Bivector` | 22 mul, 19 add | 16 mul, 13 add | 6 of 19; 9 of 10 |
+| `Unit<Odd>` `>>` `Bivector` | 25 mul, 15 add | 16 mul, 13 add | 6 of 22; 9 of 10 |
+| `Odd` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Unit<Odd>` `>>` `Pseudoscalar` | 5 mul, 3 add | 4 mul, 3 add | 3 of 5; 2 of 4 |
+| `Odd` `>>` `Paravector` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Odd>` `>>` `Paravector` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Odd` `>>` `Rotor` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Odd>` `>>` `Rotor` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Odd` `>>` `Odd` | 23 mul, 20 add | 16 mul, 14 add | 8 of 20; 10 of 10 |
+| `Unit<Odd>` `>>` `Odd` | 26 mul, 15 add | 16 mul, 14 add | 8 of 23; 10 of 10 |
+| `Odd` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Unit<Odd>` `>>` `Multivector` | 36 mul, 26 add | 16 mul, 14 add | 12 of 30; 10 of 10 |
+| `Odd` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Odd>` `>>` `Horizontal` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Odd` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+| `Unit<Odd>` `>>` `Tilt` | 19 mul, 11 add | 14 mul, 8 add | 5 of 16; 6 of 10 |
+
+## Against the lower bounds
+
+* Of the 798 value paths with a bound, 36 have exactly as many multiplications as it
+  allows; the median has 2.50 times its bound, the farthest 12.60 times.
+* Of the 798 matrices with a bound, 329 have exactly as many multiplications as it
+  allows; the median has 1.14 times its bound, the farthest 6.50 times.
+* The mixed flattening is what decides the bound of 16 value paths: without its
+  inequality theirs would be lower.
+
+A bound from ranks is not known to be reached: far above it marks where a better program
+could exist, not that one does (ADR-064).
+
+The 12 programs farthest above their bound by ratio:
+
+| program | multiplications | at least | ratio |
+|---|---|---|---|
+| cga3d: `Even` `>>` `Bivector`, value | 252 | 20 | 12.60 |
+| cga3d: `Even` `>>` `Trivector`, value | 252 | 20 | 12.60 |
+| cga3d: `Odd` `>>` `Bivector`, value | 252 | 20 | 12.60 |
+| cga3d: `Odd` `>>` `Trivector`, value | 252 | 20 | 12.60 |
+| cga3d: `Unit<Even>` `>>` `Bivector`, value | 250 | 20 | 12.50 |
+| cga3d: `Unit<Even>` `>>` `Trivector`, value | 250 | 20 | 12.50 |
+| cga3d: `Unit<Odd>` `>>` `Bivector`, value | 250 | 20 | 12.50 |
+| cga3d: `Unit<Odd>` `>>` `Trivector`, value | 250 | 20 | 12.50 |
+| csta: `Motor` `>>` `Trivector`, value | 372 | 30 | 12.40 |
+| csta: `Unit<Motor>` `>>` `Trivector`, value | 367 | 31 | 11.84 |
+| cga3d: `Even` `>>` `Twist`, value | 176 | 16 | 11.00 |
+| cga3d: `Odd` `>>` `Twist`, value | 176 | 16 | 11.00 |
+
+The 12 programs farthest above their bound by difference:
+
+| program | multiplications | at least | ratio |
+|---|---|---|---|
+| csta: `Motor` `>>` `Multivector`, value | 752 | 76 | 9.89 |
+| csta: `Unit<Motor>` `>>` `Multivector`, value | 723 | 76 | 9.51 |
+| csta: `Vector` `>>` `Multivector`, value | 561 | 69 | 8.13 |
+| csta: `Motor` `>>` `Odd`, value | 448 | 43 | 10.42 |
+| csta: `Motor` `>>` `Even`, value | 436 | 43 | 10.14 |
+| csta: `Unit<Motor>` `>>` `Odd`, value | 431 | 43 | 10.02 |
+| cga3d: `Even` `>>` `Multivector`, value | 424 | 44 | 9.64 |
+| cga3d: `Odd` `>>` `Multivector`, value | 424 | 44 | 9.64 |
+| csta: `Unit<Motor>` `>>` `Even`, value | 419 | 43 | 9.74 |
+| cga3d: `Unit<Even>` `>>` `Multivector`, value | 412 | 44 | 9.36 |
+| cga3d: `Unit<Odd>` `>>` `Multivector`, value | 412 | 44 | 9.36 |
+| csta: `Motor` `>>` `Trivector`, value | 372 | 30 | 12.40 |
 

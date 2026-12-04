@@ -187,6 +187,7 @@ fn check_algebra_in(gpu: &Gpu, name: &str, committed: &str, prec: Precision) -> 
             batch: None,
             check_units: None,
             gpu: None,
+            bounds: false,
         },
     );
     let module = emit_wgsl::module_in(&spec, &stats, true, prec);
@@ -339,6 +340,7 @@ fn fallback_exponentials_on_the_gpu() {
             batch: None,
             check_units: None,
             gpu: None,
+            bounds: false,
         },
     );
     let module = gax::wgsl::CSTA.source;

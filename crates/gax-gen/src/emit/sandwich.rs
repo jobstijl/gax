@@ -5,6 +5,7 @@ use super::{
     Emitter, IMPL_ALL, IMPL_O, INLINE_MAX, PLAIN_MAX_TERMS, SandwichStat, UNROLL_MAX, kind_literal,
     signed_chain, term_loop, term_table, zero_slots,
 };
+use crate::bounds::Bound;
 use crate::cse;
 use crate::poly::{Poly, Rational, Var};
 use crate::slp::{Operand, Program, render};
@@ -25,6 +26,9 @@ pub(super) struct SandwichMath {
     entries: Vec<(usize, usize)>,
     /// A plain sandwich's two products as term tables (see [`sandwich_plain`]).
     plain: Option<Plain>,
+    /// The lower bounds on the multiplications of the value program and of the matrix's, where
+    /// they are asked for (`Config::bounds`).
+    bounds: (Option<Bound>, Option<Bound>),
 }
 
 /// The two products of a plain sandwich, `m = v x` and `out = m ~v`, as tables of
@@ -167,6 +171,7 @@ pub(super) fn sandwich_plain(
         map: MapPath::Columns,
         entries: entries.into_iter().collect(),
         plain: Some(plain),
+        bounds: (None, None),
     })
 }
 
@@ -176,6 +181,7 @@ pub(super) fn sandwich_math(
     vk: &KindSpec,
     xk: &KindSpec,
     unit: bool,
+    bounds: bool,
 ) -> Option<SandwichMath> {
     let alg = &spec.algebra;
     let nv = vk.layout.len() as Var;
@@ -306,6 +312,21 @@ pub(super) fn sandwich_math(
         },
     );
 
+    // The lower bounds (ADR-064), on what the two programs compute: for a `Unit` versor the
+    // polynomials the unit condition has reduced them to, not their class modulo it.
+    let bounds = if bounds {
+        crate::par::timed(
+            || format!("{} {}>>{} lower bounds", spec.name, vk.name, xk.name),
+            || {
+                crate::par::join(
+                    || Bound::of(&direct, nv, false),
+                    || Bound::of(&matrix, nv, true),
+                )
+            },
+        )
+    } else {
+        (None, None)
+    };
     Some(SandwichMath {
         out,
         relations,
@@ -313,6 +334,7 @@ pub(super) fn sandwich_math(
         map: MapPath::Program(matrix),
         entries: entries.into_iter().map(|e| (e.0, e.1)).collect(),
         plain: None,
+        bounds,
     })
 }
 
@@ -544,6 +566,7 @@ impl Emitter<'_> {
             map,
             entries,
             plain,
+            bounds: (value_bound, map_bound),
         } = math;
         self.record_sandwich(vk, xk, &out, unit, &direct, &map, &entries);
         let sw = Sandwich::new(vk, xk, &out, unit);
@@ -585,6 +608,8 @@ impl Emitter<'_> {
             output: out.name.clone(),
             value_cost,
             map_cost,
+            value_bound,
+            map_bound,
         });
     }
 

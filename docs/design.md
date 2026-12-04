@@ -3296,6 +3296,122 @@ multiply-adds is that of the plain loops, in `f64`.
 * **Not proposed.** Rotors above 9D in any blade form. A tensor product of algebras as a
   declaration (what `quantum_two_spins` would want). A second storage for the kinds up to 9D.
 
+## ADR-064: Lower bounds on a sandwich kernel's multiplications, from flattening ranks
+*Status: built, as a report (Phase 14, WP6): the last column of docs/kernel-costs.md and its
+closing section, `gax-gen/src/bounds.rs`. No kernel is changed by it.*
+
+* **The question.** kernel-costs.md says what each sandwich kernel costs. It did not say what
+  any program for the same polynomials would have to cost, so a large count could not be told
+  from a wasteful one.
+* **The tensor.** A kernel `v >> x` computes `P_l = Σ t[i][j][k][l] v_i v_j x_k`: quadratic in
+  the versor's coefficients, linear in the passenger's, with `t` symmetric in `i` and `j`. For
+  a `Unit` versor the kernel is what the unit condition has reduced it to (ADR-020), which may
+  keep terms without the versor; `t` is its part of degree two in the versor, and the bound is
+  for programs of those polynomials, not of their class modulo `v ~v = 1`: another
+  representative could be cheaper.
+* **The flattenings.** Cut the tensor's four indices in two and read it as a matrix. With the
+  versor as two slots: `i` against `(j, k, l)` (*versor*), `k` against the rest (*passenger*),
+  `l` against the rest (*output*: the outputs that are linearly independent as polynomials),
+  `(i, k)` against `(j, l)` (*mixed*). With the versor as one quadratic slot, the pair `i j` as
+  one index over the monomials: `i j` against `(k, l)` (*quadratic*: the entries of the map's
+  matrix that are linearly independent as quadratic forms), and the passenger's and the
+  output's again. (`(i, j)` against `(k, l)` with two slots is the quadratic one, `t` being
+  symmetric, and `(i, l)` against `(j, k)` is the mixed one transposed.) There are no other
+  cuts.
+* **The ranks** are taken over `ℤ/p`, `p = 2⁶¹ − 1`: a matrix of rationals with small
+  denominators has at least the rank of its image there, so a bound from them stays one. A
+  flattening is nearly block diagonal (a product of blades is one blade, or two on a null
+  basis), and is eliminated block by block; a block much wider than high is first multiplied
+  by a fixed pseudo-random matrix down to its height, which loses rank with a chance of about
+  `height / p` and cannot add any. The tensor is read off the program itself, run over
+  `ℤ/p` on sparse polynomials of the model's degrees (`Tensor::of_program`); a debug build
+  checks it against the program's polynomials over the rationals, as the tests do for every
+  kernel of six small algebras.
+* **Two models, and where the bound halves.**
+  * *Bilinear rank.* Were the versor's two slots and the passenger three separate inputs whose
+    products do not commute, a program would be a sum of products of a form in one input and
+    a form in the others, and every flattening's rank would be at most the number of such
+    products: the classical bound of the rank of a tensor by its flattenings. That is the
+    model of the products of two different values (`a * b` of two kinds: the count of terms
+    of a bilinear algorithm).
+  * *Commutative straight-line programs.* A kernel has the versor twice, and `v_i v_j` is one
+    multiplication for both `(i, j)` and `(j, i)`: the product of two linear forms `u` and `w`
+    in the versor is the symmetric form `u ⊗ w + w ⊗ u`, of rank two in the versor's
+    flattening. There a multiplication counts twice, and the bound from that rank is half of
+    it. (The classical statement: a commutative algorithm of `M` multiplications for bilinear
+    forms gives a bilinear one of `2M`.) This is the model of the bound.
+* **The bound.** For programs in which no value has a degree above two in the versor or above
+  one in the passenger, going by the degrees of its operands (`bounds::in_model` checks each
+  generated program, and a program outside it gets no bound). Their multiplications of two
+  values that depend on the inputs are of four kinds, by those degrees: `A`, two values linear
+  in the versor; `B`, one linear in the versor and one linear in the passenger; `C`, one
+  quadratic in the versor and one linear in the passenger; `D`, one linear in the versor and
+  one of the degrees of `B`'s results. Only the parts of highest degree of the factors reach
+  the outputs' part of degree two in the versor, so that part is a sum of products of kinds `C`
+  and `D`, of quadratic forms that are sums of `A`'s products and of bilinear forms that are
+  sums of `B`'s. Counting what each kind can add to each rank:
+  * `passenger ≤ B + C`: a product of kind `C` brings one form in the passenger, and all of
+    kind `D` together only those of the products of kind `B`;
+  * `output ≤ C + D`;
+  * `versor ≤ 2 A + B + D`, the halving above;
+  * `quadratic ≤ min(A, C) + D · min(B, m, n)`, `m` and `n` the numbers of coefficients of
+    the versor and the passenger: a product of kind `D` is a linear form times a value of
+    kind `B`'s span, whose rank as a bilinear form is at most `min(B, m, n)`;
+  * `mixed ≤ 2 A C + D (1 + min(B, m, n))`: a quadratic form of `A` products times a form
+    in the passenger is `2 A` terms of rank one there. With `r` the rank this leaves for
+    them, `A + C ≥ 2 √(A C) ≥ √(2 r)` turns the product into a sum.
+
+  The bound is the least `A + B + C + D` satisfying all five. For the matrix of the map path,
+  which has no passenger, every multiplication is of kind `A` and the bound is
+  `max(quadratic, ⌈versor / 2⌉)`: one new quadratic form per multiplication.
+* **What it counts against.** The multiplications of two values that both depend on the
+  inputs. kernel-costs.md's "mul" also counts products with constants (a factor 2 is one), so
+  the comparison is with a count the generator takes for it (`in_model`), shown in the column
+  beside the bound. `Bound::of` asserts that no program is under its bound: every regeneration
+  checks the derivation against every kernel.
+* **What it is not.** A bound from ranks need not be reached, and this one is weak where the
+  inequalities let one multiplication serve several ranks at once that no program combines.
+  A quaternion rotating a vector: the bound is 6, three products of kind `B` and three of
+  kind `D`, and no program has 6, for it would make the rotation's matrix a product
+  `Δ diag(L) β diag(M) N` of constant matrices and linear forms, and its determinant
+  `(v ~v)³` a product of six linear forms. Far above the bound marks where a better program
+  could exist, not that one does. Ranks do not see the signature either: over the reals a
+  definite form in `r` variables takes `r` multiplications (a product of two real linear
+  forms is indefinite or a square), where the bound, which would hold over the complex
+  numbers too, says `⌈r / 2⌉`: 2 for the four squares of a rotor's norm. And it does not
+  cover a program with a division, or one that lets terms of a higher degree cancel.
+* **Measured** (docs/kernel-costs.md, "Against the lower bounds": the 798 kernels of the
+  standard algebras, each with a value path and a matrix; every one of the 1596 programs is
+  in the model and has a bound).
+  * *The matrices* are close to what ranks allow: 329 of the 798 have exactly their bound and
+    the median has 1.14 times it (the farthest 6.5 times).
+  * *The value paths* are not: 36 have exactly their bound, the median has 2.5 times it and
+    the farthest 12.6 times. At the top are the large versors on a null basis: CGA3D's
+    `Even >> Bivector` with 252 multiplications against 20, CSTA's `Motor >> Trivector` with
+    372 against 30, and by difference CSTA's `Motor >> Multivector` with 752 against 76. How
+    much of that is the bound's weakness (the one of the quaternion above, at a larger size)
+    and how much the program's is not known. The 252 of `Even >> Bivector` are the 152 of its
+    matrix and 100 more, the entries of a 10 × 10 matrix: what building the matrix and
+    applying it costs. The list says where to look first, were a kernel to be rewritten;
+    none is.
+  * *The mixed flattening* decides 16 of the 798 value bounds; the other four ranks give the
+    rest.
+  * *Regenerating.* The ranks cost little: at most a tenth of a second of STA's second of
+    emission, and no kernel's take half a second. The generator is nonetheless measured
+    faster with them than before, because of what they brought to light
+    (performance.md, "High dimensions (Phase 14)"): the first build with the new module took
+    30 % longer for STA and CGA2D, all of it in the laws, which it does not touch. The module
+    had changed how the crate is split into codegen units, and with that what is inlined
+    into the laws' loops. `gax-gen` is now built as one unit in release builds: 7 % faster
+    than before for those two algebras and 5 % for CGA3D, bounds included.
+* **Considered.** The border rank and bounds from Koszul flattenings (Landsberg–Ottaviani):
+  stronger for tensors of three large slots, but for limits of programs, which a kernel in
+  floating point cannot use; left out. The substitution method (fix a coefficient of the
+  versor and recurse): it can beat a flattening by a small additive term, at the cost of a
+  search per kernel. A bound modulo the unit condition for `Unit` kernels: the rank of a
+  flattening is not defined on a class of polynomials without choosing a representative, and
+  minimizing it over the ideal is a problem of its own.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |

@@ -89,6 +89,7 @@ fn config() -> Config {
         batch: Some(String::new()),
         check_units: None,
         gpu: None,
+        bounds: false,
     }
 }
 

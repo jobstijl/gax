@@ -5,6 +5,7 @@
 //! that regenerates the standard algebras shipped in the `gax` crate.
 
 pub mod algebra;
+pub mod bounds;
 pub mod cse;
 pub mod emit;
 pub mod emit_homs;

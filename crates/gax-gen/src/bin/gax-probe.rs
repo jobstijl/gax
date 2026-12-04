@@ -49,6 +49,7 @@ fn main() -> ExitCode {
             batch: Some(String::new()),
             check_units: None,
             gpu: None,
+            bounds: false,
         },
     ) {
         Ok(module) => module,

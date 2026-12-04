@@ -16,6 +16,8 @@ fuzz_target!(|data: &[u8]| {
                         batch: Some(String::new()),
                         check_units: Some(String::new()),
                         gpu: Some(String::new()),
+                        // The lower bounds assert that no program is under its bound.
+                        bounds: true,
                     },
                 );
             }

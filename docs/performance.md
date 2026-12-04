@@ -579,6 +579,28 @@ them that take more than a second of CPU, the median ratio of CPU time is 1.01 (
 on a machine in use), of peak memory 1.00. The table itself was never the cost below 10D: a
 9D algebra's is 262 144 lists, about ten megabytes (8 MB less at the peak for `pga8d`).
 
+**The lower bounds of kernel-costs.md (ADR-064), and the generator as one codegen unit.** The
+ranks cost the emission little: at most a tenth of a second of STA's second, and no kernel's
+take half a second (`GAX_GEN_PROFILE=1`). Yet the first build with them regenerated STA in
+9.8 s where it had taken 7.4 s, and CGA2D in 5.5 s against 4.3 s (CGA3D as before, 31.6 s
+against 31.4 s): all of it in the laws, which the change does not touch (STA's 6.3 s →
+8.7 s). The new module had changed how the crate is split into its 16 codegen units, and with
+that what is inlined into the laws' loops. Built as one unit
+(`[profile.release.package.gax-gen]` in the workspace's `Cargo.toml`), the same source is
+faster than the generator was before it. One thread, three pairs in turn
+(`GAX_GEN_THREADS=1 gax-regen --check --only`; the three runs of a kind within 1 %):
+
+| | before (16 units, no bounds) | the bounds, one unit | ratio |
+|---|---|---|---|
+| `cga2d` | 4.26 s | 3.95 s | 0.93 |
+| `sta` | 7.44 s | 6.91 s | 0.93 |
+| `cga3d` | 30.8 s | 29.3 s | 0.95 |
+
+All the standard algebras on 8 threads, three pairs in turn on a machine in use: 33.9 s of
+wall time before (32.7 to 35.4) and 35.6 s after (32.1 to 40.3), 231 s of CPU before (220 to
+249) and 214 s after (206 to 223): the full run does not resolve the difference, as above.
+The generator builds in 29 s as one unit, against 10 s on 16 cores.
+
 **Algebras above 9D (ADR-060).** Vectors (a versor), bivectors, their complements and the
 scalars, `no Multivector;`, as the tests of `gax-highdim-tests` declare them. Generation is
 `gax-probe` (the best of three); the builds are `cargo test --test <file>` of that crate with

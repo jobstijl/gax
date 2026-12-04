@@ -35,6 +35,10 @@ pub struct Config {
     /// Emit the GPU layout types (`{Kind}Gpu`, conversions to `GpuMat`, `bytemuck::Pod`),
     /// prefixed by this attribute (e.g. `#[cfg(feature = "bytemuck")]`); `None` omits them.
     pub gpu: Option<String>,
+    /// Compute the lower bounds on every fused sandwich kernel's multiplications
+    /// ([`SandwichStat::value_bound`], ADR-064): the column of docs/kernel-costs.md. They
+    /// change no emitted code.
+    pub bounds: bool,
 }
 
 /// Summary statistics of an emitted algebra.
@@ -76,6 +80,11 @@ pub struct SandwichStat {
     pub value_cost: crate::slp::Cost,
     /// The op count of building the matrix of the map path, `v.prepare::<X>()`.
     pub map_cost: crate::slp::Cost,
+    /// The lower bound on the value path's multiplications, with their number (ADR-064):
+    /// where [`Config::bounds`] asks for it and the kernel is a fused one in the bound's model.
+    pub value_bound: Option<crate::bounds::Bound>,
+    /// The same for the entries of the map's matrix.
+    pub map_bound: Option<crate::bounds::Bound>,
 }
 
 /// The largest kind (in coefficients) that the WGSL modules have kernels for: every kind of the
@@ -241,7 +250,7 @@ pub fn try_emit(
                         } else if v.layout.len() > FUSED_MAX {
                             sandwich_plain(spec, v, x, unit)
                         } else {
-                            sandwich_math(spec, v, x, unit)
+                            sandwich_math(spec, v, x, unit, cfg.bounds)
                         }
                     },
                 )

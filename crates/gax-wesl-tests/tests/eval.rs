@@ -109,6 +109,7 @@ fn check(name: &str, committed: &str) -> (usize, f64, f64) {
             batch: None,
             check_units: None,
             gpu: None,
+            bounds: false,
         },
     );
     let module = emit_wgsl::module(&spec, &stats, true);

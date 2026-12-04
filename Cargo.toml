@@ -41,6 +41,14 @@ implicit_hasher = "allow"
 [profile.dev.package.gax-gen]
 opt-level = 3
 
+# gax-regen: the generator's hot loops (the laws, the common-subexpression search) call across
+# its modules, and with the default 16 codegen units what is inlined depends on how the crate
+# happens to be split. Adding one module made the laws of STA 40 % slower with no change to
+# them; as one unit the generator is faster than before and stays put (docs/performance.md,
+# "High dimensions (Phase 14)"). It builds in 29 s instead of 10.
+[profile.release.package.gax-gen]
+codegen-units = 1
+
 [profile.dev.build-override]
 opt-level = 3
 

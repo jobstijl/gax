@@ -44,6 +44,7 @@ pub fn algebra(input: TokenStream) -> TokenStream {
             // Enabled by gax's `check-units` feature.
             check_units: cfg!(feature = "check-units").then(String::new),
             gpu: cfg!(feature = "bytemuck").then(String::new),
+            bounds: false,
         },
     );
     // A product kernel over the generator's budget (a dense kind above 9D): the error names
