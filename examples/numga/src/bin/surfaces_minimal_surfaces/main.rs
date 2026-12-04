@@ -30,6 +30,7 @@ mod minimal;
 #[cfg(test)]
 mod tests;
 
+use gax::IdealNorm;
 use gax_numga_examples::scene3::{Scene3, panel3};
 use gax_numga_examples::{
     Align, Anim, Camera, Canvas, Light, Marker, ORIGIN3, Point2, Point3, Rect, backdrop, caption,
@@ -208,8 +209,7 @@ fn reach_of<'a>(points: impl IntoIterator<Item = &'a Point>) -> f32 {
 
 /// A small step towards the viewer, so that curves on a sheet draw over it.
 fn lift_towards(cam: &Camera) -> Point3 {
-    let d = cam.eye().unitized() - ORIGIN3;
-    d.gp(0.02 / d.ideal_norm())
+    (cam.eye().unitized() - ORIGIN3).with_ideal_norm(0.02)
 }
 
 /// A lit sheet, each face the mean of its corners' lights, and its rim.

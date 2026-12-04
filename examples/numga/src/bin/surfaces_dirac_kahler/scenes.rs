@@ -118,10 +118,7 @@ pub fn pulse(
 ) -> Vec<(Field<Even>, Field<Plane>)> {
     let centre = point(PULSE_CENTRE[0], PULSE_CENTRE[1]);
     let falloff = -0.5 / (width * width);
-    let envelope = vertices.map(|p| {
-        let [x, y] = coordinates(p - centre);
-        Even::new((falloff * (x * x + y * y)).exp(), 0.0)
-    });
+    let envelope = vertices.map(|p| Even::new((falloff * (p - centre).norm_squared()).exp(), 0.0));
     let faces = Field::zeros(ops.mesh.len(2));
     propagate(ops, envelope, faces, dt, steps)
 }

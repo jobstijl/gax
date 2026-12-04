@@ -75,20 +75,13 @@ struct Shown {
 
 /// Well-spaced faces from the centre outward: those whose centre lies within `reach` of the
 /// origin and farther than `apart` from every face chosen before it.
-fn spaced_faces(centres: &[[f64; 2]], reach: f64, apart: f64) -> Vec<usize> {
-    let size = |c: [f64; 2]| gax::vga2d::Vector::new(c[0], c[1]).norm();
-    let mut order: Vec<usize> = (0..centres.len())
-        .filter(|&f| size(centres[f]) <= reach)
-        .collect();
-    order.sort_by(|&a, &b| size(centres[a]).total_cmp(&size(centres[b])));
+fn spaced_faces(centres: &Field<Point>, reach: f64, apart: f64) -> Vec<usize> {
+    let size = |f: usize| centres.site(f).norm();
+    let mut order: Vec<usize> = (0..centres.len()).filter(|&f| size(f) <= reach).collect();
+    order.sort_by(|&a, &b| size(a).total_cmp(&size(b)));
     let mut chosen: Vec<usize> = Vec::new();
     for f in order {
-        let far = |g: &usize| {
-            size([
-                centres[f][0] - centres[*g][0],
-                centres[f][1] - centres[*g][1],
-            ]) > apart
-        };
+        let far = |&g: &usize| (centres.site(f) - centres.site(g)).norm() > apart;
         if chosen.iter().all(far) {
             chosen.push(f);
         }
@@ -112,10 +105,7 @@ fn shown() -> Shown {
         .iter()
         .map(|g| intrinsic_conduction(&mesh, &vertices, &g.conductivities, &held, &prescribed))
         .collect();
-    let centres: Vec<[f64; 2]> = (&mesh.means::<Scalar>(2) * &vertices)
-        .iter()
-        .map(coordinates)
-        .collect();
+    let centres = &mesh.means::<Scalar>(2) * &vertices;
     // Area-weighted vertex currents: a continuous drawing of the facewise solution.
     let areas: Vec<f64> = (0..mesh.len(2))
         .map(|f| {

@@ -15,7 +15,7 @@
 //! behind the cameras.
 
 use gax::pga3d::{Line, Motor, Plane, Point, Scalar, intrinsic};
-use gax::{Unit, pga2d, vga3d};
+use gax::{Unit, pga2d};
 
 use gax_numga_examples::rng::{Draw, rng};
 use gax_numga_examples::signal::wave;
@@ -267,18 +267,13 @@ mod epipolar {
         }
     }
 
-    /// The Euclidean normal of a plane, as a vector of VGA3D (to measure angles with).
-    fn normal(plane: Plane) -> vga3d::Vector {
-        vga3d::Vector::new(plane.e1(), plane.e2(), plane.e3())
-    }
-
     /// The largest angle, in radians, between the true and recovered images of the coordinate
     /// planes: the angle between their normals.
     pub fn rotation_error(est: M, truth: M) -> f64 {
         [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
             .map(|n| {
                 let plane = Plane::with_normal(Point::direction(n[0], n[1], n[2]), 0.0);
-                normal(est >> plane).angle_between(normal(truth >> plane))
+                (est >> plane).angle_between(truth >> plane)
             })
             .into_iter()
             .fold(0.0, f64::max)
@@ -442,14 +437,7 @@ fn draw_scene(c: &mut Canvas, rect: Rect, s: &Scene, motor: M, step: usize, t: f
             scene.seg(centre_2, *p, 0.8, colour.faded(0.4));
         }
     }
-    frustum(
-        &mut scene,
-        Motor::translation(Point::direction(0.0, 0.0, 0.0)),
-        1.0,
-        0.4,
-        palette::SKY,
-        1.6,
-    );
+    frustum(&mut scene, Unit::identity(), 1.0, 0.4, palette::SKY, 1.6);
     frustum(&mut scene, s.true_motor, 1.0, 0.4, palette::GRID, 1.2);
     frustum(&mut scene, motor, scale, 0.4, palette::GREEN, 1.8);
     scene.draw(&mut sub);

@@ -153,13 +153,8 @@ mod maxwell {
 
     /// `n` unit spatial directions, uniform on the sphere.
     pub fn sphere_directions(n: usize, rng: &mut Rng) -> Vec<Vector> {
-        (0..n)
-            .map(|_| {
-                // A unit vector of space, as a spatial vector of spacetime.
-                let d: gax::vga3d::Vector = rng.direction();
-                Vector::new(d.e1(), d.e2(), d.e3(), 0.0)
-            })
-            .collect()
+        // A unit vector of space, included in spacetime: VGA3D's e1, e2, e3 are STA's.
+        (0..n).map(|_| rng.direction::<Space>().include()).collect()
     }
 
     /// The four-velocities at one speed along each direction: the rest observer boosted by

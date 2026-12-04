@@ -51,6 +51,7 @@
 
 mod beam;
 mod sections;
+use gax::IdealNorm;
 use gax_numga_examples::shared::mechanics_simplex as simplex;
 
 use beam::{Beam, Body, LENGTH, Load, P3, PIECES, Strain2};
@@ -157,7 +158,7 @@ fn heading(line: Strain2) -> P2 {
 
 /// The point `reach` from `from` towards a direction.
 fn towards(from: P2, direction: P2, reach: f64) -> P2 {
-    from + direction * (reach / direction.ideal_norm())
+    from + direction.with_ideal_norm(reach)
 }
 
 /// A line of the section through the foot of `centre` on it, `reach` either way.
@@ -458,6 +459,7 @@ fn main() {
 mod tests {
     use super::beam::*;
     use super::sections::*;
+    use gax::ApproxEq;
     use gax::vga2d;
 
     type Map2 = vga2d::Vector<(vga2d::Vector,)>;
@@ -603,8 +605,7 @@ mod tests {
             let warped = warping(&body.section).of(body.shear_centre);
             assert!((warped & P2::origin()).norm() < 1e-12);
             if k < 3 {
-                let [a, b] = [body.shear_centre, body.centroid].map(|p| p.to_euclidean());
-                assert!((a[0] - b[0]).abs() < 1e-12 && (a[1] - b[1]).abs() < 1e-12);
+                assert!(body.shear_centre.abs_diff_eq(&body.centroid, 1e-12));
             }
         }
     }

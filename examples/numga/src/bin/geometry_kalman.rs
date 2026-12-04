@@ -222,7 +222,7 @@ mod kalman {
         #[allow(clippy::disallowed_methods)] // a random walk's deviation, not geometry
         let motion_noise = covariance(0.05 * DT.sqrt(), 0.12 * DT.sqrt());
         let measurement_noise = covariance(0.3, 0.1);
-        let initial = Motor::translation(Point::direction(0.0, 0.0));
+        let initial = M::identity();
         let (truth, dead, measurements) = simulate_motion(
             initial,
             &increments,
@@ -462,7 +462,7 @@ mod tests {
         assert!((along(0.0, 1.0, 0.0) - 0.09).abs() < 1e-12);
         assert!((along(0.0, 0.0, 1.0) - 0.01).abs() < 1e-12);
         // At the start the position ellipse is a circle of the translation variance.
-        let start = gax::pga2d::Motor::translation(gax::pga2d::Point::direction(0.0, 0.0));
+        let start = M::identity();
         let (here, values, _) = position_ellipse(start, cov);
         assert!(here.to_euclidean().iter().all(|v| v.abs() < 1e-12));
         assert!(

@@ -139,11 +139,8 @@ impl Surface {
 /// The surface field of modal amplitudes: the modes they weigh, superposed (numga's
 /// `superposition`, the adjoint of the modes' batch).
 pub fn superpose(modes: &[Field<Scalar>], amplitudes: &Field<Scalar>) -> Field<Scalar> {
-    let mut out = Field::<Scalar>::zeros(modes[0].len());
-    for (m, a) in modes.iter().zip(amplitudes.iter()) {
-        out = &out + &m.map(|x| x * a);
-    }
-    out
+    let zero = Field::<Scalar>::zeros(modes[0].len());
+    (modes.iter().zip(amplitudes.iter())).fold(zero, |out, (m, a)| &out + &(m * a.s()))
 }
 
 /// The modes' Lie–Poisson structure constants, a bracket `[modes <- (modes, modes)]`: entry

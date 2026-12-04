@@ -244,8 +244,7 @@ mod riccati {
 
     /// The twist whose pose is the translation carrying the dock's centre to `to`.
     pub fn offset(to: Point) -> Twist {
-        let d = to.unitized() - centre();
-        Twist::translation(Point::direction(d.e20(), d.e01())).gp(-2.0)
+        Twist::translation(to.unitized() - centre()).gp(-2.0)
     }
 }
 

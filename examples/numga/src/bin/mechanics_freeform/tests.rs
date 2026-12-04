@@ -310,16 +310,11 @@ fn the_ear_springs_back_and_the_base_holds() {
     let last = s.ear[s.ear.len() - 1];
     assert!(peak > 0.3 && last < 0.05 * peak, "{peak} {last}");
     let rest = &s.pulled.states[0];
-    #[allow(clippy::disallowed_methods)] // a distance from its square
     let farthest = s
         .pulled
         .states
         .iter()
-        .flat_map(|v| {
-            v.iter()
-                .zip(rest.iter())
-                .map(|(a, b)| dot(a - b, a - b).sqrt())
-        })
+        .flat_map(|v| v.iter().zip(rest.iter()).map(|(a, b)| (a - b).norm()))
         .fold(0.0, f64::max);
     let base = s.base.iter().copied().fold(0.0, f64::max);
     assert!(base < 0.1 * farthest, "{base} {farthest}");

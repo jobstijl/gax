@@ -7,6 +7,7 @@
 //! mirror with the first lens sliding and tilting and the mirror rocking; the image stays sharp
 //! because every element is a collineation.
 
+use gax::IdealNorm;
 use gax::pga2d::{Line, Motor, Point, extrinsic, intrinsic};
 
 use gax_numga_examples::{
@@ -197,8 +198,7 @@ fn plane(ax: &Axes, c: &mut Canvas, plane: Line, h: f64) {
 /// A ray's heading: the unit direction along a line (its point at infinity), flipped to the
 /// side of `plane` that `towards` gives, the sign of its pairing with the plane.
 fn heading(ray: L, plane: Line, towards: f64) -> Point {
-    let d = ray.direction();
-    let d = d.gp(d.ideal_norm().recip());
+    let d = ray.direction().with_ideal_norm(1.0);
     if (plane & d).s() * towards >= 0.0 {
         d
     } else {

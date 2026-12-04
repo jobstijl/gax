@@ -405,6 +405,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::manipulability::*;
+    use gax::IdealNorm;
     use gax::pga3d::{Plane, Point};
 
     /// numga's checks inside `ellipsoids`, for one pose.
@@ -425,8 +426,7 @@ mod tests {
         // Both against the joint torques a unit tip force produces: each joint's axis paired
         // with the force's line through the tip.
         for [x, y, z] in [[0.3, -0.2, 0.5], [1.0, 0.4, -0.7]] {
-            let force = Point::direction(x, y, z);
-            let along = force.gp(1.0 / force.ideal_norm());
+            let along = Point::direction(x, y, z).with_ideal_norm(1.0);
             let torques = axes.map(|a| (a & (tip & along)).s());
             let squared: f64 = torques.iter().map(|t| t * t).sum();
             // A force lies on the force ellipsoid exactly when its joint torques have unit

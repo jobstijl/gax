@@ -16,6 +16,7 @@
 //! translation, through the first point for the turn, along the first edge for the roll. On the
 //! right, the markers after each stage.
 
+use gax::IdealNorm;
 use gax::pga3d::Point;
 use gax_numga_examples::signal::smoothstep;
 use gax_numga_examples::{
@@ -171,7 +172,7 @@ fn draw_axis(s: &mut Scene3, motor: M, near: Point) {
     // The foot of the perpendicular from `near`: the line met with the plane through `near`
     // orthogonal to it.
     let foot = ((screw | near) ^ screw).unitized();
-    let reach = direction.gp(1.6 / direction.ideal_norm());
+    let reach = direction.with_ideal_norm(1.6);
     s.seg(foot - reach, foot + reach, 1.6, palette::YELLOW);
 }
 

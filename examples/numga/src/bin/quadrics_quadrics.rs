@@ -7,6 +7,7 @@
 //! ellipsoid along a screw motion in the world (right); the world map's contact point and the
 //! moved body contact point stay one point.
 
+use gax::IdealNorm;
 use gax::pga3d::{Motor, Plane, Point};
 
 use gax_numga_examples::signal::{haversine, wave};
@@ -159,8 +160,7 @@ fn panel(
     );
     // A square of the tangent plane about the contact point: a square of the plane z = 0,
     // turned from z to the tangent's normal and carried to the contact point.
-    let normal = Point::direction(tangent.e1(), tangent.e2(), tangent.e3());
-    let normal = normal.gp(1.0 / normal.ideal_norm());
+    let normal = tangent.normal().with_ideal_norm(1.0);
     let frame = Motor::between(Point::origin(), contact)
         * Motor::rotation_between(Point::direction(0.0, 0.0, 1.0), normal);
     let corner = |u: f64, v: f64| frame >> Point::xyz(1.3 * u, 1.3 * v, 0.0);

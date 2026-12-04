@@ -21,6 +21,7 @@
 //! mirror image and its plain sandwich; and two points and two planes on one line, before and
 //! after the mirror.
 
+use gax::IdealNorm;
 use gax::pga3d::{Plane, Point};
 use gax_numga_examples::scene3::{Scene3, panel3};
 use gax_numga_examples::signal::wave;
@@ -147,7 +148,7 @@ const PAIR: [Light; 2] = [palette::RED, palette::BLUE];
 
 /// A direction at unit length.
 fn unit(d: Point) -> Point {
-    d.gp(d.ideal_norm().recip())
+    d.with_ideal_norm(1.0)
 }
 
 /// The middle of points: their sum, whose weight is their count, at weight one.
@@ -227,7 +228,7 @@ fn draw_normals(c: &mut Canvas, rects: &[Rect], at: f32) {
                 s.polyline(&[a, b, d, a], 1.4, FACE.faded(0.6));
                 s.arrow(
                     middle(triangle),
-                    unit(normal).gp(span * 0.22),
+                    normal.with_ideal_norm(span * 0.22),
                     3.0,
                     10.0,
                     colour,
@@ -299,7 +300,7 @@ fn draw_pairs_in_mirror(c: &mut Canvas, rects: &[Rect], at: f32) {
             // The line's direction as built from the pair: the join's on top, the meet's below.
             let built = [x.joins[panel].direction(), x.meets[panel].direction()][row];
             // Above the patches, where nothing hides it.
-            let arrow = unit(built).gp(0.4 * span);
+            let arrow = built.with_ideal_norm(0.4 * span);
             let above = centre + along.gp(0.85 * span);
             s.seg(
                 above - along.gp(0.25 * span),

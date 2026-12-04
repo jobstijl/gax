@@ -33,6 +33,7 @@
 //! side's plane and sphere with arrows into their positive sides, and then a disk inside the
 //! circle turning rigidly beside its glide-reflected, conformally distorted image.
 
+use gax::IdealNorm;
 use gax::cga3d::Vector;
 use gax::pga3d;
 use gax_numga_examples::scene3::{Scene3, panel3};
@@ -250,11 +251,6 @@ fn place(p: Round) -> pga3d::Point {
     pga3d::Point::xyz(x, y, z)
 }
 
-/// The direction from the origin to a point at unit length.
-fn unit(d: pga3d::Point) -> pga3d::Point {
-    d.gp(d.ideal_norm().recip())
-}
-
 /// One side of the first figure in `rect`: the plane's sheet, the sphere's wireframe, the
 /// circle with arrows along the points' order, the points, and arrows into the positive sides
 /// of the plane and the sphere (each turned towards where its incidence with a point is
@@ -317,7 +313,7 @@ fn construction_panel(c: &mut Canvas, rect: Rect, sc: &Construction, k: usize, a
             let [x, y, z] = tip.to_euclidean();
             (surface & point(x, y, z)).s() > 0.0
         };
-        let up = unit(normal).gp(0.85);
+        let up = normal.with_ideal_norm(0.85);
         let up = if positive(plane, ORIGIN3_64 + up) {
             up
         } else {

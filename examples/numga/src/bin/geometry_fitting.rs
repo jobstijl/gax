@@ -13,7 +13,7 @@
 //! modes first.
 
 use gax::pga3d::{Line, Motor, Plane, Point, intrinsic};
-use gax::{Form, Kind, Reverse, ScalarProduct};
+use gax::{Form, IdealNorm, Kind, Reverse, ScalarProduct};
 
 use gax_numga_examples::rng::{Draw, Rng, rng};
 use gax_numga_examples::{
@@ -194,8 +194,7 @@ mod fitting {
     /// A line's direction as a unit ideal point (its sign does not matter to the callers: a
     /// segment drawn both ways, a projector `d dᵀ`).
     pub fn direction(l: L) -> Point {
-        let d = l.direction();
-        d.gp(1.0 / d.ideal_norm())
+        l.direction().with_ideal_norm(1.0)
     }
 }
 

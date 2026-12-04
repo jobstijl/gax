@@ -291,7 +291,7 @@ pub fn annulus(hole: f64, rim: f64, rings: usize) -> Annulus {
     }
     let placed: Field<gax::vga3d::Vector> = places
         .iter()
-        .map(|v| gax::vga3d::Vector::new(v.e1(), v.e2(), 0.0))
+        .map(|&v| gax::vga3d::Vector::from(v))
         .collect();
     let faces: Vec<[usize; 3]> = gax_numga_examples::mesh::Mesh::triangulate(placed)
         .faces

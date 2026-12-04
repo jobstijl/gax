@@ -9,6 +9,7 @@
 //! rocking), then the same with an off-centre angled spring that couples them. Springs are orange
 //! when stretched and blue when compressed (the linear change in length).
 
+use gax::IdealNorm;
 use gax::motions::{Motions, Pga2d};
 use gax::pga2d::{Forque, Motor, Point, Scalar, Twist};
 
@@ -188,8 +189,7 @@ fn spring_path(a: Point, b: Point) -> Vec<Point> {
 
 /// A wall at the anchor, across the spring, hatched on the far side.
 fn support(ax: &Axes, c: &mut Canvas, anchor: Point, attachment: Point) {
-    let out = anchor - attachment;
-    let out = out.gp(1.0 / out.ideal_norm());
+    let out = (anchor - attachment).with_ideal_norm(1.0);
     let side = across(out);
     let at = |s: f64| anchor + side.gp(s);
     ax.line(c, at(-0.14), at(0.14), 2.0, palette::GRID);
@@ -249,7 +249,7 @@ fn panel(c: &mut Canvas, rect: Rect, case: &ModeCase, mode: usize, phase: f64, t
         ax.arrow(
             c,
             centre,
-            centre + slide.gp(0.4 / slide.ideal_norm()),
+            centre + slide.with_ideal_norm(0.4),
             1.5,
             7.0,
             palette::YELLOW,

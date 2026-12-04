@@ -9,6 +9,7 @@
 //! its circle (the corner's shadow runs along the trail the reopened slot drew), and turns the
 //! subject in front of the stereo rig, whose epipolar lines follow.
 
+use gax::IdealNorm;
 use gax::pga3d::Point;
 use gax_numga_examples::{
     Align, Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN2, Point2, Rect, Scene3,
@@ -301,7 +302,7 @@ fn shadow_scene(c: &mut Canvas, t: f32, sc: &Scene) {
     // The sun's direction, a unit arrow at (-2, 2, 4).
     s.arrow(
         Point::xyz(-2.0, 2.0, 4.0),
-        sc.sun.gp(1.0 / sc.sun.ideal_norm()),
+        sc.sun.with_ideal_norm(1.0),
         2.0,
         9.0,
         violet(),

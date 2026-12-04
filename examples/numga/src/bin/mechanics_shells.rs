@@ -257,7 +257,7 @@ mod shells {
             let unit = line.normalized();
             let spread = first.norm() + second.norm();
             angles.push(curvature.of(unit).of(unit).s() * spread / (3.0 * line.norm()));
-            bending.push(thickness * thickness * thickness / 2.0 * -line.dot(line).s() / spread);
+            bending.push(thickness * thickness * thickness / 2.0 * line.norm_squared() / spread);
         }
         // The plane through each face's corners, wound as the face, has twice the face's area
         // as its norm; read against the top side, it says which way the bending angles count.

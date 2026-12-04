@@ -264,7 +264,7 @@ pub fn hex_disk(radius: f64, divisions: usize) -> (Topology<3>, Field<gax::vga2d
         }
     }
     let vertices: Field<vga2d::Vector> = vertices.into_iter().collect();
-    let placed = vertices.map(|v| Vector::new(v.e1(), v.e2(), 0.0));
+    let placed = vertices.map(Vector::from);
     let faces = crate::mesh::Mesh::triangulate(placed).faces;
     let t = Topology::new(vertices.len(), &faces).expect("the disk's triangles");
     (t, vertices)

@@ -133,13 +133,10 @@ pub fn centroid(s: &Section) -> P2 {
 /// modulus times its stretch. Summed over the walls, exactly by each wall's two sample points,
 /// it holds the area and the first and second moments of area, with no centroid and no arms.
 pub fn bending(s: &Section) -> Bending {
-    let mut k = Bending::zero();
-    for (ends, area) in walls(s) {
-        for (p, share) in samples(ends, area) {
-            k += (p * (pga2d::Line::slot() & p)) * (MODULUS * share);
-        }
-    }
-    k
+    walls(s)
+        .flat_map(|(ends, area)| samples(ends, area))
+        .map(|(p, share)| (p * (pga2d::Line::slot() & p)) * (MODULUS * share))
+        .sum()
 }
 
 /// The warping of the walls seen from a pole, as a map from the pole: the fibres stretched in

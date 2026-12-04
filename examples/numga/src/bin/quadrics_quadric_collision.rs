@@ -134,7 +134,7 @@ mod collision {
         pub fn second(&self, offset: f64) -> Quadric {
             let n = self.normal;
             moved(
-                Motor::translation(Point::direction(n.e1() * offset, n.e2() * offset)) * self.touch,
+                Motor::translation(n.normal().gp(offset)) * self.touch,
                 self.shape,
             )
         }

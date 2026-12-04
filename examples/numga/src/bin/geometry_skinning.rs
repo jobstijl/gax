@@ -90,7 +90,7 @@ mod skinning {
     /// The scene: the cylinder skinned three ways with the tip bone turned by `angle`.
     pub fn skinning(angle: f64) -> [Vec<Point>; 3] {
         let (skin, weights) = cylinder(RINGS, AROUND);
-        let root = Motor::translation(Point::direction(0.0, 0.0, 0.0));
+        let root = M::identity();
         let (motor, slerp, matrix) = blend_skin(&skin, &weights, root, twist(angle));
         [motor, slerp, matrix]
     }

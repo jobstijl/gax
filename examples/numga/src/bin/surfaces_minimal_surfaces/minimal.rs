@@ -311,15 +311,19 @@ pub fn enneper_disk(
 ) -> (Mesh<Point>, Vec<Point>, Vec<Point>, Vec<Point>) {
     let (mesh, flat) = disk(radius, divisions);
     let xy = Bivector::new(0.0, 0.0, 1.0);
-    let (mut surface, mut conjugate) = (Vec::new(), Vec::new());
-    for p in &flat {
-        let z = planar(*p);
-        let (squared, cubed) = (z * z, (z * z) * z);
-        let along = (z.reverse() - cubed * (1.0 / 3.0)) * x_point();
-        surface.push(along.grade::<2>() + z_point() * squared.s());
-        let across = -((xy * (z.reverse() + cubed * (1.0 / 3.0))) * x_point());
-        conjugate.push(across.grade::<2>() + z_point() * (xy * squared).s());
-    }
+    let (surface, conjugate) = flat
+        .iter()
+        .map(|&p| {
+            let z = planar(p);
+            let (squared, cubed) = (z * z, (z * z) * z);
+            let along = (z.reverse() - cubed * (1.0 / 3.0)) * x_point();
+            let across = -((xy * (z.reverse() + cubed * (1.0 / 3.0))) * x_point());
+            (
+                along.grade::<2>() + z_point() * squared.s(),
+                across.grade::<2>() + z_point() * (xy * squared).s(),
+            )
+        })
+        .unzip();
     (mesh, flat, surface, conjugate)
 }
 

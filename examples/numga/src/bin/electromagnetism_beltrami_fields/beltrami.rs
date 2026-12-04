@@ -300,11 +300,8 @@ pub fn selective_decay(initial: &[f64], eigenvalues: &[f64], times: &[f64]) -> V
 
 /// The edge field of modal amplitudes.
 pub fn superpose(amplitudes: &[f64], modes: &[Field<Scalar>]) -> Field<Scalar> {
-    let mut out = Field::<Scalar>::zeros(modes[0].len());
-    for (a, m) in amplitudes.iter().zip(modes) {
-        out = &out + &m.map(|x| x * *a);
-    }
-    out
+    let zero = Field::<Scalar>::zeros(modes[0].len());
+    (amplitudes.iter().zip(modes)).fold(zero, |out, (a, m)| &out + &(m * *a))
 }
 
 /// The magnetic field of each modal state: the curl of its edge field.

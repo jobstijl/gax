@@ -50,8 +50,7 @@ pub fn scalar<V: Extensor>(x: f64) -> ScalarOf<V> {
 /// The unit vector at `angle` counter-clockwise from `e1` in the xy plane, the disks' plane:
 /// gax's `vga2d::Vector::from_angle`, set in space.
 pub fn direction(angle: f64) -> Vector3 {
-    let [x, y] = gax::vga2d::Vector::from_angle(angle).c;
-    Vector3::new(x, y, 0.0)
+    Vector3::from(gax::vga2d::Vector::from_angle(angle))
 }
 
 /// An oriented triangle mesh: vertices of type `V` and faces counter-clockwise from outside,

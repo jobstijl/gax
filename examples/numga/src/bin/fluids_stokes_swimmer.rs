@@ -334,11 +334,7 @@ fn draw_swimmer(c: &mut Canvas, rect: Rect, s: &Stroke, step: usize, light: Ligh
     );
     let ax = Axes::new(rect, [left, right], [-WATER_HALF_HEIGHT, WATER_HALF_HEIGHT]);
     let (beads, forces) = (s.world_sites(step), s.world_forces(step));
-    let flow = |q: Point2| {
-        let [x, y] = q.to_euclidean();
-        let at = gax::pga2d::Point::xy(f64::from(x), f64::from(y));
-        flow_at(at, &beads, &forces, BEAD_RADIUS)
-    };
+    let flow = |q: Point2| flow_at(q.map_coefs(f64::from), &beads, &forces, BEAD_RADIUS);
     ax.image(c, 1, |q| {
         let speed = gax::IdealNorm::ideal_norm(flow(q)) as f32;
         Some(palette::BOTTOM.mix_light(palette::BLUE.faded(0.5), (speed / 1.2).min(1.0)))

@@ -183,10 +183,9 @@ fn travels(p: &Pulled) -> (Vec<f64>, Vec<f64>) {
                 .zip(s.iter())
                 .map(|(r, v)| (along & (v - r)).s())
                 .fold(f64::MIN, f64::max);
-            #[allow(clippy::disallowed_methods)] // a distance from its square, for a plot
             let moved = base
                 .iter()
-                .map(|&v| dot(s.site(v) - rest.site(v), s.site(v) - rest.site(v)).sqrt())
+                .map(|&v| (s.site(v) - rest.site(v)).norm())
                 .fold(0.0, f64::max);
             (pulled, moved)
         })

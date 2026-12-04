@@ -28,7 +28,7 @@
 //! axle.
 
 use gax::motions::{Pga2d, Pga3d};
-use gax::{pga2d, pga3d};
+use gax::{IdealNorm, pga2d, pga3d};
 use gax_numga_examples::scene3::panel3;
 use gax_numga_examples::{
     Align, Anim, Axes, Camera, Canvas, Lens, Light, Marker, Point2, Point3, Pos2, Pos3, Rect,
@@ -278,8 +278,7 @@ fn flat(p: pga2d::Point) -> Point2 {
 
 /// A step `length` long from a point towards another, in the drawing.
 fn towards(from: Point2, to: Point2, length: f32) -> Point2 {
-    let d = to.unitized() - from.unitized();
-    d.gp(length / d.ideal_norm())
+    (to.unitized() - from.unitized()).with_ideal_norm(length)
 }
 
 /// The plane from above, around the tricycle at a step.

@@ -154,7 +154,7 @@ fn draw(c: &mut Canvas, t: f32) {
             (s.push, palette::ORANGE, 1.0),
         ] {
             let from = s.handle + radial.gp(side);
-            let to = from + Point::direction(v.e20(), v.e01()).gp(scale);
+            let to = from + v.gp(scale);
             ax.arrow(c, from, to, 2.2, 9.0, light);
         }
         let below = Point::xy(crank.pivot.to_euclidean()[0], -1.15);

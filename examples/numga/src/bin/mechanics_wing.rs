@@ -508,7 +508,7 @@ mod tests {
             let area: Pseudoscalar = (ring.iter().zip(ring.iter().cycle().skip(1)))
                 .map(|(here, next)| *here ^ *next)
                 .sum();
-            let sense = area * area.norm().recip();
+            let sense = area.normalized();
             assert!(vanishes(&(*l * sense - swirl).c, 1e-3), "{l:?}");
         }
         pressure_is_the_lift(&wing);

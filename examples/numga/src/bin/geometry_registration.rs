@@ -266,7 +266,7 @@ fn draw(c: &mut Canvas, t: f32) {
     let screen = c.rect();
     // Flat space: the centered fit and the one-sided one.
     let (source, target) = correspondences();
-    let identity = Motor::translation(Point::direction(0.0, 0.0, 0.0));
+    let identity = gax::Unit::<Motor>::identity();
     let fits = [
         (fit_motor_alignment(&source, &target), "CENTERED ALIGNMENT"),
         (fit_motor(&source, &target), "ONE-SIDED RESIDUAL"),

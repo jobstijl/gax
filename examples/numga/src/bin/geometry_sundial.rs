@@ -22,6 +22,7 @@
 //! dial, sweeping their cone about the pole; on the right the dial's face, with the hour lines,
 //! the seasons' paths, and the day's path.
 
+use gax::IdealNorm;
 use gax::vga3d::Vector;
 use gax_numga_examples::{
     Align, Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN2, ORIGIN3, Point2, Rect,
@@ -187,7 +188,7 @@ fn face_panel(c: &mut Canvas, rect: Rect, declination: f64) {
         for path in shadow_paths(&hour_line(hour)) {
             ax.polyline(c, &path, 1.0, palette::INK.faded(0.4));
             let (first, last) = (path[0], path[path.len() - 1]);
-            let outward = (first - last).gp(1.0 / first.distance(last));
+            let outward = (first - last).with_ideal_norm(1.0);
             let label = first - outward.gp(INSET as f32);
             let text = format!("{hour}");
             let lifted = label + Point2::direction(0.0, -0.1);

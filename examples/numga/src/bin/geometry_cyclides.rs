@@ -748,8 +748,7 @@ mod cyclides {
     /// the origin looking along -x with z up to `position` looking at `target`, and the eye of
     /// S³ sits at the chart's origin looking along -x. Great circles through the eye are the
     /// chart's straight lines through its origin, so the view is the flat tracer's.
-    pub fn flat_camera(position: [f64; 3], target: [f64; 3]) -> Motor {
-        let (position, target) = (chart_point(position), chart_point(target));
+    pub fn flat_camera(position: Sphere, target: Sphere) -> Motor {
         let forward = (target - position).normalized();
         // Up: z, less its part along forward.
         let up = (forward | (forward ^ z())).normalized();
@@ -762,7 +761,7 @@ mod cyclides {
     /// A flat scene at phase `t` on S³: every part turned about its own vortex circle, all
     /// moved to the eye. Also the field of view in radians.
     pub fn flat_scene(scene: &Flat, t: f64) -> (Vec<Quadric>, f64) {
-        let camera = flat_camera(scene.position, scene.target);
+        let camera = flat_camera(chart_point(scene.position), chart_point(scene.target));
         flat_scene_from(scene, camera, t)
     }
 
@@ -912,8 +911,7 @@ fn flat_at(index: usize, s: f64) -> (Vec<Quadric>, f64) {
         let swing = 0.35 * wave(core::f64::consts::TAU * s);
         let (p, t) = (chart_point(scene.position), chart_point(scene.target));
         let turned = t + moved_sphere(turn(x() ^ y(), -swing / 2.0), p - t);
-        let position = [0, 1, 2].map(|i| turned.c[i]);
-        flat_scene_from(scene, flat_camera(position, scene.target), 0.0)
+        flat_scene_from(scene, flat_camera(turned, t), 0.0)
     }
 }
 

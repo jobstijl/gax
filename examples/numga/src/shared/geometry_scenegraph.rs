@@ -105,11 +105,11 @@ pub fn anisotropic_scale(sx: f64, sy: f64, sz: f64) -> PointMap {
         Point::direction(0.0, 0.0, sz),
         Point::origin(),
     ];
-    let mut map = scaled_axes[0] * (coordinate_planes[0] & p);
-    for (axis, plane) in scaled_axes.iter().zip(&coordinate_planes).skip(1) {
-        map += *axis * (*plane & p);
-    }
-    map
+    scaled_axes
+        .iter()
+        .zip(&coordinate_planes)
+        .map(|(axis, plane)| *axis * (*plane & p))
+        .sum()
 }
 
 /// Forward kinematics of a 5-body robot arm. Each body is the canonical unit box shaped by an
