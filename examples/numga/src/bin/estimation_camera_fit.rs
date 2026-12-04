@@ -1,4 +1,4 @@
-//! numga's `geometry/camera_fit`: a camera pose recovered by gradient descent, in PGA3D. The
+//! numga's `estimation/camera_fit`: a camera pose recovered by gradient descent, in PGA3D. The
 //! camera is a join then a meet with the point left open, `(O & X) ^ screen`, a central
 //! projection onto the plane `z = 1`; the rig moves it by conjugation, `rig >> camera(rig << X)`,
 //! and the rig is the exponential of a bivector. The image misfit is differentiated with respect

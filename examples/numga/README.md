@@ -22,12 +22,13 @@ cameras posed by gax motors.
 
 | area | examples |
 |---|---|
-| mechanics | `area_transport`, `bending`, `composite_strip`, `crystal_waves`, `earthquake`, `elastica`, `foucault`, `freeform`, `hanging_chain`, `inertia` (with `simplex`), `jeffery`, `kepler`, `manipulability`, `modal_xpbd`, `modes`, `odd_elasticity`, `rattleback`, `riccati`, `robot_arm`, `rolling_ball`, `seismic_waves`, `shells`, `slip_systems`, `spinning_top`, `stress`, `symmetry`, `tennis_racket`, `tides`, `tippe_top`, `tricycle`, `vortices`, `wing`, `xpbd` (the Lie-group steppers are `src/shared/mechanics_lie.rs`) |
-| fluids | `dec_stokes`, `eigen_fluids`, `floating`, `kirchhoff`, `projective_sphere_flow`, `smoke_rings`, `sphere_vortices`, `stokes_swimmer` |
+| mechanics | `area_transport`, `bending`, `composite_strip`, `crystal_waves`, `earthquake`, `elastica`, `foucault`, `freeform`, `hanging_chain`, `inertia` (with `simplex`), `kepler`, `manipulability`, `modal_xpbd`, `modes`, `odd_elasticity`, `rattleback`, `riccati`, `robot_arm`, `rolling_ball`, `seismic_waves`, `shells`, `slip_systems`, `spinning_top`, `stress`, `symmetry`, `tennis_racket`, `tides`, `tippe_top`, `tricycle`, `xpbd` (the Lie-group steppers are `src/shared/mechanics_lie.rs`) |
+| fluids | `dec_stokes`, `eigen_fluids`, `floating`, `jeffery`, `kirchhoff`, `projective_sphere_flow`, `smoke_rings`, `sphere_vortices`, `stokes_swimmer`, `vortices`, `wing` |
 | optics | `black_sandwich`, `coating`, `crystal_diffraction`, `lens_camera`, `photoelasticity`, `rainbow`, `specular_caustics`, `thin_lens` |
-| geometry | `bezier`, `camera_fit`, `cyclides`, `epipolar`, `fitting`, `kalman`, `multiview`, `odometry`, `origami`, `pose_diffusion`, `projection`, `qem`, `registration`, `rubiks_cube`, `scenegraph`, `skinning`, `sundial`, `surface_curvature`, `three_point_pose` |
-| quadrics | `cayley_klein`, `cga_spherical_quadrics`, `conformal_elliptical`, `csg_raytracer`, `elliptic_physics`, `gaussian`, `glass_cyclide`, `quadric_collision`, `quadrics`, `s3_raytracer`, `spherical_quadrics` |
-| surfaces | `arap`, `connections`, `developability`, `dirac_kahler`, `dirac_waves`, `frame_fields`, `k_surfaces`, `koebe`, `minimal_surfaces`, `motor_loop`, `projective_loop`, `reciprocal`, `regge_calculus`, `spin_transformations`, `weighted_dual`, `whitney_forms` (numga's simplicial mesh is `src/shared/simplicial.rs`) |
+| geometry | `bezier`, `fitting`, `origami`, `projection`, `registration`, `rubiks_cube`, `scenegraph`, `sundial`, `three_point_pose` |
+| estimation | `camera_fit`, `epipolar`, `kalman`, `multiview`, `odometry`, `pose_diffusion` |
+| quadrics | `cayley_klein`, `cga_spherical_quadrics`, `conformal_elliptical`, `csg_raytracer`, `cyclides`, `elliptic_physics`, `gaussian`, `glass_cyclide`, `quadric_collision`, `quadrics`, `s3_raytracer`, `spherical_quadrics` |
+| surfaces | `arap`, `connections`, `developability`, `dirac_kahler`, `dirac_waves`, `frame_fields`, `k_surfaces`, `koebe`, `minimal_surfaces`, `motor_loop`, `projective_loop`, `qem`, `reciprocal`, `regge_calculus`, `skinning`, `spin_transformations`, `surface_curvature`, `weighted_dual`, `whitney_forms` (numga's simplicial mesh is `src/shared/simplicial.rs`) |
 | math | `doubled_algebra`, `e8`, `e_series`, `eight_conics`, `extensor_representations`, `fractals`, `g2_rolling`, `hopf`, `invariant_decomposition`, `isospectral_drums`, `klein_quadric`, `octonions`, `pascal`, `penrose`, `poncelet`, `reflections`, `spherical_synchronization`, `spin_groups`, `triality` |
 | relativity | `curvature`, `dirac`, `gps`, `gravitational_lensing`, `impulse`, `kerr`, `ligo`, `moving_mirror`, `radar`, `spinors`, `terrell`, `thomas_precession`, `twistors` |
 | quantum | `affine_toda`, `graphene`, `hubbard_dimer`, `hubbard_ring`, `kane_mele`, `kitaev_wire`, `magnetic_resonance`, `neutrino_isospin`, `particle_charges`, `process_tomography`, `stabilizer`, `superconductivity`, `two_spins` |
@@ -35,10 +36,7 @@ cameras posed by gax motors.
 | orientation | `conformal_circle`, `mechanical_work`, `mirror_energy`, `normals`, `optical_rotation`, `wu_experiment` (intrinsic and extrinsic elements under a mirror, ADR-051) |
 | thermodynamics | `contact_geometry`, `entropy_production`, `generic`, `heat_cycles`, `phase_change`, `property_charts`, `ruppeiner`, `state_space` (Grassmann algebras, every generator squaring to zero; the charts are `src/shared/thermodynamics_charts.rs`) |
 
-Binaries are named `<area>_<example>`. A few keep the area numga had when they were ported: numga
-has since moved `camera_fit`, `epipolar`, `kalman`, `multiview`, `odometry` and `pose_diffusion`
-to `estimation`, `cyclides` to `quadrics`, `qem`, `skinning` and `surface_curvature` to
-`surfaces`, and `jeffery`, `vortices` and `wing` to `fluids`. `maxwell` is numga's of `7dff347`:
+Binaries are named `<area>_<example>`, the area numga's at `6e6dbaa4`. `maxwell` is numga's of `7dff347`:
 numga has since folded its stress-energy into `constitutive` (6e38d341).
 
 ## Differences from numga

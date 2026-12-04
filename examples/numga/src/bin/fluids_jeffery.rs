@@ -1,4 +1,4 @@
-//! numga's `mechanics/jeffery`: Jeffery orbits, rigid ellipsoids tumbling in a shear flow, in
+//! numga's `fluids/jeffery`: Jeffery orbits, rigid ellipsoids tumbling in a shear flow, in
 //! VGA3D.
 //!
 //! A slow, sticky flow (honey sheared between two plates) moves each point at a velocity that

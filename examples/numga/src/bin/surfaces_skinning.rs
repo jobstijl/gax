@@ -1,4 +1,4 @@
-//! numga's `geometry/skinning`: linear blend skinning in PGA3D, three ways. A bone's transform is
+//! numga's `surfaces/skinning`: linear blend skinning in PGA3D, three ways. A bone's transform is
 //! a motor `m`, and its action on points is the map `m >> Point`. Matrix skinning blends the
 //! bones' point maps and applies the blend; motor skinning blends the motors themselves and
 //! renormalizes (dual quaternion blending), or follows the geodesic between them (the log of the

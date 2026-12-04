@@ -1,4 +1,4 @@
-//! numga's `geometry/surface_curvature`: the curvature of quadric surfaces in PGA3D, the second
+//! numga's `surfaces/surface_curvature`: the curvature of quadric surfaces in PGA3D, the second
 //! fundamental form against the first. A quadric is a polarity, a map `Plane <- Point`, and its
 //! surface is where a point lies on its own polar plane, `p & Q(p) = 0`; that polar plane is the
 //! tangent plane. Read on directions (ideal points) the same form is the Hessian, and the

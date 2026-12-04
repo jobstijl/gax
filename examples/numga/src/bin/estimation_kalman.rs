@@ -1,4 +1,4 @@
-//! numga's `geometry/kalman`: an extended Kalman filter on PGA2D motors. The state is a motor,
+//! numga's `estimation/kalman`: an extended Kalman filter on PGA2D motors. The state is a motor,
 //! its error a right perturbation `estimate exp(δ / 2)` by a bivector `δ`, and the covariance a
 //! map from readouts to bivectors: a linear readout of a bivector is a line, so the covariance is
 //! `Bivector <- Line`, the twist correlated with each readout. Prediction moves it like any map,

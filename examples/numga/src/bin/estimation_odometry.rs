@@ -1,4 +1,4 @@
-//! numga's `geometry/odometry`: the most likely poses of a robot's lap, and how uncertain each
+//! numga's `estimation/odometry`: the most likely poses of a robot's lap, and how uncertain each
 //! one is (pose-graph SLAM). The robot reads, at every stop, how far it moved since the last one;
 //! back at the start it recognises it and reads one more relative pose, closing the loop.
 //!

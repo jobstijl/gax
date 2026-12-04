@@ -1,4 +1,4 @@
-//! numga's `geometry/pose_diffusion`: how far a station-keeping vessel wanders from its set
+//! numga's `estimation/pose_diffusion`: how far a station-keeping vessel wanders from its set
 //! point, in PGA2D. Gusts push the vessel off; the controller pushes it back in proportion to the
 //! error. The error is a twist, and its covariance a map from lines to twists,
 //! `Covariance = Twist <- Line`: for a line `l`, `l & covariance(l)` is the variance of the

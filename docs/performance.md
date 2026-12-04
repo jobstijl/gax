@@ -961,7 +961,7 @@ the second.)
 RUSTFLAGS="-C target-cpu=native" cargo bench -p gax-bench --bench derivatives
 ```
 
-**A deep function of few inputs: a misfit of cameras** (numga's `geometry/camera_fit`). Per
+**A deep function of few inputs: a misfit of cameras** (numga's `estimation/camera_fit`). Per
 camera, the exponential of a bivector, and for each of thirty points a map, a sandwich, a
 unitization and a squared distance. The inputs are the first `N` coefficients of the
 cameras' generators, six a camera, so 12, 24 and 48 inputs are 2, 4 and 8 cameras. "Recorded"
@@ -1046,7 +1046,7 @@ commits: `8a3a9ca`, `415880f`, `d904e95`, `521f7f7`.
 | | the force | 32.6 to 34.0 µs (`field::gradient`) | 0.92 to 0.95 µs (`gradient_of_sum`) | 35× faster | migrated |
 | `surfaces_koebe` (122 residuals of 32 circles) | residuals and Jacobian | 2.55 to 2.84 µs (by hand) | 1.04 to 1.07 µs (`jacobian_of_terms`), equal in every cell | 2.6× faster | migrated |
 | | a Gauss-Newton step | 0.29 to 0.55 ms, nearly all the least-squares solve | the same | 1 | |
-| `geometry_camera_fit` (6 inputs) | the gradient | 2.78 to 2.80 µs (jets, 10.1 to 10.6 values) | 19.1 to 19.4 µs (tape, 69 to 73 values; 3,166 operations) | 6.8 to 7.0× slower | jets kept; the tape is a test |
+| `estimation_camera_fit` (6 inputs) | the gradient | 2.78 to 2.80 µs (jets, 10.1 to 10.6 values) | 19.1 to 19.4 µs (tape, 69 to 73 values; 3,166 operations) | 6.8 to 7.0× slower | jets kept; the tape is a test |
 | `mechanics_freeform` (108 inputs, 1,600 samples) | a time step, the minimizer swapped | 6.27 to 6.49 ms (the port's loop; 1,935 evaluations in 200 steps) | 6.17 to 6.41 ms (`gax::minimize`; 1,905) | 1 | migrated |
 | | a time step, the forces from the energy by the tape | 6.29 to 6.43 ms (stress by hand) | 20.2 to 20.6 ms (`tape::field_gradient` per band of 64 samples) | 3.2× slower | by hand kept; the tape is a test |
 | | the same by sums of terms | | 224.5 ms (`gradient_of_sum`, each sample on jets along its 36 controls; two runs) | 35× slower | no |

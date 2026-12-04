@@ -1,5 +1,5 @@
 //! numga's CGA3D, `x+y+z+w+e-`: the conformal model of space in a diagonal basis, `x, y, z` and
-//! `w` squaring to `+1`, `e` to `−1` (the algebra `geometry_cyclides` declares as the conformal
+//! `w` squaring to `+1`, `e` to `−1` (the algebra `quadrics_cyclides` declares as the conformal
 //! model of the 3-sphere, with the kinds a ray tracer of its quadrics needs: trivectors for the
 //! lines through the point at infinity, numga's `OriginPlane` and `Direction` as parts). Its
 //! conformal basics as numga writes them: the origin, the point at infinity and the plane at

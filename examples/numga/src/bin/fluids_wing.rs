@@ -1,4 +1,4 @@
-//! numga's `mechanics/wing`: potential flow past a wing, a velocity whose geometric derivative
+//! numga's `fluids/wing`: potential flow past a wing, a velocity whose geometric derivative
 //! vanishes (VGA2D).
 //!
 //! The velocity is a vector field. Its geometric derivative, `Σ e_i gradient(e_i)` over the

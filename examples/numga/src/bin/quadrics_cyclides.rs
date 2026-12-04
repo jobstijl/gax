@@ -1,4 +1,4 @@
-//! numga's `geometry/cyclides`: ray tracing Dupin cyclides on the 3-sphere, in its conformal
+//! numga's `quadrics/cyclides`: ray tracing Dupin cyclides on the 3-sphere, in its conformal
 //! model. A point of S³ is a unit vector `p` of R⁴, carried as the null vector `p + e` of the
 //! algebra R(4,1) with `x, y, z, w` squaring to 1 and `e` to -1; spheres are vectors, points
 //! their duals, and a quadric is a linear map from a point to its polar sphere.

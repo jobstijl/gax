@@ -454,7 +454,7 @@ let back: Plane<(Line,), f64> = meet.pinv();
 When the unknown itself has two slots (a dyad, a covariance, a second moment), `lstsq_dyad`
 solves for both of the map's first two slots at once, as numga's `lstsq` does when it unbinds
 two slots, and `of_dyad` binds such a value back in: for `m: K <- (A, B, R…)` the result is the
-least-norm `x: A<(B,)>` with `m.of_dyad(x) ≈ rhs`. The examples `geometry_pose_diffusion`
+least-norm `x: A<(B,)>` with `m.of_dyad(x) ≈ rhs`. The examples `estimation_pose_diffusion`
 (a Lyapunov equation) and `mechanics_inertia` (a second moment from its inertia) use it:
 
 ```rust
@@ -476,7 +476,7 @@ rotors), `form.eigh(Scalar::identity())` is the plain symmetric eigenproblem of 
 of a form in a metric: of the `x` with `form(x, ·) == rhs`, the one smallest in `metric(x, x)`,
 solved mode by mode against the metric with the modes of curvature below `rcond` times the
 largest dropped, so a Gauss–Newton step leaves an unobservable direction alone (example
-`geometry_epipolar`, its baseline's scale).
+`estimation_epipolar`, its baseline's scale).
 The eigenvectors come back as values of the slot kind. For vibration modes of a rigid body
 they are twists, each one a rotation about a point
 (example `rigid_body_modes`):

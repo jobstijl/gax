@@ -3523,7 +3523,7 @@ ADR-068 build on its sizes.*
 
   | class | with jets | by hand | together | largest input count with jets | largest by hand |
   |---|---|---|---|---|---|
-  | 1, one small kind | 24 | 22 | 46 | 6 (`geometry_camera_fit`) | 9 (freeform's `constitutive`) |
+  | 1, one small kind | 24 | 22 | 46 | 6 (`estimation_camera_fit`) | 9 (freeform's `constitutive`) |
   | 2, a sum of local terms | 14 | 15 | 29 | 62 (`mechanics_hanging_chain`) | 10 455 (`surfaces_developability`) |
   | 3, a deep chain of many inputs | 4 | 2 | 6 | 38 (electrostriction, tests) | 38 (the same, at run time), 27 (`mechanics_riccati`, a test) |
   | all | 42 | 39 | 81 | | |
@@ -3540,7 +3540,7 @@ ADR-068 build on its sizes.*
   * *Class 2 by jets* stops at 62 inputs. Every larger one is written by hand:
     `surfaces_developability` (10 455 inputs, per face), `mechanics_shells` (about 1 100,
     edges and hinges), `quantum_superconductivity` (720), `mechanics_elastica` (about 180),
-    `surfaces_koebe` (128 inputs, 122 residuals), `geometry_odometry` (108),
+    `surfaces_koebe` (128 inputs, 122 residuals), `estimation_odometry` (108),
     `mechanics_freeform` (108 inputs over 1 600 samples, each sample on all its controls).
     `electromagnetism_electrostriction/lattice.rs` carries a private `Assembly` that adds
     per-term `jet::hessian`s into a gradient field and a sparse curvature: ADR-067, written
@@ -4074,7 +4074,7 @@ the derivatives ADR-066 put in class 3 and on the ports' own loops and solves.*
     `field::hessian_through(solve)`, and not an entry of the tape.
 
   The other solves inside differentiated functions are of one small kind and stay as they
-  are: `geometry_multiview`'s 4 × 4 quadric solve per landmark (12 inputs; what hurts
+  are: `estimation_multiview`'s 4 × 4 quadric solve per landmark (12 inputs; what hurts
   there is the second-order jet of 169 numbers on a 256 MiB stack, which `tape::hvp`
   removes: twelve sweeps on `Var<Dual<f64, 1>>`), freeform's 4 × 4 moment solve (3
   inputs, by hand), `surfaces_developability`'s 3 × 3 `eigh` per vertex (a sum of local
@@ -4138,9 +4138,9 @@ the derivatives ADR-066 put in class 3 and on the ports' own loops and solves.*
   gradient): the "which sites does the function read" that ADR-067 left to the tape.
 
 * **Sized on the ports: no caller.** Their second derivatives of more than ten inputs are
-  dense (electrostriction through its solve, 38 inputs; `geometry_multiview`, 12 and 18),
+  dense (electrostriction through its solve, 38 inputs; `estimation_multiview`, 12 and 18),
   sums of local terms (`mechanics_hanging_chain`, `surfaces_weighted_dual`'s barrier rows,
-  koebe's `JᵀJ` from a sparse Jacobian: ADR-067) or never formed (`geometry_odometry`
+  koebe's `JᵀJ` from a sparse Jacobian: ADR-067) or never formed (`estimation_odometry`
   solves its pose graph by conjugate gradients on Hessian-vector products, which
   `field::hvp` is). On the chain of 512 sites, taken as if its terms were not at hand:
   three colours of sites, nine sweeps of 61 µs, 0.55 ms, against 103 µs for
