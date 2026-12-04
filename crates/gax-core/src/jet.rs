@@ -247,6 +247,11 @@ impl<T: Real, D: Directions> Div for Jet<T, D> {
 }
 
 impl<T: Coef, D: Directions> Coef for Jet<T, D> {
+    /// A product is `2 N + 1` products of `T` and `N` sums, a sum is `N + 1` sums: by count
+    /// between `1.5 c + 0.5` and `2 c + 1` times a sum, for `T` of cost `c`. Timed, a product
+    /// of `Dual<f64, 6>` takes what its sum does (the parts take the lanes of the machine)
+    /// and one of `Dual<Dual<f64, 3>, 3>` twice its sum.
+    const MUL_COST: u32 = 2 * T::MUL_COST;
     #[inline(always)]
     fn zero() -> Self {
         Self::constant(T::zero())

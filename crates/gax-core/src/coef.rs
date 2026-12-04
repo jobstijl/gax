@@ -19,6 +19,15 @@ impl<X: Copy + Debug + PartialEq + 'static> Elem for X {}
 pub trait Coef:
     Elem + Add<Output = Self> + Sub<Output = Self> + Mul<Output = Self> + Neg<Output = Self>
 {
+    /// What a multiplication of this type costs, in additions of it, roughly: 1 for `f32`,
+    /// `f64` and their SIMD lanes, more for a type whose product is several products of its
+    /// parts (`Dual`, `Complex`) or exact arithmetic (`Fp`). A generated product that has a
+    /// scheme of fewer multiplications (the statement `schemes;` of `algebra!`, an
+    /// experiment: docs/design.md, ADR-065) takes it for the types whose cost is 3 or more:
+    /// `Complex<f64>`, `Fp` and jets of jets, not `Dual<f64, N>`, as timed.
+    /// The scheme pays for each multiplication with sums, so leave this at 1 for a type whose
+    /// sums are not cheap or make its values larger (the tracer's symbolic coefficients).
+    const MUL_COST: u32 = 1;
     /// The additive identity.
     fn zero() -> Self;
     /// The multiplicative identity.

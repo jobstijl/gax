@@ -49,6 +49,9 @@ pub struct Stats {
     /// The geometric products that go through the matrix representation (`matrix products;`,
     /// ADR-062): `(left, right)`.
     pub matrix_products: Vec<(String, String)>,
+    /// The kinds whose geometric product with itself has a scheme of fewer multiplications
+    /// for the coefficient types it is for (`schemes;`, ADR-065).
+    pub schemes: Vec<String>,
     /// Every generated unary impl: `(op, kind, output)`.
     pub unary: Vec<(UnOp, String, String)>,
     /// Every sandwich kernel.

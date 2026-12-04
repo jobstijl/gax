@@ -14,6 +14,7 @@ where `mul_add` is used. Instead, each of them has a computed error bound.
 |---|---|---|
 | 1 | the products as the tables give them (ADR-006) | each output is a sum of products; forward error `≤ γₙ Σ|terms|` (standard running-error analysis) |
 | 1, in matrices | a geometric product as a product of matrices, where an algebra declares `matrix products;` (ADR-062) | the same polynomial as tier 1 (proved when it is generated); each coefficient within `K u ‖a‖₁ ‖b‖₁` of it, a bound on the whole product and not per coefficient (see "Products in matrices") |
+| 1, by a scheme | the product of two quaternions or dual quaternions in fewer multiplications, where an algebra declares `schemes;`, for the coefficient types whose multiplication is dear; never for `f32`, `f64` or their lanes (ADR-065) | the same polynomial as tier 1 (proved when it is generated); error within the bound of its own straight-line program, 12 to 14 times the table's, on the whole product and not per coefficient (see "Products by a scheme") |
 | 2 | fused sandwiches, their matrices, prepared maps (ADR-011) | the same polynomial as tier 1 (proved); error within the bound of its own straight-line program |
 | 2, `Unit` | kernels reduced modulo `u ~u = 1`, made homogeneous again | equal to the plain sandwich for a unit `u`; for a drifted `u`, equal up to a uniform scale (see "Drift") |
 | 3 | user kernels traced in `build.rs` (ADR-010) | as tier 2, for the program the tracer emitted |
@@ -80,6 +81,35 @@ them, with a factor of two that the way back divides out again.
 * **Lanes and `Strict`.** The matrix product multiplies and adds in one fixed order and fuses
   nothing: the bits are the same on a scalar and in every lane, with and without
   `deterministic`, and `Strict<T>` has the bits of `T` (tested on every SIMD level).
+
+**Products by a scheme** (`schemes;`, ADR-065, an experiment; no standard algebra declares
+it). The product of two quaternions in 8 multiplications instead of 16, of two dual
+quaternions in 24 instead of 48, and under `schemes always;` of two complex numbers in 3
+instead of 4. Each product of a scheme is of sums of coefficients, and each result a signed
+sum of those products (the quaternions' also halve one sum, exactly).
+
+* **The bound** is `Program::error_bound` of the scheme's program, as for a fused kernel.
+  For coefficients of magnitude at most one, in units of `u`: 25 against the table's 4 for
+  the complex numbers, 162 against 12 for the quaternions, 372 against 32 for the dual
+  quaternions.
+* **What differs in kind,** as for the matrices: the table's bound is on the terms of one
+  coefficient, a scheme's on the whole product. `(a₀ + a₁)(b₀ + b₁) − a₀ b₀ − a₁ b₁` is
+  `a₀ b₁ + a₁ b₀` with the rounding of `a₀ b₀` and `a₁ b₁` in it: a small coefficient beside
+  large ones has the absolute error of the large ones (the bivector part of a rotor near the
+  identity), and a coefficient whose terms are all zero is rounding noise.
+* **Measured** (`tests/schemes.rs`, `rounding_within_the_bounds`: 20 000 random products
+  with coefficients in `[-1, 1)`, in `f32` against the product in `f64`): no coefficient of
+  either path is outside its bound; the largest errors are 6.5 `u` against the table's 1.9
+  for the complex numbers, 7.8 against 3.5 for the quaternions and 8.6 against 5.9 for the
+  dual quaternions.
+* **Who takes it.** Under `schemes;` only the coefficient types whose `Coef::MUL_COST` is 3
+  or more: `Complex<f64>`, `Fp` and jets of jets among the library's, where it is faster
+  (performance.md, "Fewer multiplications"). `f32`, `f64`, their SIMD lanes, `Strict` of
+  them and `Dual<f64, N>` compile the table (its bits, tested for `f32` and `f64`). In `Fp` and in the
+  tracer's symbols nothing rounds, and the two paths are equal.
+* **Lanes and `Strict`.** A scheme is plain products and sums, nothing in it is fused: under
+  `schemes always;` the bits are the same on a scalar and in every lane, and `Strict<T>` has
+  the bits of `T` (tested).
 
 ## Drift
 

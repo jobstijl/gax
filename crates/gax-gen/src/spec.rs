@@ -102,6 +102,23 @@ pub struct AlgebraSpec {
     /// `matrix products;`: which geometric products go through the matrix representation
     /// (ADR-062).
     pub matrix_products: MatrixProducts,
+    /// `schemes;`: which coefficient types take a scheme of fewer multiplications for the
+    /// products that have one (ADR-065).
+    pub schemes: Schemes,
+}
+
+/// Which coefficient types take a scheme of fewer multiplications, for the products of an
+/// algebra that have one (ADR-065, `crate::schemes`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Schemes {
+    /// None: every product is its table of terms.
+    #[default]
+    Off,
+    /// `schemes;`: the types whose multiplication is dear (`Coef::MUL_COST`), for the
+    /// quaternions and the dual quaternions.
+    ByCost,
+    /// `schemes always;`: every type. For the tests and for the benchmark.
+    Always,
 }
 
 /// Which geometric products of an algebra go through its matrix representation (ADR-062).
@@ -293,6 +310,7 @@ impl AlgebraSpec {
         let mut no_multivector = false;
         let mut matrix_inverse = false;
         let mut matrix_products = MatrixProducts::Off;
+        let mut schemes = Schemes::Off;
         while let Some(tok) = p.next() {
             let Tok::Ident(word) = tok else {
                 return Err(AlgebraError(format!(
@@ -431,6 +449,15 @@ impl AlgebraSpec {
                             )));
                         }
                     }
+                    p.expect_punct(';')?;
+                }
+                // `schemes;`, `schemes always;`: products of fewer multiplications (ADR-065).
+                "schemes" => {
+                    schemes = if p.eat_ident("always") {
+                        Schemes::Always
+                    } else {
+                        Schemes::ByCost
+                    };
                     p.expect_punct(';')?;
                 }
                 other => return Err(AlgebraError(format!("unknown declaration `{other}`"))),
@@ -573,6 +600,7 @@ impl AlgebraSpec {
             aliases,
             matrix_inverse,
             matrix_products,
+            schemes,
         })
     }
 
@@ -682,6 +710,13 @@ mod tests {
         assert!(both.matrix_inverse && both.matrix_products == MatrixProducts::Always);
         assert!(parse("matrix exponential;").is_err());
         assert!(parse("matrix products sometimes;").is_err());
+        assert_eq!(plain.schemes, Schemes::Off);
+        assert_eq!(parse("schemes;").expect("parse").schemes, Schemes::ByCost);
+        assert_eq!(
+            parse("schemes always;").expect("parse").schemes,
+            Schemes::Always
+        );
+        assert!(parse("schemes never;").is_err());
     }
 
     /// A `part` is never chosen as a result type, even where it is the smallest kind that fits.

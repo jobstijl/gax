@@ -775,6 +775,15 @@ gax::algebra! {
   then a sum over the whole matrix, so one that the table of terms leaves exactly zero comes
   out as rounding noise ([numerics.md](numerics.md)). It needs the metric that
   `matrix inverse;` needs (section 6), and no standard algebra declares it.
+* **Fewer multiplications for dear coefficients** (an experiment). With the statement
+  `schemes;` the product of a kind that is the quaternions or the dual quaternions (a rotor
+  of 3D, a motor of PGA3D, under any names and order of blades) takes 8 multiplications
+  instead of 16, or 24 instead of 48, for the coefficient types whose multiplication costs
+  several additions: `Complex<f64>`, jets of jets, `Fp`. For those it is 1.1 to 1.8 times
+  faster. `f32`, `f64`, their lanes and `Dual<f64, N>` keep the table of terms, bit for bit:
+  for them the scheme is slower. The price is in the rounding: the results of a scheme are
+  differences of larger numbers, with error bounds 12 to 14 times the table's
+  ([numerics.md](numerics.md)). No standard algebra declares it (ADR-065).
 * **Above 9 dimensions** declare the grades you compute with, and `no Multivector;`:
 
   ```rust,ignore

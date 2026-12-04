@@ -198,6 +198,8 @@ impl<T: Real> Neg for Complex<T> {
 }
 
 impl<T: Real> Coef for Complex<T> {
+    /// A product is four products of `T` and two sums; a sum is two sums.
+    const MUL_COST: u32 = 2 * T::MUL_COST + 1;
     #[inline(always)]
     fn zero() -> Self {
         Complex::real(T::zero())

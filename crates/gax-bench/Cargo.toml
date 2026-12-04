@@ -21,6 +21,8 @@ gax = { path = "../gax", features = ["trace"] }
 [dev-dependencies]
 criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
 rand = "0.9"
+# benches/schemes.rs: the generator's programs of a product, run on its own polynomials.
+gax-gen = { workspace = true }
 
 [[bench]]
 name = "transform"
@@ -44,6 +46,10 @@ harness = false
 
 [[bench]]
 name = "products"
+harness = false
+
+[[bench]]
+name = "schemes"
 harness = false
 
 [lints]

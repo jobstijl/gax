@@ -837,3 +837,109 @@ The standard algebras' dense kinds, on their null bases:
   orthonormal cousins do. No standard algebra declares the statement: the gain is real, and
   so is the change in rounding ([numerics.md](numerics.md), "Products in matrices"), where a
   coefficient that the table leaves exactly zero becomes rounding noise.
+
+## Fewer multiplications (Phase 14, ADR-065)
+
+`benches/schemes.rs`: the product of two complex numbers, two quaternions and two dual
+quaternions (the even parts of R(2,0), of R(3,0) and of PGA3D) as their tables of terms
+against schemes of fewer multiplications (`schemes always;`), over six coefficient types and
+over the generator's own polynomials. Each algebra is declared twice, so both run in one
+binary, in turn. Hypothesis H5 (design.md).
+
+Ryzen 7 5800X, rustc 1.99.0, `-C target-cpu=native`, one thread. Three repeats of the whole
+bench, each started with the 1-minute load below 1.5 (1.2 to 1.5 at their starts and 1.2 to
+1.7 at their ends; a desktop session, otherwise idle). The mean of the three with their
+range, and the table's time over the scheme's per repeat: above one the scheme is faster.
+"The same as three calls" is a dual quaternion kept as two quaternions, its product three
+calls of the quaternions' product (not inlined), by the table and by the scheme.
+
+| coefficients | product | table | scheme | table / scheme |
+|---|---|---|---|---|
+| `f64` | complex numbers, 3 for 4 | 0.867 ns (0.859 to 0.875 ns) | 1.14 ns (1.12 to 1.17 ns) | 0.76 (0.75 to 0.77) |
+| `f64` | quaternions, 8 for 16 | 3.45 ns (3.43 to 3.47 ns) | 6.86 ns (5.85 to 7.8 ns) | 0.51 (0.44 to 0.59) |
+| `f64` | dual quaternions, 24 for 48 | 10.5 ns (9.51 to 12.4 ns) | 11.4 ns (11.4 to 11.5 ns) | 0.92 (0.84 to 1.08) |
+| `f64` | the same as three calls | 11.9 ns (11.8 to 11.9 ns) | 13.8 ns (13.7 to 14 ns) | 0.86 (0.85 to 0.86) |
+| `f32` | complex numbers, 3 for 4 | 0.841 ns (0.839 to 0.843 ns) | 0.955 ns (0.954 to 0.956 ns) | 0.88 (0.88 to 0.88) |
+| `f32` | quaternions, 8 for 16 | 1.95 ns (1.94 to 1.97 ns) | 8.51 ns (8.48 to 8.57 ns) | 0.23 (0.23 to 0.23) |
+| `f32` | dual quaternions, 24 for 48 | 5.24 ns (5.19 to 5.28 ns) | 12.1 ns (12.1 to 12.2 ns) | 0.43 (0.43 to 0.44) |
+| `f32` | the same as three calls | 8.03 ns (7.96 to 8.07 ns) | 15.1 ns (14.4 to 15.6 ns) | 0.53 (0.51 to 0.56) |
+| `Dual<f64, 6>` | complex numbers, 3 for 4 | 10.9 ns (10.8 to 11 ns) | 11.6 ns (11.5 to 11.6 ns) | 0.94 (0.93 to 0.95) |
+| `Dual<f64, 6>` | quaternions, 8 for 16 | 24.8 ns (24.7 to 25 ns) | 30.2 ns (29.9 to 30.5 ns) | 0.82 (0.81 to 0.83) |
+| `Dual<f64, 6>` | dual quaternions, 24 for 48 | 71.7 ns (65.7 to 82.1 ns) | 66.7 ns (62.7 to 69.5 ns) | 1.08 (0.95 to 1.21) |
+| `Dual<f64, 6>` | the same as three calls | 86.1 ns (80.6 to 96.7 ns) | 97.7 ns (91.1 to 109 ns) | 0.88 (0.87 to 0.89) |
+| `Dual<Dual<f64, 3>, 3>` | complex numbers, 3 for 4 | 20.5 ns (20.4 to 20.7 ns) | 27.5 ns (27.1 to 27.8 ns) | 0.75 (0.74 to 0.76) |
+| `Dual<Dual<f64, 3>, 3>` | quaternions, 8 for 16 | 148 ns (145 to 150 ns) | 80.8 ns (80.6 to 80.9 ns) | 1.84 (1.79 to 1.87) |
+| `Dual<Dual<f64, 3>, 3>` | dual quaternions, 24 for 48 | 408 ns (407 to 409 ns) | 285 ns (282 to 287 ns) | 1.43 (1.43 to 1.44) |
+| `Dual<Dual<f64, 3>, 3>` | the same as three calls | 373 ns (367 to 383 ns) | 251 ns (247 to 257 ns) | 1.49 (1.44 to 1.55) |
+| `Complex<f64>` | complex numbers, 3 for 4 | 3.57 ns (2.97 to 3.89 ns) | 2.55 ns (2.31 to 2.69 ns) | 1.39 (1.29 to 1.45) |
+| `Complex<f64>` | quaternions, 8 for 16 | 13.2 ns (13 to 13.3 ns) | 9.45 ns (9.42 to 9.48 ns) | 1.40 (1.38 to 1.41) |
+| `Complex<f64>` | dual quaternions, 24 for 48 | 27.5 ns (27.2 to 27.6 ns) | 21 ns (20.7 to 21.2 ns) | 1.31 (1.30 to 1.32) |
+| `Complex<f64>` | the same as three calls | 32.8 ns (32.7 to 32.9 ns) | 28.7 ns (28.5 to 28.9 ns) | 1.14 (1.13 to 1.15) |
+| `Fp` | complex numbers, 3 for 4 | 7.91 ns (7.91 to 7.91 ns) | 4.74 ns (4.73 to 4.76 ns) | 1.67 (1.66 to 1.67) |
+| `Fp` | quaternions, 8 for 16 | 17.2 ns (17.1 to 17.2 ns) | 16.3 ns (15.9 to 17.1 ns) | 1.05 (1.00 to 1.08) |
+| `Fp` | dual quaternions, 24 for 48 | 49.9 ns (47.3 to 51.3 ns) | 39.4 ns (39.3 to 39.5 ns) | 1.27 (1.20 to 1.30) |
+| `Fp` | the same as three calls | 55.4 ns (55.3 to 55.4 ns) | 49.2 ns (49.2 to 49.3 ns) | 1.12 (1.12 to 1.13) |
+
+What one sum and one product of a coefficient type take (with the cost of passing the values
+in and out, about 0.6 ns, which is all the first two rows show):
+
+| one operation | sum | product |
+|---|---|---|
+| `f64` | 0.623 ns (0.62 to 0.628 ns) | 0.624 ns (0.62 to 0.629 ns) |
+| `f32` | 0.619 ns (0.619 to 0.619 ns) | 0.619 ns (0.619 to 0.619 ns) |
+| `Dual<f64, 6>` | 2.03 ns (2.02 to 2.05 ns) | 2.04 ns (2.02 to 2.05 ns) |
+| `Dual<Dual<f64, 3>, 3>` | 4.86 ns (4.58 to 5.02 ns) | 8.8 ns (8.76 to 8.89 ns) |
+| `Complex<f64>` | 0.623 ns (0.621 to 0.626 ns) | 0.643 ns (0.64 to 0.644 ns) |
+| `Fp` | 0.629 ns (0.627 to 0.632 ns) | 1.25 ns (1.24 to 1.25 ns) |
+
+Polynomials are not a coefficient type of the generated code: the two programs the generator
+would emit are run by a small interpreter on `gax_gen::poly::Poly`.
+
+| polynomials | product | table | scheme | table / scheme |
+|---|---|---|---|---|
+| ten terms in three shared variables | complex numbers, 3 for 4 | 40.5 µs (40.5 to 40.5 µs) | 36.2 µs (36.1 to 36.4 µs) | 1.12 (1.11 to 1.12) |
+| ten terms in three shared variables | quaternions, 8 for 16 | 165 µs (164 to 166 µs) | 114 µs (114 to 115 µs) | 1.45 (1.44 to 1.45) |
+| ten terms in three shared variables | dual quaternions, 24 for 48 | 503 µs (501 to 504 µs) | 352 µs (349 to 355 µs) | 1.43 (1.42 to 1.44) |
+| a variable per coefficient | complex numbers, 3 for 4 | 587 ns (586 to 590 ns) | 1.03 µs (1.01 to 1.06 µs) | 0.57 (0.55 to 0.58) |
+| a variable per coefficient | quaternions, 8 for 16 | 3.32 µs (3.31 to 3.34 µs) | 8.77 µs (8.72 to 8.87 µs) | 0.38 (0.37 to 0.38) |
+| a variable per coefficient | dual quaternions, 24 for 48 | 12.1 µs (11.9 to 12.3 µs) | 29.7 µs (29.5 to 29.8 µs) | 0.41 (0.40 to 0.41) |
+
+Rounding in `f32`, on 20 000 random products with coefficients in `[-1, 1)`, against the same
+product in `f64`; the bound is `Program::error_bound` of the program for coefficients of
+magnitude at most one (`tests/schemes.rs`, `rounding_within_the_bounds`):
+
+| product | bound of the table | bound of the scheme | largest error, table | largest error, scheme |
+|---|---|---|---|---|
+| complex numbers | 4 u | 25 u | 1.89 u | 6.48 u |
+| quaternions | 12 u | 162 u | 3.49 u | 7.77 u |
+| dual quaternions | 32 u | 372 u | 5.87 u | 8.62 u |
+
+* **`f32` and `f64` lose,** as H5 says: 0.23 to 0.92 of the table's speed. Their product
+  costs what their sum does, the table's terms vectorize, and a scheme has more operations.
+* **`Dual<f64, 6>` does not gain** (0.82 to 1.08). By count its product is 19 operations
+  against 7 for a sum, but its seven parts take the lanes of the machine and one product
+  takes what one sum does.
+* **`Complex<f64>`, the jets of jets and `Fp` gain** on the quaternions and the dual
+  quaternions: 1.40 and 1.31, 1.84 and 1.43, 1.05 and 1.27. The jets of jets are the
+  second-order jets of the numga ports (16 numbers, 82 operations for a product against 16
+  for a sum).
+* **Karatsuba's 3 for 4 follows no cost**: a gain on `Complex<f64>` (1.39) and `Fp` (1.67),
+  a loss on the jet of jets (0.75), whose product is the dearest. Under `schemes;` no type
+  takes it.
+* **Polynomials gain where sums do not grow them** (every coefficient in the same few
+  variables: 1.12 to 1.45) and lose where they do (a variable per coefficient, as in a
+  traced kernel: 0.38 to 0.57). The tracer's `Sym` keeps the table.
+* **One function or three calls.** The dual quaternions' scheme is three products of
+  quaternions. Emitted as one function of 24 products, it took 707 ns on the jets of jets,
+  2.5 times its 285 ns as three calls; on `Dual<f64, 6>` three calls took 114 ns, 1.7 times
+  the 66.7 ns of one function, and on `Fp` 51 ns against 39 (single passes of earlier
+  builds of the bench against the table above). The generated code calls for a coefficient
+  type of more than 64 bytes and inlines for a smaller one. The table's own 48 terms on the
+  jets of jets are faster as three calls of 16 terms too (373 ns against 408).
+* **Between builds** of the bench single rows moved more than between repeats: the
+  quaternions' table on the jets of jets took 96 to 110 ns in three earlier builds and 148 ns
+  in this one (its scheme 80 to 84 ns in all four), so that ratio is 1.1 to 1.8.
+* **Not adopted.** Where a scheme is faster, the bound on its rounding is 12 to 14 times the
+  table's (6 for Karatsuba's), the errors seen 1.5 to 3.4 times, and a coefficient that the
+  table leaves exactly zero is rounding noise ([numerics.md](numerics.md), "Products by a
+  scheme"). `schemes;` is a statement for who needs it; no standard algebra declares it.

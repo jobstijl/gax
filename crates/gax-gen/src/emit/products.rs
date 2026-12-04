@@ -286,9 +286,22 @@ impl Emitter<'_> {
             "        if const {{ <S1 as Slots>::SIZE * <S2 as Slots>::SIZE > 1 && {} * <S1 as Slots>::SIZE * <S2 as Slots>::SIZE > gx::slots::SLOT_UNROLL_MAX }} {{\n            return gx::__private::by_entries(&self, &rhs, |x, y| {tr}::{m}(x, y));\n        }}\n",
             table.len()
         );
+        // `schemes;`: for the coefficient types whose multiplication is dear, a scheme of
+        // fewer multiplications where the product has one (ADR-065). Its function goes before
+        // the impl, and the impl's body opens with the choice.
+        let scheme = if op == BinOp::Gp {
+            crate::schemes::product(self.spec, a, b, &out, &table)
+        } else {
+            None
+        };
+        let scheme = scheme.map_or_else(String::new, |(function, opening)| {
+            body.push_str(&function);
+            self.stats.schemes.push(a.name.clone());
+            opening
+        });
         let _ = write!(
             body,
-            "impl<S1: Slots, S2: Slots, T: Coef, OA: gx::Orientation, OB: gx::Orientation> {tr}<{bn}<S2, T, OB>> for {an}<S1, T, OA> {{\n    type Output = {on}<Cat<S1, S2>, T, {oo}>;\n    {inline}\n    fn {m}(self, rhs: {bn}<S2, T, OB>) -> {on}<Cat<S1, S2>, T, {oo}> {{\n{by_entries}        let a = self.c.map(SlotArr::<S1, T>);\n        let b = rhs.c.map(SlotArr::<S2, T>);\n{ops}        {on} {{\n            o: core::marker::PhantomData,\n            c: [\n"
+            "impl<S1: Slots, S2: Slots, T: Coef, OA: gx::Orientation, OB: gx::Orientation> {tr}<{bn}<S2, T, OB>> for {an}<S1, T, OA> {{\n    type Output = {on}<Cat<S1, S2>, T, {oo}>;\n    {inline}\n    fn {m}(self, rhs: {bn}<S2, T, OB>) -> {on}<Cat<S1, S2>, T, {oo}> {{\n{scheme}{by_entries}        let a = self.c.map(SlotArr::<S1, T>);\n        let b = rhs.c.map(SlotArr::<S2, T>);\n{ops}        {on} {{\n            o: core::marker::PhantomData,\n            c: [\n"
         );
         for e in exprs {
             let _ = writeln!(body, "                {e},");

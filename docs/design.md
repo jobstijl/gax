@@ -3412,6 +3412,100 @@ closing section, `gax-gen/src/bounds.rs`. No kernel is changed by it.*
   flattening is not defined on a class of polynomials without choosing a representative, and
   minimizing it over the ideal is a problem of its own.
 
+## ADR-065: Schemes of fewer multiplications, by coefficient type
+*Status: built as an experiment, opt-in (Phase 14, WP7): the statement `schemes;`. No standard
+algebra declares it and none should: where a scheme is faster it pays in rounding (below).*
+
+* **The question.** Some products have known schemes with fewer multiplications than their
+  table has terms: two complex numbers in 3 instead of 4 (Karatsuba), two quaternions in 8
+  instead of 16, two dual quaternions (PGA3D's `Motor * Motor`) in 24 instead of 48, as three
+  products of quaternions. Each multiplication saved costs several sums, and the results are
+  differences of larger numbers. In `f32` and `f64` a product costs what a sum does, so
+  nothing is saved. A jet, a complex number, a residue modulo `p` or a polynomial multiplies
+  at the price of several sums. Hypothesis H5: the schemes lose on the first and win on the
+  second.
+* **Where a scheme enters:** as a candidate of its own in the emission of products
+  (`gax-gen/src/schemes.rs`, called from `emit/products.rs`), not as a candidate of
+  `cse::compile_best`. The binary products are not programs of the simplifier: they are
+  written from the table, generic over the slots of maps. And `compile_best` ranks candidates
+  by operations and rounding, for one unnamed coefficient type: by both a scheme is the worse
+  program. Which is better depends on the coefficient type, which is known only where the
+  product is compiled.
+* **A kind is recognized by its table alone** (`schemes::find`), whatever its blades are
+  called, however they are ordered and oriented: the coefficient that multiplies as one, the
+  squares of the others, and for the dual quaternions a null coefficient that commutes with a
+  quaternion algebra among the rest. The even parts of R(2,0), of R(1,1) (the double
+  numbers, whose unit squares to `+1`: Karatsuba's scheme all the same) and of R(3,0), and
+  PGA3D's motors are found; the 2 × 2 real matrices, vectors and the dual numbers are not.
+* **Verified exactly, twice.** Every time code is generated, the scheme's program is expanded
+  into polynomials over the rationals and compared with the table's: a frame that does not
+  give the table exactly is not a scheme (that is how the signs of a frame are found). And
+  the compiled code is compared with the table's at random points of `ℤ/p` and on small
+  integers in `f32` and `f64`, where nothing rounds (`tests/schemes.rs`: six kinds, each of
+  the three algebras in two orders and orientations).
+* **Chosen per coefficient type.** `Coef::MUL_COST` (an associated constant, 1 by default) is
+  what a multiplication costs in additions, roughly: `2 c` for a jet over a type of cost
+  `c`, `2 c + 1` for `Complex`, 3 for `Fp`, `c` for `Strict`, and 1 for the tracer's `Sym`
+  (a sum of two symbols is as large as both). Under `schemes;` the impl of `Gp` of a kind
+  that is the quaternions or the dual quaternions opens with
+  `if const { <T as Coef>::MUL_COST >= 3 }` and returns the scheme's result there; for every
+  other type the branch is not compiled and the product is the table's, bit for bit
+  (tested for `f32` and `f64`). `schemes always;` takes the scheme for every type and for
+  the complex numbers too: for the tests and for the benchmark. Without a statement the
+  generated module is what it was (`gax-regen --check`; `gax-gen/tests/schemes.rs` checks
+  that the statement only adds lines).
+* **What is emitted:** per kind a function `{kind}_{kind}_by_scheme` on arrays of
+  coefficients, of plain products and sums (nothing fused, so the bits are the same in every
+  lane and with `Strict`, tested), called through `by_entries` as the large tables are: once
+  for values, once per pair of slot entries for maps. The dual quaternions' scheme is three
+  uses of a function of Hamilton's product in 8 multiplications. For a coefficient type of
+  more than 64 bytes those are calls, for a smaller one they are inlined: as one function of
+  24 products a jet of jets of 16 numbers ran 2.5 times slower than as three calls (707 ns
+  against 285), and a jet of 7 numbers 1.7 times faster (66 ns against 114). The table's own
+  48 terms show the same on the large type, less (408 ns as one function, 373 as three calls
+  of 16 terms); that is not changed here.
+* **Measured** (performance.md, "Fewer multiplications"; the table's time over the
+  scheme's, three repeats). `f64`: 0.76, 0.51 and 0.92 for the complex numbers, the
+  quaternions and the dual quaternions; `f32`: 0.88, 0.23, 0.43. `Dual<f64, 6>`: 0.94, 0.82,
+  1.08: its product vectorizes and takes what its sum does. `Complex<f64>`: 1.39, 1.40,
+  1.31. `Dual<Dual<f64, 3>, 3>`, the second-order jets of the numga ports: 0.75, 1.84,
+  1.43. `Fp`: 1.67, 1.05, 1.27. The generator's own polynomials: 1.12, 1.45, 1.43 where
+  every coefficient is a polynomial of ten terms in the same variables, and 0.57, 0.38, 0.41
+  where every coefficient is a variable of its own, as in tracing: there the sums of a
+  scheme are what grows.
+* **The rule of `schemes;`** follows the timings, not a model: the quaternions' and the dual
+  quaternions' schemes for the types of cost 3 or more, which are `Complex<f64>`, `Fp` and
+  the jets of jets among those timed, and not `Dual<f64, N>` (cost 2). Karatsuba's scheme
+  is under `schemes always;` only: it gains on `Complex<f64>` and `Fp` and loses on the
+  jet of jets, whose multiplication is the dearest, so no cost separates its gains from its
+  losses. A single number per type is a crude predictor; the benchmark is the evidence.
+* **Rounding** (numerics.md, "Products by a scheme"). The bounds of the generator's programs
+  (`Program::error_bound`, coefficients of magnitude at most one, in units of the roundoff
+  `u`): 4 for the table and 25 for the scheme of the complex numbers, 12 and 162 for the
+  quaternions, 32 and 372 for the dual quaternions. Seen on 20 000 random products in `f32`
+  against `f64`: 1.9 and 6.5, 3.5 and 7.8, 5.9 and 8.6, all within their bounds
+  (`rounding_within_the_bounds`). And the bound changes in kind, as with the matrices of
+  ADR-062: a coefficient of the table is a sum of its own terms; a coefficient of a scheme
+  is a difference of products of sums of all the coefficients, so a small coefficient beside
+  large ones loses its relative accuracy, and one that the table leaves exactly zero is
+  rounding noise.
+* **Verdict: adopted nowhere.** For `f32` and `f64` the schemes are slower. For jets and
+  `Complex<f64>` they are 1.3 to 1.8 times faster on one product and the bound on its
+  rounding is 12 times larger: the speed supports it, the error bound does not. `Fp` and
+  the polynomials do not round, but `Fp` is the type of the exact tests, where speed is not
+  the question, and a traced kernel's symbols lose. H5 is confirmed for `f32` and `f64` and
+  holds for some of the dear types only. The statement stays for who has such a product in
+  an inner loop over such a type and can pay the rounding.
+* **Considered.** A halving on `Coef`: the quaternions' scheme halves one sum, written
+  `x * T::from_ratio(1, 2)`, which for a jet is a whole product by a constant; a method that
+  halves the parts would save one product of nine, not built. (`Fp::from_ratio` inverted
+  its denominator by 120 multiplications each time: a power of two is now `2⁶¹⁻ᵏ` and folds.)
+  Splitting the large tables themselves into calls for large coefficient types, as measured
+  above: it would change the standard algebras' code, not done without a decision.
+  Schemes for the sandwiches: what the fused kernels could save is what ADR-064 bounds. Fast
+  products of the matrices of ADR-062 (Strassen): the same trade at `N ≤ 16`, where the
+  additions dominate in floating point.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
@@ -3437,4 +3531,4 @@ their conditions are in performance.md, "High dimensions (Phase 14)".
 | H2 | Algebras of 10D to 16D that declare few grades generate, compile and pass their laws within the memory cap, in a CI time like the 9D tests' | **confirmed** | ADR-060. R(10,0), Cl(9,1) on a null basis, Cl(10,1), Cl(11,3), R(16,0): generated in 0.2 to 1.1 s and at most 0.4 GB, built and tested in 4 to 6 s and at most 1.2 GB each in debug (a dense 9D algebra: minutes, 2.5 to 4.5 GB), laws L and S over `Fp` and so(n)'s bracket laws pass, on half a test thread's stack. CI's job for the algebras of 7D and up took 6 min 38 s with the five new test files (7 min 58 s on `main` a month before, without them: the runners differ by more than the tests add) |
 | H3 | An LU inverse in the minimal matrix representation: CSTA `Multivector` from 15 µs to under 1 µs, CSTA `Even` and CGA3D `Multivector` under 0.5 µs, no less accurate than Shirokov with Newton–Schulz | **confirmed** | ADR-061, the statement `matrix inverse;`, which CGA3D and CSTA declare since the gate (approved 2026-12-03). CSTA `Multivector` 14.6 µs → 282 ns, CSTA `Even` 2.65 µs → 121 ns, CGA3D `Multivector` 2.31 µs → 128 ns in `f64` (three repeats within 4 %), `f32` faster still, `try_inverse` 209 to 599 ns. More accurate, not less: the error is 2 to 5 `ε` times the condition up to 10¹⁴, where Shirokov's has no correct digit from a condition of 10⁴; equal residuals on random values. The even parts of R(7,0) and R(8,0): 87 and 254 times faster (performance.md, "The inverse in matrices") |
 | H4 | Opt-in matrix products: 9D `Even * Even` from 43 µs to under 5 µs; a loss below about 6D | **the gain confirmed; the crossover is lower, near 4D to 5D** | ADR-062, the statement `matrix products;` (no standard algebra declares it). The even part of R(9,0): 41.2 µs → 1.16 µs in `f64` (35 times), 43.1 µs → 1.03 µs in `f32`; the whole of R(9,0) 166 µs → 4.3 µs. Not a loss below 6D: the matrices win from about 256 terms, 1.3 to 1.4 times for the even part of 5D and the whole of 4D, 4.7 for the whole of 5D, 7 for the even part of 6D, and lose only for the even part of 4D (64 terms, 0.69). Rounding changes in kind (a bound on the whole product, exact zeros become noise: numerics.md). CGA3D's and CSTA's dense products would gain 5 to 15 times; left off, the owner's call (performance.md, "Products in matrices") |
-| H5 | Schemes with fewer multiplications lose on `f32` and `f64` and win on expensive coefficient types | open | WP7 |
+| H5 | Schemes with fewer multiplications lose on `f32` and `f64` and win on expensive coefficient types | **the loss confirmed; a win on some of the expensive types only** | ADR-065, the statement `schemes;` (an experiment; no standard algebra declares it). The table's time over the scheme's, for the complex numbers (3 multiplications for 4), the quaternions (8 for 16) and the dual quaternions (24 for 48): `f64` 0.76, 0.51, 0.92; `f32` 0.88, 0.23, 0.43; `Dual<f64, 6>` 0.94, 0.82, 1.08 (its product vectorizes and takes what its sum does); `Complex<f64>` 1.39, 1.40, 1.31; `Dual<Dual<f64, 3>, 3>` 0.75, 1.84, 1.43; `Fp` 1.67, 1.05, 1.27; polynomials 1.12, 1.45, 1.43 where the coefficients share their variables and 0.57, 0.38, 0.41 where each is a variable of its own. The rounding bounds are 6 to 14 times the tables' (errors seen in `f32`: 1.5 to 3.4 times), and exact zeros become noise. Adopted nowhere: where the speed supports it the error bound does not (performance.md, "Fewer multiplications") |

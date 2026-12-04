@@ -21,6 +21,7 @@ pub mod modp;
 pub mod par;
 pub mod poly;
 pub mod representation;
+pub mod schemes;
 pub mod slp;
 pub mod spec;
 pub mod split;

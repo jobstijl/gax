@@ -360,6 +360,7 @@ version = "0.1.0"
 dependencies = [
  "criterion",
  "gax",
+ "gax-gen",
  "geometric_algebra",
  "glam 0.30.10",
  "nalgebra",

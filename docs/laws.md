@@ -242,6 +242,16 @@ pairs planes with points non-degenerately, and the adjugate is the transpose the
   entry by entry of their open slots; within the rounding bound of
   [numerics.md](numerics.md) on random values; bit for bit in every lane and with `Strict`
   coefficients; and traced on `Sym`.
+* **A product by a scheme of fewer multiplications** (`schemes;`, ADR-065) is the table's
+  product. The generator expands the scheme's program into polynomials and takes it only if
+  they are the table's (`gax_gen::schemes`, whose tests cover the complex and the double
+  numbers, the quaternions and the dual quaternions in several orders and orientations). On
+  six kinds, each declared without the statement, with it and with `schemes always;`
+  (`tests/schemes.rs`), the two paths are equal exactly on small integers in `f64` and `f32`
+  and at random points of `ℤ/p`; as maps, entry by entry of their open slots; within the
+  bounds of their programs on random values in `f32`; bit for bit in every lane and with
+  `Strict` coefficients; and traced on `Sym`. Under `schemes;` a product in `f32` or `f64`
+  has the table's bits, and a jet of jets has the scheme's.
 
 ### J. Non-laws [doc]
 

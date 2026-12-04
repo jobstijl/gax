@@ -102,6 +102,7 @@ impl<T: Neg<Output = T>> Neg for Strict<T> {
 }
 
 impl<T: Coef> Coef for Strict<T> {
+    const MUL_COST: u32 = T::MUL_COST;
     #[inline(always)]
     fn zero() -> Self {
         Strict(T::zero())
