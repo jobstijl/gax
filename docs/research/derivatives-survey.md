@@ -43,7 +43,7 @@ Paths below are relative to `examples/numga/src/bin/` unless they start with `sh
 | J1 | `electromagnetism_electrostriction/lattice.rs:162` `Lattice::elastic_terms` | one bond's stretch energy, by its link vector | 2 (a VGA2D vector) | 1 | ≈3 | `jet::hessian` (second order) | 2 | called for 42 bonds per Newton step; results assembled by hand (H2) |
 | J2 | `…/lattice.rs:244` `held_dipole_terms` | one dipole pair's energy, by the separation, dipoles held | 2 | 1 | ≈8 | `jet::hessian` (second order) | 2 | all pairs: 171 for 19 particles; assembled by hand (H2) |
 | J3 | `…/lattice.rs:201` `Lattice::response_change` | the response's image of the dipoles, by one site's position | 2 per call, 19 calls (38 in all) | 38 | ≈2,000 (361 dipole-field cells × ≈6, plus one field-map apply) | hand-seeded `Dual<f64, 2>` (first order) | 2 | one Jacobian column pair per site; feeds H3 |
-| J4 | `…/tests.rs:80` `through_the_solve` (test) | total energy, elastic plus electrical, with the sparse direct solve for the dipoles inside | 38 (19 sites × 2) | 1 | ≈2,500 plus a 38×38 sparse LU | `field::hessian` | 3 | the header's 60 ms case; class-2 terms around the solve |
+| J4 | `…/tests.rs:80` `through_the_solve` (test) | total energy, elastic plus electrical, with the sparse direct solve for the dipoles inside | 38 (19 sites × 2) | 1 | ≈2,500 plus a 38×38 LU (stored sparse, but every pair of dipoles is coupled: dense) | `field::hessian`, 190 evaluations of all of it on second-order jets | 3 | the header's 60 ms case; class-2 terms around the solve |
 | J5 | `…/tests.rs:136` (test) | held electrical energy, by the dipoles | 38 | 1 | ≈2,000 | `field::gradient` | 2 | dense pair coupling, quadratic |
 | J6 | `…/tests.rs:238` (test) | response's image of the dipoles, along one displacement field | 38 (one direction) | 38 | ≈2,000 | hand-seeded `Dual<f64, 1>` (first order, a JVP) | 2 | |
 | J7 | `…/tests.rs:271` (test) | total energy through the solve | 38 | 1 | ≈2,500 plus LU | `field::gradient` | 3 | |
@@ -56,7 +56,7 @@ Paths below are relative to `examples/numga/src/bin/` unless they start with `sh
 | J14 | `geometry_multiview.rs:1474` (test) | the same misfit, by 12 loose coefficients | 12 | 1 | ≈100 | `gradient_array` with `Dual<f64, 12>` (first order) | 2 | reference for J13 |
 | J15 | `geometry_multiview.rs:1481` (test) | the same misfit, 12×12 Hessian | 12 | 12×12 | ≈100 | `jacobian_array` of `gradient_array`, `Dual<Dual<f64, 12>, 12>` (second order, nested) | 2 | needs a 256 MiB thread stack |
 | J16 | `mechanics_hanging_chain.rs:135` `unbalanced` | spring energy less the weight's work, over the bead field | 62 (31 beads × 2) | 1 | ≈100 (32 links, 31 work pairings) | `field::gradient` | 2 | |
-| J17 | `mechanics_hanging_chain.rs:142` `newton` | the same energy | 62 | 1 | ≈100 | `field::hessian` | 2 | 8 Newton steps; numga keeps the 62×62 dense |
+| J17 | `mechanics_hanging_chain.rs:142` `newton` | the same energy | 62 | 1 | ≈100 | `field::hessian` | 2 | 8 Newton steps; numga keeps the 62×62 dense; the port gets the block-tridiagonal map, from 496 evaluations of the whole energy |
 | J18 | `mechanics_modal_xpbd/derived.rs:47` `coupling` (rigid cells) | a constraint side's world anchor, by its body's twist at zero | 3 (a PGA2D twist) | 2 | ≈4 (exp, product, sandwich) | `jet::jacobian` (first order) | 2 | one cell per constraint side, placed in a `SparseMap` by `per_side`; used by a test, the run uses H32 |
 | J19 | `mechanics_modal_xpbd/derived.rs:57` `coupling` (modal cells) | the same anchor, by one mode's amplitude | 1 | 2 | ≈4 | `jet::jacobian` (first order) | 2 | 8 modes per body |
 | J20 | `optics_specular_caustics.rs:115` `landing_and_derivative` | where a refracted ray lands, by the place on the water | 2 | 2 | ≈25 (4 waves, normalize, Snell, intersection) | `jet::jacobian` (first order) | 1 | 192² = 36,864 calls per frame, 126 frames; also 3×3 Newton calls in `three_paths` |
@@ -283,7 +283,7 @@ Solvers in the ports that use no derivative, for completeness:
 - Bisection: `src/measure.rs:52` `bisect`, used by `mechanics_hanging_chain` (catenary), `mechanics_kepler` (clock), `geometry_cyclides` (roots), `quadrics_cayley_klein`, `fluids_dec_stokes`.
 - Fixed-point iteration: `quantum_superconductivity` (ground state and implicit midpoint), `fluids_sphere_vortices` (midpoint sweeps).
 - Linear solves by conjugate gradients or least squares: `fluids_stokes_swimmer`, `surfaces_connections`, `surfaces_spin_transformations`, `geometry_fitting`, `mechanics_inertia`, `math_invariant_decomposition`, `optics_coating`, `electromagnetism_eddy_brake/inductive`.
-- `mechanics_riccati`: the Riccati recursion is closed form; only its test carries the costate sweep (H39).
+- `mechanics_riccati`: the Riccati recursion (`:38`, 72 steps at run time) is a backward sweep of value forms in closed form, with a solve per step, and no derivative is taken of it; only its test carries the costate sweep (H39), and that checks optimality, it optimizes nothing. `geometry_kalman` (`:63`) and `geometry_pose_diffusion` (`:123`) carry a covariance forward through each step's linear map: also by hand, also no jets.
 - `shared/mechanics_lie.rs:160`: one Newton step towards `m ~m = 1` when renormalizing a motor.
 
 ## Caveats

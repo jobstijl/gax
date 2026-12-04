@@ -3506,6 +3506,304 @@ algebra declares it and none should: where a scheme is faster it pays in roundin
   products of the matrices of ADR-062 (Strassen): the same trade at `N ≤ 16`, where the
   additions dominate in floating point.
 
+## ADR-066: Derivatives of many inputs: what the ports and numga take (survey and baseline)
+*Status: a survey and a baseline (Phase 15, WP1). Nothing in gax changes by it; ADR-067 and
+ADR-068 build on its sizes.*
+
+* **The question.** gax differentiates forward only (ADR-039, ADR-043, ADR-046). Before a
+  second mode is built: which derivatives do the 166 ports and numga's examples take, of how
+  many inputs, and which of them would a tape serve? Hypothesis H1: most are of one small
+  kind or of a sum of local terms, and fewer than one in ten is a deep chain of many inputs.
+* **What was counted** ([research/derivatives-survey.md](research/derivatives-survey.md),
+  every entry with its file and line, inputs, outputs, kernel calls on the path, method and
+  class). The classes: (1) a function of one small kind or a few loose parameters; (2) a sum
+  of local terms over a field; (3) many inputs behind a deep chain (time steps, a chain of
+  joints, a solver inside). A solver inside a function of a handful of inputs stays class 1:
+  forward mode still wins there.
+
+  | class | with jets | by hand | together | largest input count with jets | largest by hand |
+  |---|---|---|---|---|---|
+  | 1, one small kind | 24 | 22 | 46 | 6 (`geometry_camera_fit`) | 9 (freeform's `constitutive`) |
+  | 2, a sum of local terms | 14 | 15 | 29 | 62 (`mechanics_hanging_chain`) | 10 455 (`surfaces_developability`) |
+  | 3, a deep chain of many inputs | 4 | 2 | 6 | 38 (electrostriction, tests) | 38 (the same, at run time), 27 (`mechanics_riccati`, a test) |
+  | all | 42 | 39 | 81 | | |
+
+  Besides these, 32 finite differences, all of them checks (30 in tests). The brief's first
+  grep (27 files with jets) counted names: jets are in 16 files of 15 ports, through
+  `jet::gradient` (11 call sites), `jet::hessian` (8), `jet::jacobian` (10),
+  `gradient_array` and `jacobian_array` (3), three `Dual`s seeded by hand, `field::gradient`
+  (5) and `field::hessian` (4).
+* **What the classes hold.**
+  * *Class 1* is the thermodynamics ports (21 entries of 1 to 5 inputs), the camera's rig
+    (6), and the hand-written derivatives that are a map with an open slot
+    (`x.commutator(Twist::slot())`: the kinematics, lensing, Kerr). Forward mode, as today.
+  * *Class 2 by jets* stops at 62 inputs. Every larger one is written by hand:
+    `surfaces_developability` (10 455 inputs, per face), `mechanics_shells` (about 1 100,
+    edges and hinges), `quantum_superconductivity` (720), `mechanics_elastica` (about 180),
+    `surfaces_koebe` (128 inputs, 122 residuals), `geometry_odometry` (108),
+    `mechanics_freeform` (108 inputs over 1 600 samples, each sample on all its controls).
+    `electromagnetism_electrostriction/lattice.rs` carries a private `Assembly` that adds
+    per-term `jet::hessian`s into a gradient field and a sparse curvature: ADR-067, written
+    locally (its header: 60 ms a Newton step through `field::hessian`, 0.6 ms by hand).
+  * *Class 3* is six entries, 7 %: the electrostriction energy through its dipole solve
+    (38 inputs; `field::gradient` and `field::hessian` in four tests, the implicit rule by
+    hand at run time) and one costate sweep in a test of `mechanics_riccati` (27 inputs,
+    nine steps of linear dynamics, the one adjoint written by hand in the ports). No port
+    differentiates through a loop of time steps.
+* **numga.** Its `derivative` (`numga/backend/jax.py`) is the same at the pin `35797de` and
+  at the head `6e6dbaa` (2026-12-01, 390 commits later; 2.0.0 was released on 2026-11-16,
+  not in preparation): reverse (`jax.vjp`, one pullback per output coefficient) where the
+  result has fewer coefficients than the coupled inputs, forward (`jax.jvp`) otherwise, a
+  tie included; a Hessian is `derivative(derivative(f))`, forward over reverse. There is no
+  threshold to tune.
+  * Its callers fell from 14 example files to 4 (12 example directories to 5 with the
+    notebooks; the brief's "18 to 8" counted every `derivative(` token). All eight
+    thermodynamics examples left JAX and write their derivatives out as covector elements
+    (`1e94072d`, `e99640be`, 2026-11-13); `camera_fit` went the other way, from `jax.grad`
+    to `derivative`.
+  * What is left at the head: electrostriction (38 inputs with a dense solve inside,
+    reverse, the Hessian forward over reverse, 4 Newton steps), `camera_fit` (6 inputs to 1,
+    reverse), `modal_xpbd` (about 15 and 40 inputs to 8 gaps, reverse per leaf),
+    `specular_caustics` (2 to 2, forward) and the hanging chain's notebook (62 inputs). By
+    the rule every scalar function of two or more inputs goes in reverse, so most callers at
+    the pin were reverse at 2 inputs (the thermodynamic states), where the mode does not
+    matter. No example at either revision differentiates through time steps or a chain of
+    joints.
+  * The only L-BFGS is scipy's `L-BFGS-B` in freeform (`maxiter` 30, `ftol` and `gtol`
+    `1e-7`, 108 variables whitened by the Cholesky factor of the mass, a gradient written by
+    hand), unchanged. No other optimizer of scipy, optax or jaxopt takes a gradient.
+* **Upstream's pairings since the pin** (all 2026-11-05, inside 2.0.0): `adjugate` and
+  `trace` read every pairing with its extrinsic factor first (`4e5f35cc`, so
+  `A.adjugate().adjugate() == A` in every dimension); `dot` of two intrinsic operands is
+  the dot of their duals and refuses mixed orientations (`e51d487f`); `antidot` came and
+  went the same day; `antinorm` is new. **None of it reaches a signature of ADR-067 or of
+  the minimizer:** a gradient is the form `Scalar <- (A,)` and meets a step by binding
+  (`gradient(step)`, a contraction of coefficients along the form's axis), a Newton step is
+  `curvature.solve(gradient)`, and neither goes through `&`, `dot` or `adjugate`, in numga
+  as in gax. What changed is a gradient *turned into an element* by
+  `.adjugate()(antiscalar)`: for an extrinsic `A` of grade `k` in an even-dimensional
+  algebra it is `(−1)ᵏ` times what it was (derived from the documented swap rule, not run).
+  The re-sync meets that in `camera_fit` and the hanging chain's forces, not here.
+* **The sizes the next packages have to serve.**
+  * ADR-067 (assembled sums): terms of 1 to 4 sites of 2 to 6 coefficients (springs,
+    triangles, hinges, pairs of twists: up to 12 directions at second order), fields of 31 to
+    3 485 sites; residual fields with a sparse Jacobian (koebe: 122 residuals of 2 circles
+    each).
+  * ADR-068 (a tape): one output of 6 to about 100 coupled inputs behind 100 to 2 500
+    kernel calls (the camera's misfit, the multiview test, the electrostriction energy), a
+    Hessian applied to a step, and rows of a Jacobian with fewer outputs than inputs
+    (`modal_xpbd`'s 8 gaps of 15 to 40 inputs).
+  * The minimizer: 108 variables, 30 iterations, a first guess of the inverse curvature
+    from a sparse factorization.
+* **The baseline** (`gax-bench`, `benches/derivatives.rs`; performance.md, "Derivatives of
+  many inputs"). What the tools the
+  ports have cost today (Ryzen 7 5800X, three repeats). On a misfit of cameras (an
+  exponential and thirty points a camera, 3 170 operations), a forward gradient costs 2.9
+  values at 1 input, 9.9 at the port's 6, and 36, 105 and 184 at 12, 24 and 48. On a chain
+  of springs, `field::gradient` costs 42 energies at 8 sites and 1 800 at 512 (2.3 ms), and
+  `field::hessian` 14.6 µs, 865 µs, 55 ms and 3.5 s at 8, 32, 128 and 512 sites: the square
+  and the cube of the field's size. ADR-067 and ADR-068 are measured against these rows,
+  in the same binary.
+* **Verdict on H1: confirmed.** 75 of 81 derivatives in the ports are of one small kind or
+  of a sum of local terms; 6 (7 %) are deep chains of many inputs, all of 27 to 38 inputs
+  and four of them in tests. Upstream's own use points the same way: it calls `derivative`
+  in 4 examples where it called it in 14. What a tape is for here is not the count of its
+  users but the three shapes above that neither forward jets nor assembly serve.
+
+## ADR-067: Sums of local terms: differentiated term by term, and assembled
+*Status: built (Phase 15, WP2), `gax_core::field` (`field/assemble.rs`). New functions; no
+existing function changes its method or its bits.*
+
+* **The problem.** `field::gradient` evaluates the whole function once per site and
+  `field::hessian` once per pair of sites (ADR-046): `n` and `n (n + 1) / 2` evaluations,
+  each of all `n` sites. An energy of springs, triangles or hinges is a sum of terms of a
+  few sites each, and the ports that have one write the assembly by hand (ADR-066: every
+  class-2 derivative above 62 inputs, and electrostriction's private `Assembly`).
+* **Chosen: the caller names the terms, gax differentiates each over its own sites.**
+  `terms: &[[usize; N]]` lists the sites of each term (a mesh's edges or triangles as they
+  are stored), `f(t, [x₀, …])` is term `t` as a function of the values at its sites, and
+  * `gradient_of_sum(terms, f, &x)` returns the value and a field of forms `Scalar <- A`;
+  * `hessian_of_sum(terms, f, &x)` adds the `SparseMap` of forms `Scalar <- (A, A)`;
+  * `jacobian_of_terms(terms, f, &x)` takes `f` to a residual of any kind `B` and returns
+    the field of residuals and the `SparseMap` of maps `B <- (A,)`, one row per term: what
+    Gauss–Newton solves by `lstsq` (koebe's `Equations::jacobian`).
+
+  Each term runs once on jets along the `N · A::N` coefficients of its own sites
+  (`Jet<T, Sites<A, N>>`, ADR-045's site kinds as direction sets), and its derivatives are
+  added to its sites' rows. The types are those of `field::gradient` and `field::hessian`,
+  so a Newton step and the solvers of ADR-056 take them as they are. A function with
+  several shapes of term (springs of two sites and weights of one) is one call per shape,
+  added.
+* **Second order, and the stack.** `hessian_of_sum` evaluates a term on jets of jets,
+  `(1 + N · A::N)²` numbers per coefficient. In an unoptimized build every intermediate
+  value of a generated kernel has its own place on the stack, and a test thread has 2 MB.
+  Measured there on VGA3D vectors: a spring (6 directions) 75 kB, a triangle's area (9)
+  155 kB, a hinge's angle of some twenty products (12 directions, 169 numbers a
+  coefficient) 0.7 MB. The limit is `HESSIAN_TERM_MAX = 12` directions, a compile error
+  above it (a `const` assertion that names the other function): the hinge leaves a factor
+  of three for larger terms, and the same hinge at 24 directions would take 2.6 MB.
+  A larger term goes through `hessian_of_sum_by_columns`: first-order jets whose numbers
+  carry one more derivative, one evaluation per direction, `2 (1 + N · A::N)` numbers a
+  coefficient (the hinge 123 kB; 24 directions 251 kB), and no heap. Twelve directions is
+  what the ports need: two twists of PGA3D, four vectors of VGA3D.
+* **The layout is the terms'.** The Hessian has a cell for every pair of sites that share a
+  term and no other, whatever the values: a block that is zero at this point is kept, so
+  the sparsity is the same from one Newton step to the next (a factorization's symbolic
+  part can be reused), where `field::hessian` drops the blocks that come out exactly zero.
+  The blocks of a pair are added in the order of the terms (a stable sort), so the result
+  is the same on every run and platform. A term that reads a site twice
+  (`[i, i]`) adds its derivatives along both readings into one cell; in the Jacobian it
+  gives two cells of one row and column that add when applied, as
+  `SparseMap::from_columns` lays them out. A site outside the field panics with the term
+  named; no terms, or no sites, give zeros of the right shape.
+* **Threads.** gax starts none. The terms do not depend on each other, so the caller may
+  split `terms` into bands, run the bands where it likes (the examples' `par_map`, as
+  freeform spreads its samples) and add the results in the order of the bands: equal to
+  the whole sum exactly over `Fp`, and in floating point with the bands' order of
+  addition, which is fixed if the bands are (`bands_of_terms_add_up`).
+* **Exact checks.** `field::gradient` and `field::hessian` lost a `Real` bound they did not
+  use, so they run over `Fp` and are the oracle: the assembled gradient, Hessian (both
+  ways) and Jacobian equal the general ones exactly on polynomial energies, and within
+  `64 ε` in `f64` (`tests/field_sums.rs`; laws.md, law U).
+* **Measured** (performance.md, "Derivatives of many inputs"). On a chain
+  of 8, 32, 128 and 512 sites in space the assembled gradient costs 14.9, 11.3, 10.4 and
+  10.2 energies (221 ns to 13.1 µs) and beats `field::gradient` 2.8, 11.5, 45 and 178
+  times. The assembled Hessian costs 7 assembled gradients (1.48 to 94 µs) and beats
+  `field::hessian` 9.9, 149, 2 300 and 37 000 times (3.5 s at 512 sites); by columns it
+  costs 1.6 to 1.8 times the jets of jets.
+* **Verdict on H2.** **Refuted on the factor by a little, confirmed on the win.** The
+  hypothesis was a gradient under 10 energies at every size and a win over
+  `field::gradient` from about ten sites. The factor is flat, as hoped, but it is 10.2 to
+  10.4 at 128 and 512 sites, 11.3 at 32 and 14.9 at 8: a spring's jet has 7 numbers a
+  coefficient and its energy in `f64` is a few vector operations. The win is there from
+  the smallest field measured, 2.8 times at 8 sites.
+* **Considered.** A sparse map `D` to the terms' arguments and the chain rule `~D * g`,
+  `~D * diag(H) * D` (the guide's recipe until now): right for terms of a difference, and
+  it makes the caller build `D` and place the blocks; the index lists are what a mesh
+  already has. Terms over sites of several kinds (positions and frames in one term): a
+  field has one kind, and so has a term here; such an energy goes to the tape. A heap
+  path for jets of jets above the limit: by columns costs `N · A::N` evaluations and
+  nothing else. Finding the terms from one evaluation (which sites does the function
+  read?): that is the tape.
+
+## ADR-068: A tape: reverse mode as a coefficient type
+*Status: built (Phase 15, WP3), `gax_core::tape` (behind `std`). New functions; the forward
+functions keep their method and their bits. Which mode an existing function takes is the
+gate's question (below).*
+
+* **The problem.** A forward jet carries one derivative per input through every operation:
+  right for a twist's six, wrong for one output of many coupled inputs that is not a sum of
+  local terms (ADR-066: a misfit behind a solve, a rollout, a Hessian applied to a step).
+  Every generated kernel is generic over `T: Coef`, so a coefficient that records what is
+  done to it runs all of gax unchanged, as `Jet` does and as the tracer's `Sym` does.
+* **The type.** `Var<V>` is a `Copy` handle: the value, the number of its entry and the
+  call it belongs to (16 bytes in `f64`). It implements `Coef` and `Real`, all sixteen
+  functions with the jets' formulas: the value is computed exactly as a jet computes its
+  real part (division is `a · (1 / b)`, `max` and `min` are selections), so it has the
+  jets' bits. `select_lt` returns the chosen handle and records nothing.
+* **A tape per value type, by a macro.** Rust has no generic statics. The tape of `V` is a
+  thread-local declared once per type in a macro (`Recorded`, a sealed trait): `f32`,
+  `f64`, `Strict` of either, `Fp` (the exact checks), and `Dual<_, 1>` of `f32`, `f64` and
+  `Fp` (second order). One erased tape of bytes would serve every type with one static and
+  pay for it in every entry (a tag, alignment to the largest value, a dispatch in the
+  sweep); the list of types is short and closed.
+* **An entry is one operation of up to three operands**: the derivatives along the first
+  two and the three operands' numbers, 32 bytes in `f64` and `Fp`, 20 in `f32`, 48 for
+  `Dual<f64, 1>`; the third operand has derivative one, so a fused multiply-add, which is
+  what the kernels are made of, is one entry. The sweep keeps one number per entry: 40
+  bytes an operation in `f64`. A function of one variable, whose derivative may be infinite (`√`, `ln`,
+  `recip`), is marked, and the sweep multiplies it under a guard: an adjoint that
+  is exactly zero stays zero, the mirror of the jets' rule for a zero tangent (ADR-039).
+  A constant operand is written as the entry's own number: what the sweep adds there is
+  never read again, and no two entries wait on one shared place.
+* **Recording is inline.** The first version reached the tape through
+  `thread_local!`'s `with` and a `RefCell`: the compiler kept that a call, every entry went
+  through the stack, and an operation cost 16 ns with its sweep. Now the hot path reads a
+  thread-local frame (the buffer's address, its room, the call's number) and writes the
+  entry in place; the `RefCell` is taken only to open a call, to grow, and to sweep. That
+  is 3 to 6 ns an operation. The write is through a raw pointer, so the trait that reaches
+  the frame is in a private module: no other crate can name it, and the list of value
+  types stays closed. Miri runs the module's tests in CI.
+* **The functions** have the forward ones' call shapes and result types: `gradient` (the
+  form `Scalar <- (A,)`), `field_gradient` (a field of forms), `jacobian` (the map
+  `B <- (A,)`, one sweep per coefficient of `B`), `pullback` (one form on `B` carried back
+  to a form on `A`: numga's reverse pass), `gradient_array`, and `try_gradient` and
+  `try_field_gradient`, which return a full tape as an error.
+* **One function, two entry points.** A closure has one coefficient type, so one closure
+  cannot serve both modes. Chosen: the function is written once as a `fn` generic over
+  `T: Real` (as it already is for jets, and for running in `f32` and in lanes), and each
+  mode has its own entry point that takes it: `tape::gradient(misfit, x)` and
+  `jet::gradient(misfit, x)`. A trait with a generic method would make every caller write
+  a struct for its function; a macro would hide which mode runs.
+* **Second order is forward over reverse:** `hvp` and `field_hvp` record dual numbers
+  along the step (a tape of `Dual<V, 1>`), and one sweep gives the gradient and the
+  Hessian applied to the step. Jets inside the tape (`Dual<Var<f64>, 1>`, reverse over
+  forward) work too and are slower (below). The full Hessian of a small kind stays
+  `jet::hessian`.
+* **Nesting and threads.** A `Var` belongs to the call that made it: used after that call,
+  or inside another tape derivative, it panics ("used outside the call that recorded
+  it"). A tape derivative inside another on the same value type panics when it opens: it
+  would drop the outer derivatives without a trace. Different value types nest (that is
+  `hvp`'s way). `Var` is neither `Send` nor `Sync`, so a function that spreads its work
+  over threads does not compile on tape values; every thread has its own tape, and
+  derivatives taken on several threads at once are bit for bit those taken one after
+  another (tested).
+* **Memory.** A tape has a capacity in bytes (`set_capacity`; entries and the sweep's
+  numbers together). At the capacity recording stops, the function runs on with right
+  values, and the call returns `TapeFull` (`try_gradient`) or panics with the capacity and
+  the remedy named: never more memory than asked. The default is 256 MiB, 6.7 million
+  operations in `f64`: the largest functions of ADR-066 record 3 000 to 100 000 operations
+  (0.1 to 4 MB), so the default is sixty times the largest and a fortieth of this
+  machine's memory cap. The allocation is kept between calls (`release` frees it).
+* **Checks.** Law T (laws.md): over `Fp`, the tape's derivative of every product, unary
+  operation, sandwich and cast of every standard algebra, along each argument, is the
+  jets'. In floats: the bound of numerics.md, "Reverse mode", tested; the special points;
+  `Strict`; threads; a full tape (`tests/tape.rs`).
+* **Measured** (performance.md, "Derivatives of many inputs"). The camera's
+  misfit (3 170 operations a camera, six inputs each): a tape gradient takes 18.4 µs for a
+  value of 151 ns, 115 to 122 values at every number of inputs, 5.8 ns an operation. The
+  chain (124 to 8 692 operations): 28 to 37 energies, 4.1 ns an operation, 2.5 to 2.7
+  assembled gradients. A Hessian on a step costs 1.35 tape gradients on the misfit and 1.64
+  to 1.68 on the chain forward over reverse, 3.15 reverse over forward. The memory is what
+  the entries say: 40 bytes an operation with the sweep's number, 127 kB for a camera.
+* **Choosing the mode.** By the timings, and stated in the functions' docs
+  and in the guide:
+  * A function of one small kind keeps forward jets up to about 27 inputs (the tape over
+    forward on the misfit: 42 at 1 input, 18 at 3, 11.6 at 6, 3.3 at 12, 1.15 at 24, 0.65
+    at 48). `camera_fit` at six inputs stays forward.
+  * A sum of local terms is assembled (ADR-067) at every size; the tape is 2.5 to 2.7
+    times slower there.
+  * A coupled function of a field goes to the tape from the smallest field measured:
+    against `field::gradient` 1.14 at 8 sites (24 inputs), 4.2 at 32, 16.7 at 128, 66 at
+    512.
+  * **Proposed at the gate** (waiting for the owner): `field::gradient` and
+    `field::hessian` keep their method, their bits and their signatures. Their closures
+    are typed on jets (`f: FnMut(&Field<A<Jet>>)`), so another method cannot hide behind
+    the same function: it is another function, and those exist now. The two stay the
+    general path over every coefficient type (`Fp`, lanes, complex numbers) and the oracle
+    of laws T and U; their docs send a sum of local terms to `gradient_of_sum` and
+    `hessian_of_sum` and a coupled function of more than eight sites to
+    `tape::field_gradient`. A whole Hessian of a coupled function by columns of
+    `field_hvp` would pass `field::hessian` between 8 and 32 sites (22 µs against 14.6 µs
+    at 8, 352 µs against 865 µs at 32, 92 ms against 3.5 s at 512): not built, proposed
+    with the colouring of ADR-071.
+* **Verdicts on H3 and H4.** **H3 refuted on its factor and on its
+  crossover; H4 confirmed.** H3 was a gradient under 30 values in `f64` at 32 bytes an
+  operation or less, with forward mode winning below about 12 inputs. The entry is 32
+  bytes (40 with the sweep's number). The factor is 28 on the chain from 128 sites, 31 and
+  37 at 32 and 8, and 115 to 122 on the camera's misfit: the tape pays per operation, in
+  memory, and the kernels it is compared with run twenty operations a nanosecond in vector
+  registers. Forward mode wins below about 27 inputs, not 12, for the same reason. H4 was
+  a Hessian on a step under 3 tape gradients: 1.35 and 1.64 to 1.68. What would move H3 is
+  not recording a kernel's operations one by one (the experiment of ADR-070).
+* **Considered.** A lifetime on `Var` tying it to its call at compile time: `Coef` is
+  implemented for types without lifetimes, the closures' signatures would carry it, and
+  the check it replaces is one comparison. Entries of two operands (24 bytes): a
+  multiply-add becomes two entries, 48 bytes and two steps of the sweep. Storing values on
+  the tape and recomputing derivatives in the sweep: the derivatives are what the sweep
+  needs, and for a product they are the operands' values anyway. One entry per kernel call
+  with a generated transpose: the experiment of ADR-070.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
@@ -3532,3 +3830,15 @@ their conditions are in performance.md, "High dimensions (Phase 14)".
 | H3 | An LU inverse in the minimal matrix representation: CSTA `Multivector` from 15 µs to under 1 µs, CSTA `Even` and CGA3D `Multivector` under 0.5 µs, no less accurate than Shirokov with Newton–Schulz | **confirmed** | ADR-061, the statement `matrix inverse;`, which CGA3D and CSTA declare since the gate (approved 2026-12-03). CSTA `Multivector` 14.6 µs → 282 ns, CSTA `Even` 2.65 µs → 121 ns, CGA3D `Multivector` 2.31 µs → 128 ns in `f64` (three repeats within 4 %), `f32` faster still, `try_inverse` 209 to 599 ns. More accurate, not less: the error is 2 to 5 `ε` times the condition up to 10¹⁴, where Shirokov's has no correct digit from a condition of 10⁴; equal residuals on random values. The even parts of R(7,0) and R(8,0): 87 and 254 times faster (performance.md, "The inverse in matrices") |
 | H4 | Opt-in matrix products: 9D `Even * Even` from 43 µs to under 5 µs; a loss below about 6D | **the gain confirmed; the crossover is lower, near 4D to 5D** | ADR-062, the statement `matrix products;` (no standard algebra declares it). The even part of R(9,0): 41.2 µs → 1.16 µs in `f64` (35 times), 43.1 µs → 1.03 µs in `f32`; the whole of R(9,0) 166 µs → 4.3 µs. Not a loss below 6D: the matrices win from about 256 terms, 1.3 to 1.4 times for the even part of 5D and the whole of 4D, 4.7 for the whole of 5D, 7 for the even part of 6D, and lose only for the even part of 4D (64 terms, 0.69). Rounding changes in kind (a bound on the whole product, exact zeros become noise: numerics.md). CGA3D's and CSTA's dense products would gain 5 to 15 times; left off, the owner's call (performance.md, "Products in matrices") |
 | H5 | Schemes with fewer multiplications lose on `f32` and `f64` and win on expensive coefficient types | **the loss confirmed; a win on some of the expensive types only** | ADR-065, the statement `schemes;` (an experiment; no standard algebra declares it). The table's time over the scheme's, for the complex numbers (3 multiplications for 4), the quaternions (8 for 16) and the dual quaternions (24 for 48): `f64` 0.76, 0.51, 0.92; `f32` 0.88, 0.23, 0.43; `Dual<f64, 6>` 0.94, 0.82, 1.08 (its product vectorizes and takes what its sum does); `Complex<f64>` 1.39, 1.40, 1.31; `Dual<Dual<f64, 3>, 3>` 0.75, 1.84, 1.43; `Fp` 1.67, 1.05, 1.27; polynomials 1.12, 1.45, 1.43 where the coefficients share their variables and 0.57, 0.38, 0.41 where each is a variable of its own. The rounding bounds are 6 to 14 times the tables' (errors seen in `f32`: 1.5 to 3.4 times), and exact zeros become noise. Adopted nowhere: where the speed supports it the error bound does not (performance.md, "Fewer multiplications") |
+
+### Phase 15
+
+Stated before the work (`.claude/briefs/phase-15.md`), with what was measured. Timings and
+their conditions are in performance.md, "Derivatives of many inputs".
+
+| # | hypothesis | verdict | evidence / decision |
+|---|---|---|---|
+| H1 | Fewer than one in ten of the ports' derivatives needs a tape | **confirmed** | ADR-066, `docs/research/derivatives-survey.md`. Of 81 derivatives taken by jets or by hand, 46 are of one small kind, 29 are sums of local terms and 6 (7 %) are deep functions of many inputs, all of 27 to 38 inputs and four of them in tests. numga itself went from 14 examples calling `derivative` to 4 between the pin and its head |
+| H2 | The assembled gradient of a sum of local terms costs under 10 energies at every size and beats `field::gradient` from about 10 sites | **the factor refuted by a little (10.2 to 14.9); the win confirmed, and earlier** | ADR-067. A chain of 8, 32, 128, 512 sites: 14.9, 11.3, 10.4, 10.2 energies, flat in the size; 2.8, 11.5, 45 and 178 times faster than `field::gradient`. The assembled Hessian: 7 gradients, 9.9 to 37 000 times faster than `field::hessian` |
+| H3 | A tape gradient costs under 30 values in `f64` at 32 bytes an operation or less, and forward mode wins below about 12 inputs | **refuted: 28 to 37 values where the function is scalar code, 115 to 122 where it is vectorized kernels; forward wins below about 27 inputs** | ADR-068. Entries of 32 bytes (40 with the sweep's number), 4.1 to 5.8 ns an operation. The chain: 36.7, 30.7, 27.8, 27.6 energies. The camera's misfit: 18.4 µs for a value of 151 ns. The tape over forward jets: 11.6 at 6 inputs, 1.15 at 24, 0.65 at 48. On a field the tape beats `field::gradient` from 8 sites (1.14) |
+| H4 | A Hessian on a step, forward over reverse, costs under 3 tape gradients | **confirmed** | ADR-068. 1.35 on the camera's misfit, 1.64 to 1.68 on the chain; reverse over forward 3.15 |

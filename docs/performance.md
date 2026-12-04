@@ -943,3 +943,92 @@ magnitude at most one (`tests/schemes.rs`, `rounding_within_the_bounds`):
   table's (6 for Karatsuba's), the errors seen 1.5 to 3.4 times, and a coefficient that the
   table leaves exactly zero is rounding noise ([numerics.md](numerics.md), "Products by a
   scheme"). `schemes;` is a statement for who needs it; no standard algebra declares it.
+
+## Derivatives of many inputs (Phase 15, ADR-066 to ADR-068)
+
+`benches/derivatives.rs`: what a gradient costs against its function, by the number of
+inputs and by the method, every method in the one binary. Hypotheses H2 to H4 of Phase 15
+(design.md).
+
+Ryzen 7 5800X, rustc 1.99.0, `-C target-cpu=native`, one thread, commit `4298aad`. Three
+repeats of the whole bench, each started with the 1-minute load below 1.5 (1.06, 1.41 and
+1.46 at their starts, 1.41 to 1.55 at their ends: a desktop session, the bench itself one of
+it). The mean of the three with their range, and each ratio per repeat, its mean and range.
+(An earlier set of repeats was dropped whole: the editor's own workspace check ran through
+the second.)
+
+```sh
+RUSTFLAGS="-C target-cpu=native" cargo bench -p gax-bench --bench derivatives
+```
+
+**A deep function of few inputs: a misfit of cameras** (numga's `geometry/camera_fit`). Per
+camera, the exponential of a bivector, and for each of thirty points a map, a sandwich, a
+unitization and a squared distance. The inputs are the first `N` coefficients of the
+cameras' generators, six a camera, so 12, 24 and 48 inputs are 2, 4 and 8 cameras. "Recorded"
+is the tape's entries, 32 bytes each in `f64` and 8 more while the sweep runs.
+
+| inputs | value | forward jets | tape | recorded | forward / value | tape / value | tape / forward |
+|---|---|---|---|---|---|---|---|
+| 1 | 151 ns (150 to 151) | 435 ns (434 to 438) | 18.4 µs (18.2 to 18.6) | 3 170 | 2.88 (2.88 to 2.89) | 122 (121 to 123) | 42.3 (42.0 to 42.6) |
+| 3 | 156 ns (154 to 157) | 1 µs (0.98 to 1.02) | 18.4 µs (18.1 to 18.6) | 3 178 | 6.44 (6.23 to 6.63) | 118 (117 to 119) | 18.3 (17.7 to 18.8) |
+| 6 | 161 ns (158 to 167) | 1.59 µs (1.58 to 1.61) | 18.5 µs (18.4 to 18.6) | 3 184 | 9.85 (9.64 to 9.99) | 115 (111 to 117) | 11.6 (11.5 to 11.7) |
+| 12 | 321 ns (319 to 323) | 11.5 µs (10.6 to 12.6) | 37.3 µs (37.1 to 37.6) | 6 367 | 35.7 (33.0 to 39.3) | 116 (116 to 117) | 3.28 (2.97 to 3.50) |
+| 24 | 639 ns (630 to 652) | 66.8 µs (61.9 to 72.2) | 76.3 µs (74.8 to 77.9) | 12 733 | 105 (98 to 114) | 119 (118 to 121) | 1.15 (1.04 to 1.23) |
+| 48 | 1.25 µs (1.23 to 1.27) | 230 µs (228 to 232) | 150 µs (149 to 152) | 25 417 | 184 (181 to 189) | 121 (119 to 122) | 0.65 (0.64 to 0.67) |
+
+| second order, 6 inputs | time | over the tape gradient |
+|---|---|---|
+| tape gradient | 18.7 µs (18.5 to 18.8) | 1.00 (1.00 to 1.00) |
+| Hessian on a step, forward over reverse (`tape::hvp`) | 25.3 µs (25 to 25.6) | 1.35 (1.35 to 1.37) |
+| Hessian on a step, reverse over forward (jets inside the tape) | 58.8 µs (57.7 to 59.5) | 3.15 (3.12 to 3.18) |
+| the whole Hessian, jets of jets (`jet::hessian`) | 72.1 µs (71 to 74.3) | 3.86 (3.77 to 4.02) |
+
+* **The value runs twenty operations a nanosecond** (3 170 in 151 ns): the generated
+  kernels are straight-line code that the compiler packs into vector registers. The tape
+  records one entry per operation and reads it back: 5.8 ns an operation for the two
+  passes, so a gradient costs 115 to 122 values whatever the number of inputs.
+* **Forward jets cost more than their count** from one camera to two: 2.9, 6.4 and 9.9
+  values at 1, 3 and 6 inputs, then 36, 105 and 184 at 12, 24 and 48: every camera's work
+  carries every camera's directions, and a jet of 13 numbers costs more than 13/7 of one
+  of 7 (11.5 µs at 12 inputs, where twice the work on jets twice as long would be 5.9).
+* **The tape passes the jets between 24 and 48 inputs** (the tape over forward: 1.15 at 24,
+  0.65 at 48), near 27. At the port's six inputs forward mode is 11.6 times faster.
+* **A Hessian on a step** costs 1.35 tape gradients forward over reverse (a tape of dual
+  numbers) and 3.15 reverse over forward (jets inside the tape: three entries where the
+  other has one of 48 bytes). At six inputs the whole Hessian by jets of jets costs 3.9
+  tape gradients, less than three steps' worth.
+
+**A sum of local terms over many inputs: a chain** (numga's `mechanics/hanging_chain`, in
+space). Beads on stiff springs under their weight: `n − 1` springs of two sites and `n`
+weights of one.
+
+| sites (inputs) | energy | `field::gradient` | `gradient_of_sum` | `tape::field_gradient` | recorded | assembled / energy | tape / energy | `field::gradient` / assembled | tape / assembled |
+|---|---|---|---|---|---|---|---|---|---|
+| 8 (24) | 14.9 ns (14.9 to 14.9) | 625 ns (616 to 633) | 221 ns (206 to 229) | 546 ns (541 to 553) | 124 | 14.9 (13.9 to 15.4) | 36.7 (36.4 to 37.2) | 2.83 (2.74 to 2.98) | 2.47 (2.37 to 2.62) |
+| 32 (96) | 72.8 ns (72.7 to 72.8) | 9.41 µs (9.33 to 9.54) | 822 ns (800 to 846) | 2.24 µs (2.19 to 2.29) | 532 | 11.3 (11.0 to 11.6) | 30.7 (30.1 to 31.5) | 11.5 (11.0 to 11.9) | 2.72 (2.64 to 2.79) |
+| 128 (384) | 316 ns (316 to 316) | 147 µs (145 to 149) | 3.28 µs (3.21 to 3.42) | 8.8 µs (8.69 to 8.96) | 2 164 | 10.4 (10.2 to 10.8) | 27.8 (27.5 to 28.4) | 44.7 (42.4 to 46.3) | 2.68 (2.55 to 2.78) |
+| 512 (1 536) | 1.29 µs (1.28 to 1.29) | 2.33 ms (2.33 to 2.33) | 13.1 µs (12.8 to 13.7) | 35.5 µs (34.8 to 36.3) | 8 692 | 10.2 (10.0 to 10.6) | 27.6 (27.1 to 28.2) | 178 (170 to 181) | 2.71 (2.54 to 2.81) |
+
+| sites (inputs) | `field::hessian` | `hessian_of_sum` | by columns | `tape::field_hvp`, one step | `field::hessian` / assembled | columns / assembled | assembled Hessian / assembled gradient | Hessian on a step / tape gradient |
+|---|---|---|---|---|---|---|---|---|
+| 8 (24) | 14.6 µs (14.5 to 14.8) | 1.48 µs (1.46 to 1.5) | 2.39 µs (2.35 to 2.4) | 903 ns (897 to 909) | 9.87 (9.67 to 10.14) | 1.61 (1.61 to 1.62) | 6.70 (6.46 to 7.09) | 1.65 (1.63 to 1.67) |
+| 32 (96) | 865 µs (856 to 870) | 5.79 µs (5.65 to 5.96) | 9.96 µs (9.82 to 10) | 3.67 µs (3.64 to 3.7) | 149 (144 to 154) | 1.72 (1.68 to 1.78) | 7.04 (7.03 to 7.05) | 1.64 (1.60 to 1.69) |
+| 128 (384) | 54.9 ms (54.5 to 55.3) | 23.4 µs (22.7 to 24.1) | 40.4 µs (40 to 40.7) | 14.6 µs (14.5 to 14.7) | 2 348 (2 259 to 2 439) | 1.73 (1.68 to 1.80) | 7.13 (7.05 to 7.28) | 1.66 (1.64 to 1.69) |
+| 512 (1 536) | 3.49 s (3.48 to 3.52) | 94.4 µs (92 to 96.8) | 163 µs (160 to 165) | 59.8 µs (59.7 to 59.9) | 37 043 (35 913 to 38 246) | 1.73 (1.69 to 1.80) | 7.19 (7.08 to 7.32) | 1.68 (1.65 to 1.72) |
+
+* **`field::gradient` grows with the square of the field and `field::hessian` with its
+  cube** (one evaluation of the whole energy per site, and per pair of sites): 2.3 ms and
+  3.5 s at 512 sites.
+* **Assembled, the gradient costs 10 to 15 energies at every size** (14.9, 11.3, 10.4, 10.2)
+  and the Hessian 7 gradients. Against the general functions that is 2.8 times at 8 sites
+  and 178 at 512 for the gradient, 9.9 and 37 000 for the Hessian. The assembled gradient
+  moved most between repeats (7 % at 8 sites, 3 % above).
+* **By columns** (the path for terms of more than twelve directions) costs 1.6 to 1.8 times
+  the jets of jets on a spring of six.
+* **The tape costs 28 to 37 energies** (4.1 ns an operation: the energy does not vectorize
+  as the camera's kernels do), 2.5 to 2.7 assembled gradients, and beats `field::gradient`
+  from the smallest field measured: 1.14 times at 8 sites (24 inputs), 4.2 at 32, 16.7 at
+  128, 66 at 512.
+* **A Hessian on a step** costs 1.64 to 1.68 tape gradients. The whole Hessian of a coupled
+  function by such columns would be `3 n` of them: 21.7 µs at 8 sites against 14.6 µs for
+  `field::hessian`, 352 µs against 865 µs at 32, 92 ms against 3.5 s at 512.

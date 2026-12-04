@@ -18,6 +18,8 @@ where `mul_add` is used. Instead, each of them has a computed error bound.
 | 2 | fused sandwiches, their matrices, prepared maps (ADR-011) | the same polynomial as tier 1 (proved); error within the bound of its own straight-line program |
 | 2, `Unit` | kernels reduced modulo `u ~u = 1`, made homogeneous again | equal to the plain sandwich for a unit `u`; for a drifted `u`, equal up to a uniform scale (see "Drift") |
 | 3 | user kernels traced in `build.rs` (ADR-010) | as tier 2, for the program the tracer emitted |
+| a derivative, forward | jets (`gax::jet`, ADR-039, ADR-043; the assembled sums of ADR-067 are jets term by term) | the value has the bits of the plain function; each derivative is the program of the product rule on the same kernels, and exact over `Fp` |
+| a derivative, in reverse | the tape (`gax::tape`, ADR-068) | the value has the jets' bits; each derivative is within `4 (d + 2) ε A` of the forward one, `A` the sum over all chains of operations of the products of their derivatives' sizes and `d` the longest chain; exact over `Fp` (see "Reverse mode") |
 
 **The bound.** Every emitted kernel is a straight-line program whose DAG the generator has.
 `Program::error_bound(mag, u)` propagates a first-order bound through it:
@@ -110,6 +112,53 @@ sum of those products (the quaternions' also halve one sum, exactly).
 * **Lanes and `Strict`.** A scheme is plain products and sums, nothing in it is fused: under
   `schemes always;` the bits are the same on a scalar and in every lane, and `Strict<T>` has
   the bits of `T` (tested).
+
+**Reverse mode** (`gax::tape`, ADR-068). A tape value computes its number as a jet computes
+its real part, operation for operation: the two are equal to the last bit, with `Strict`,
+`deterministic` and the fused multiply-adds of the kernels as they are (tested:
+`tests/tape.rs`, `within_the_bound_in_floats`, `strict_values_are_never_fused`). The
+derivatives are the same polynomial of the same local derivatives and differ in the order of
+summation only.
+
+* **Why they differ.** A derivative of the output along an input is a sum, over every chain
+  of operations from the input to the output, of the product of the chain's local
+  derivatives. Forward mode multiplies each chain up from the input and adds the chains
+  where they meet on the way; the tape multiplies them down from the output and adds them
+  where they part. Each local derivative is computed once, with the same bits in both.
+* **The bound.** Let `A` be that sum with every local derivative replaced by its absolute
+  value, and `d` the number of operations on the longest chain. Each mode makes at most
+  `d + 1` rounded operations along a chain (a product per entry, or one fused
+  multiply-add, and the sum it joins), so each is within `(d + 2) ε A` of the exact sum to
+  first order, and the two within `2 (d + 2) ε A` of each other; the test allows twice
+  that for the second-order terms. `A` is not the gradient's size: where chains cancel
+  (`x − x`), the gradient is small and `A` is not, as for any sum.
+* **Tested** (`within_the_bound_in_floats`): on a misfit through `exp`, five sandwiches,
+  distances (a square root each) and their sum, at 200 twists, `d` between 20 and 400:
+  `|g_tape − g_jet| ≤ 4 (d + 2) ε A` for every coefficient, with `A` from a second sweep of
+  the same tape on absolute values (`tape::gradient_with_bound`). What is seen is far
+  inside: the worst is under `8 ε A`.
+* **Exact where nothing rounds.** Over `Fp` the tape's derivative is the jets', for every
+  product, sandwich, cast and unary operation of every standard algebra (laws.md, law T).
+* **Special points.** The functions of `Real` have the jets' derivatives at zeros,
+  infinities and NaN (every one tested at 18 arguments, the functions of two variables at
+  every pair: the same numbers, and NaN where the jets have NaN). `select_lt` passes the
+  chosen operand on and records nothing; `max` and `min` are selections, and `abs` takes
+  the jets' side at zero. A function whose derivative is
+  infinite (`√`, `ln`, `recip` at zero) is guarded on both sides: a jet keeps a tangent that
+  is exactly zero at zero (ADR-039), the tape keeps an adjoint that is exactly zero at
+  zero. The two guards see different zeros, and so the modes differ, in a NaN against a
+  number and never in two numbers, in these cases (all tested):
+  * `√(x²)` at 0 (no derivative): the jet's tangent of `x²` is zero and it gives 0; the
+    tape's adjoint of the root is one and it gives NaN.
+  * `b √c` at `b = c = 0` (zero for every `c`): the tape's adjoint of the root is `b = 0`
+    and it gives 0; the jet multiplies the root's infinite tangent by `b` and gives NaN.
+  * A quotient by zero, or one whose reciprocal or value overflows, and a product or
+    `atan2` with an infinite operand: a jet multiplies an infinite local derivative by the
+    zero tangent of the other variable and gives NaN, where the tape gives the derivative
+    (`1 / 0` along its numerator: `∞`).
+* **Second order.** `tape::hvp` records dual numbers, so its gradient is the tape's and its
+  Hessian applied to the step is the forward derivative of that sweep: the same bound, with
+  the chains of the gradient's program.
 
 ## Drift
 

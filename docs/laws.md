@@ -531,6 +531,57 @@ Generated per algebra from the kinds that have a Hodge dual (ADR-009, amended 20
 * [sym] On blades of complementary grades, `a ^ b == (a & b) I`, with `I` the product of the
   basis vectors (metric free), in the algebras with a pseudoscalar kind.
 
+### T. Reverse mode is forward mode (`tape_derivatives`, `tests/tape.rs`)
+
+The tape of ADR-068 (`gax::tape`) and the jets of ADR-043 compute the same derivative. For a
+polynomial kernel that is an identity of polynomials, and it is checked exactly; for the
+functions of `Real` it holds up to the rounding of two different orders of summation
+(numerics.md, "Reverse mode").
+
+* [sample] Generated per algebra, over `ℤ/p` (`p = 2⁶¹ − 1`, law L's sampling: uniform
+  arguments): for every binary product, every unary operation (the duals, the reverse, the
+  involutions and the rest of the list), every plain sandwich, every `Unit` sandwich and
+  every cast of the algebra, and with respect to each argument in turn, the outputs are
+  summed with uniform weights to one number, and the tape's gradient of that number, applied
+  to a uniform step, equals the derivative along the step that a jet `Dual<Fp, 1>` carries;
+  the values are equal as well. Two different gradients agree on a uniform step with
+  probability `1/p`.
+* [sample] `tape::gradient`, `jacobian` (by rows), `pullback`, `gradient_array`,
+  `field_gradient` and the second derivatives `hvp` and `field_hvp` equal `jet::gradient`,
+  `jet::jacobian`, `field::gradient` and `field::hessian` applied to the step, exactly over
+  `ℤ/p`, on a polynomial of a twist and on a field of planes (`exact_over_the_prime_field`,
+  `fields_exactly`).
+* [prop] In `f64`, on a misfit through `exp`, sandwiches, a square root and a quotient: the
+  value has the jets' bits, and the gradient is within the stated bound of the jets'
+  (`within_the_bound_in_floats`). `Strict` values have the bits of the plain ones and are
+  never fused in the sweep.
+* [prop] The 16 functions of `Real` at their special points (zero of either sign, infinities,
+  NaN, the ends of each domain): the same value bits and the same derivative as the jets,
+  NaN where the jets give NaN, except where one mode meets `0 · ∞` and the other does not;
+  those cases are listed in numerics.md and tested as listed
+  (`the_real_functions_at_special_points`, `two_variables_at_special_points`,
+  `infinite_derivatives_and_exact_zeros`). `select_lt` and `all_lt` choose on the values and
+  record nothing (`selections_record_nothing`).
+* [doc] Not a law: the two modes are not bit-identical in floating point. The forward sweep
+  sums each derivative along the function's own order, the reverse one from the output back.
+
+### U. Assembled sums are the general derivatives (`tests/field_sums.rs`)
+
+For a function of a field that is a sum of local terms (ADR-067):
+
+* [sample] `field::gradient_of_sum` and `hessian_of_sum` (and `hessian_of_sum_by_columns`)
+  equal `field::gradient` and `field::hessian` of the summed function, exactly over `ℤ/p`
+  for polynomial terms, and [prop] within `64 ε` of the terms' sizes in `f64`.
+* [sample] The Hessian's cells are the pairs of sites that share a term, whatever the values
+  (a block that is zero is kept); a term that reads a site twice adds its derivatives along
+  both readings into one cell.
+* [sample] The Jacobian of a field of residuals, `jacobian_of_terms`, equals the map
+  `SparseMap::from_columns` builds from each residual's own derivative, and applied to a
+  step it is the directional derivative of the residuals (`Dual<Fp, 1>`), exactly.
+* [sample] A sum taken in bands of terms and added by the caller, in the order of the terms,
+  equals the sum taken at once, bit for bit in `ℤ/p` (the caller may spread the bands over
+  threads; in floating point the order of addition is then the bands').
+
 ## 4. Licensed rewrites
 
 Each law licenses a transformation:
