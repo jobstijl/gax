@@ -4,7 +4,7 @@
 extern crate std;
 
 use super::{Field, SparseMap};
-use crate::coef::{Coef, Real};
+use crate::coef::Coef;
 use crate::jet::{IntoScalar, Jet, variables};
 use crate::kind::{Extensor, Kind, Retype};
 use std::vec::Vec;
@@ -47,7 +47,7 @@ pub fn gradient<X, Y>(
     x: &Field<X>,
 ) -> (X::Coef, Field<ScalarOf<X, (X::Kind,)>>)
 where
-    X: Extensor<Slots = (), Coef: Real>,
+    X: Extensor<Slots = ()>,
     Y: IntoScalar<J1<X>>,
 {
     let constants: Field<Retype<X, (), J1<X>>> = x.map(|v| v.map_coefs(Jet::constant));
@@ -105,7 +105,7 @@ pub fn hessian<X, Y>(
     SparseMap<ScalarOf<X, (X::Kind, X::Kind)>>,
 )
 where
-    X: Extensor<Slots = (), Coef: Real>,
+    X: Extensor<Slots = ()>,
     Y: IntoScalar<J2<X>>,
 {
     type S<X> = <<X as Extensor>::Kind as Kind>::Scalar;

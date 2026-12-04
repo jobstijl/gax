@@ -25,8 +25,9 @@
 //! * **Batch kernels** (feature `batch`): `SparseMap::packed` lays the cells out for SIMD
 //!   once, so that a map applied many times (a stiffness inside an iteration) runs on lanes.
 //! * **Derivatives** with respect to a whole field: [`gradient`] and [`hessian`] for any scalar
-//!   function of a field; for energies that are sums of local terms, the chain rule through a
-//!   sparse map is far cheaper (see [`hessian`]).
+//!   function of a field; for a sum of local terms (springs, triangles), [`gradient_of_sum`],
+//!   [`hessian_of_sum`] and [`jacobian_of_terms`] differentiate each term over its own sites
+//!   and assemble, at a cost that does not grow with the field.
 //!
 //! ```
 //! use gax::field::{Field, SparseMap};
@@ -42,6 +43,7 @@
 
 extern crate std;
 
+mod assemble;
 mod block;
 mod dense;
 mod derivative;
@@ -54,6 +56,10 @@ mod pairing;
 mod solve;
 mod sparse;
 
+pub use assemble::{
+    HESSIAN_TERM_MAX, TermJet, TermJet2, TermJetColumn, gradient_of_sum, hessian_of_sum,
+    hessian_of_sum_by_columns, jacobian_of_terms,
+};
 pub use block::{BlockLu, BlockMap};
 pub use derivative::{gradient, hessian};
 pub use direct::{Singular, SparseLu};
