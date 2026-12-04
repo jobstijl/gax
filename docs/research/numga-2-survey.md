@@ -103,8 +103,53 @@ bivector (`slope: Scalar+ <- Bivector+`, `k = 2`), so its element does not move;
 chain exists upstream as a notebook only (no `core.py`, no test), at both revisions.
 
 The second half of H3 (no port's number moves for another reason of the pairings) is decided
-in section 6 from the examples themselves: the table above shows two further reasons a number
-can move, `dot` on intrinsic values and `trace(1, 2)` with an intrinsic first input.
+in section 5 from the callers: the table above shows two further reasons a number can move,
+`dot` on intrinsic values and `trace(1, 2)` with an intrinsic first input.
+
+## 5. The library, change by change
+
+Every commit of `35797de..6e6dbaa4` that touches `numga/` was read (rendering and WGSL apart)
+and set against gax's sources. The full table (24 rows, with numga's code, gax's code, the ADR
+touched) and the per-call classification of the callers are in
+[numga-2-survey/library.md](numga-2-survey/library.md) and
+[numga-2-survey/library-callers.md](numga-2-survey/library-callers.md). The verdicts:
+
+| change in numga | gax today | decision |
+|---|---|---|
+| `adjugate` and `trace(1, 2)` read a pairing with its extrinsic factor first (`4e5f35cc`) | the complement on the left, the pin's rule (`Complement::PAIRS`) | **take** (WP3): the adjugate becomes an involution in every dimension, a positive form pulls back to a positive one |
+| `dot` by orientation: of intrinsic operands, the dot of their duals; mixed orientations refused (`e51d487f`) | `metric`: `⟨a ~b⟩₀` whatever the orientations | **keep `metric`**; numga kept the same form as `scalar_product(b.reverse())`, and `norm`, `contract`, law S stand on it. The mapping goes into guide §17 and ADR-009 |
+| `antinorm` (`f75cc557`): the size by that `dot`; a point's bulk, a direction's length | `ideal_norm` on PGA points and directions only | **take** as a generated method on every kind (`antinorm`, `antinorm_squared`), `ideal_norm` kept and tied to it by a law |
+| the algebra-free `Topology` with `chains`, `loops`, `grid`, `torus`, `rings`, `product`, `cone`, `border`, `subset`, `off` | `Topology<N>` without those constructors and operators | **take** those the examples use, in numga's vertex and simplex order (fixtures match only on the same lists) |
+| `Cubical`, `MultiChain`, `ChainMap` | nothing | not now: no example uses them (0 of 191 units) |
+| `to_dense` on a sparse map; a field of maps acting as its diagonal on a sparse map; `derive.touching`/`without`; `antidot` and `nullspace(weight)` (both added and withdrawn) | explicit forms exist (`SparseMap::eigh_all`, `BlockMap`, `from_diagonal`) | not taken |
+| interned algebras, types without strings, the site-by-site solve, plain-number sparse cells, kept factorizations, `where` with a plain zero, a number scaling a sparse map on either side, the sandwich refusing a versor type of both parities, correlations in `eigh` | all present in another form (types, `Field::map` with `solve`, `SparseLu`/`BlockLu` kept by the caller, `select_lt`, generated `>>` for one parity only) | has |
+
+**What the pairing decision moves in gax** (H3, second half). 89 calls of `adjugate` and
+`trace_inputs` in the ports were classified by the types in the code: 75 are unchanged
+(an odd dimension, or no extrinsic odd-grade side) and 14 are negated, each a whole map, in
+seven files of five ports: `electromagnetism_fresnel` (2; numga's head asserts the same),
+`relativity_moving_mirror` (1: the wave operator), `surfaces_dirac_kahler` (4),
+`surfaces_regge_calculus` (3, and one test's sign), `surfaces_whitney_forms` (4, and an energy
+assertion that loses its minus sign). In the surfaces ports the negated conductances pass
+through a solve that accepts either sign, so their results hold. In `crates/`, two assertions
+of `tests/adjugate.rs` (`adjugate` twice is now the map, not its negative) and laws F and G
+restated. The second reason a number can move, `dot` on intrinsic values, moves nothing in gax
+because gax keeps `metric`; the ports whose upstream now calls `dot` on intrinsic values are
+in section 6 under F.
+
+**H3, verdict: confirmed with one addition.** The gradient-to-element relation changes by
+`(−1)ᵏ` for extrinsic kinds in even dimensions and nowhere else (section 4), and no port's
+number moves for another reason of the pairings; the addition is the trace of two inputs,
+which changes on the same condition (intrinsic first input, even dimension) and has no caller
+in an even-dimensional port.
+
+**The stock shapes** are not in numga's library but in `examples/util/shapes.py`; 38 units
+call them. Those built by a listing or by `Simplicial`'s constructors (`disk`, `torus`, `box`,
+`flat_torus`, `ball` apart from its sphere) are reproduced by porting the constructors in
+numga's order. Those that pass through scipy (`sphere`, `delaunay`, `convex_boundary`, the
+polytopes, the three Delaunay disks) have Qhull's face order: a port matches them per vertex
+or per face only by reading the mesh from a fixture, and otherwise compares quantities that
+do not depend on the order.
 
 ## 6. The examples that changed
 
