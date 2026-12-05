@@ -1105,15 +1105,19 @@ commit `13aa734`, three repeats, the 1-minute load 1.41, 1.28 and 1.38 at their 
   writes by hand (one factorization, 38 solves) 0.60 to 0.64 ms; one recording is 54 234
   operations, 2.2 MB.
 
-### Adjoint kernels (ADR-070, an experiment)
+### Adjoint kernels (ADR-070, an experiment; deleted in Phase 16)
 
-`benches/adjoint_kernels.rs`: the tape's gradient with every multiplication of a kernel recorded
-(`tape`) and with a product or a sandwich of values as one call whose adjoint is generated
-code (`calls`, the statement `adjoint kernels;`). PGA3D's kinds and CGA3D's even part are
-declared twice in the binary, without the statement and with it, and each function is
-written once for both. Hypothesis H6. The working tree after `13aa734` (the commit of this
-section), three repeats, the 1-minute load 1.27, 1.43 and 1.17 at their starts and 1.69,
-1.17 and 1.04 at their ends.
+The tape's gradient with every multiplication of a kernel recorded (`tape`) against the
+same with a kernel as one call whose adjoint is generated code (`calls`, the statement
+`adjoint kernels;`). PGA3D's kinds and CGA3D's even part were declared twice in one binary
+(`benches/adjoint_kernels.rs`), without the statement and with it, and each function was
+written once for both. It was measured twice. The second measurement decided the
+experiment, and the statement, the generator's module, the tests and the bench are deleted:
+the last commit that has them is `3083427`.
+
+**Phase 15: the products and the sandwiches of values as calls.** The working tree after
+`13aa734`, criterion, three repeats, the 1-minute load 1.27, 1.43 and 1.17 at their starts
+and 1.69, 1.17 and 1.04 at their ends.
 
 | function | value | tape | calls | tape / calls | tape / value | calls / value | recorded: tape | calls | bytes: tape | calls | bytes, tape / calls |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1122,33 +1126,65 @@ section), three repeats, the 1-minute load 1.27, 1.43 and 1.17 at their starts a
 | a thousand PGA3D motors' product, 8 000 inputs | 6.15 µs (6.15 to 6.15) | 521 µs (520 to 521) | 92.8 µs (92.2 to 93.2) | 5.61 (5.59 to 5.65) | 84.7 (84.6 to 84.8) | 15.1 (15.0 to 15.2) | 95 928 | 17 007 | 3 837 120 | 896 064 | 4.28 |
 | a thousand CGA3D even versors' product, 16 000 inputs | 35.8 µs (35.7 to 35.9) | 3.4 ms (3.38 to 3.44) | 282 µs (281 to 282) | 12.1 (12.0 to 12.2) | 95.1 (94.6 to 95.8) | 7.87 (7.84 to 7.88) | 511 536 | 33 015 | 20 461 440 | 1 728 192 | 11.84 |
 
-* **A chain of products is where it gains**: every operation but the last sum is inside a
+**Phase 16, the deciding measurement: also a map applied (`of`) and the sandwiches of maps
+as calls**, a call per slot entry (commit `3083427`). The value, the tape and the calls are
+timed in turn, 50 rounds of 20 ms each, and a time is the median of its 50; three repeats,
+each started with the 1-minute load under 1.5: 1.42, 1.33 and 1.35 at their starts, 1.33,
+1.35 and 1.42 at their ends. A number is the middle repeat, with the smallest and the
+largest. Ryzen 7 5800X, rustc 1.99.0, `-C target-cpu=native`.
+
+| function | value | tape | calls | tape / calls | tape / value | calls / value | recorded: tape | calls | bytes: tape | calls | bytes, tape / calls |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| a camera's misfit, 6 inputs | 184 ns (184 to 184) | 18.75 µs (18.70 to 18.80) | 9.57 µs (9.565 to 9.574) | **1.96 (1.955 to 1.963)** | 102 (102 to 102) | 52.0 (52.0 to 52.1) | 3 184 | 1 054 | 127 360 | 57 520 | 2.21 |
+| eight cameras' misfit, 48 inputs | 1.465 µs (1.465 to 1.465) | 150.4 µs (150.1 to 150.5) | 75.18 µs (75.14 to 75.24) | **2.00 (1.998 to 2.002)** | 103 (102 to 103) | 51.3 (51.3 to 51.3) | 25 417 | 8 377 | 1 016 680 | 457 960 | 2.22 |
+| a thousand PGA3D motors' product, 8 000 inputs | 6.156 µs (6.154 to 6.156) | 522.0 µs (522.0 to 522.9) | 93.01 µs (92.99 to 93.02) | 5.61 (5.61 to 5.62) | 84.8 (84.8 to 84.9) | 15.1 (15.1 to 15.1) | 95 928 | 17 007 | 3 837 120 | 896 064 | 4.28 |
+| a thousand CGA3D even versors' product, 16 000 inputs | 35.96 µs (35.90 to 35.96) | 3.511 ms (3.500 to 3.511) | 261.7 µs (261.7 to 261.9) | 13.4 (13.38 to 13.42) | 97.6 (97.5 to 97.7) | 7.29 (7.28 to 7.29) | 511 536 | 33 015 | 20 461 440 | 1 728 192 | 11.84 |
+
+The camera's misfit of 6 inputs, repeat by repeat: the tape 18.80, 18.70 and 18.75 µs, the
+calls 9.574, 9.565 and 9.566 µs, the ratio 1.963, 1.955 and 1.960.
+
+* **H6 of Phase 16 is refuted: 1.96 times, where adopting the statement asked for 3** (1.40
+  in Phase 15). The value has the same bits with the statement as without it, and the
+  gradients agree to `1e-12`.
+* **The record shrank three times and the time two.** With the maps applied and the
+  sandwiches of maps as calls the camera records 1 054 entries for 3 184; what is left is
+  the exponential, the division by the weight, the scalar multiple and the distances, and
+  about seventy calls (two a point and a dozen for the maps, counted in the function's
+  text). A call does not cost what its entries cost: the chain's motor
+  product takes 93 ns as a call, whatever is inside it (the record of a call is a function
+  of its own that borrows the thread's tape and extends three lists, and its pullback goes
+  through a function pointer), and an entry of the plain tape takes 5.9 ns here. A motor
+  product is 88 entries, and gains 5.6 times; a 4 × 4 map on a point is 28, and a sandwich
+  of a point about 40: kernels of that size gain two times, not five. This is an estimate
+  from the totals, not a profile.
+* **A chain of products is where it gained**: every operation but the last sum inside a
   call. A PGA3D motor product is 88 entries on the tape and 9 as a call (8 outputs and the
   call), 5.6 times faster for the whole gradient; a product of CGA3D's even versors (16
-  coefficients, 256 multiplications) is 496 entries or 17, 12 times faster. The gradient
-  then costs 15 and 8 values where the tape's costs 85 and 95.
-* **In bytes** the PGA3D chain is 4.3 times smaller, not 9.8: a call keeps its sixteen
-  inputs' values and entry numbers beside the entries (192 bytes), and the entries are 40
-  bytes with the sweep's adjoint. The CGA3D chain is 11.8 times smaller.
-* **The camera's misfit gains 1.4 times**, in time and in bytes: the calls (the sandwiches
-  of values and the larger products) replace 35 of a hundred of its entries; the exponential, the
-  sandwiches of maps, the maps applied to the points, the division by the weight and the
-  distances are recorded as before.
-* **The price.** The module of the standard PGA3D with the statement is 6.54 MB of source
-  for 4.08 MB (1.60 times: 506 of its 1 315 products and 176 of its 196 sandwiches get an
-  adjoint), CGA3D's 13.20 MB for 5.72 MB (2.31 times: 577 of 889 and 87 of 88);
-  generating PGA3D's takes 1.0 s for 0.2 s (a debug build of the generator, the second
-  emission in one process; CGA3D's 10.7 s after 11.7 s for the first, so its share is
-  inside what the generator caches). A binary that declares the algebra, takes one
-  gradient through a product and prints it, built three times each (rustc 1.99.0, four
-  jobs, the load 1.0 to 4.1):
+  coefficients, 256 multiplications) is 496 entries or 17, 12 to 13 times faster. In bytes
+  the PGA3D chain is 4.3 times smaller, not 9.8: a call keeps its sixteen inputs' values
+  and entry numbers beside the entries (192 bytes), and the entries are 40 bytes with the
+  sweep's adjoint. No port has such a function (ADR-071, section 5).
+* **The price grew with the calls.** The module of the standard PGA3D with the statement
+  was 6.54 MB of source for 4.08 MB in Phase 15 (1.60 times: 506 of its 1 315 products and
+  176 of its 196 sandwiches with an adjoint) and 7.76 MB for 4.10 MB in Phase 16 (1.89
+  times: a second kernel for each of the 176 sandwiches, on a map's slot entry, and 39
+  sizes of a map applied); CGA3D's 13.20 MB for 5.72 MB (2.31 times: 577 of 889 and 87 of
+  88) and then 17.43 MB for 5.74 MB (3.04 times). Generating PGA3D's took 1.7 s for 0.2 s
+  (a debug build of the generator, the second emission in one process), CGA3D's 11.1 s
+  after 8.6 s. A binary that declares the algebra, takes one gradient through a product
+  and prints it, built three times each at four jobs (rustc 1.99.0; the load 1.0 to 4.1 in
+  Phase 15, 1.3 to 3.1 in Phase 16):
 
-  | the algebra declared | debug, without | with | release, without | with |
-  |---|---|---|---|---|
-  | PGA3D's ten kinds | 3.9 s (3.88 and 3.88; a first build with the dependencies left out) | 10.0 s (9.91 to 10.05) | 4.2 s (4.09 to 4.40) | 9.5 s (9.28 to 9.85) |
-  | CGA3D's even part (five kinds) | 14.0 s (13.97 to 14.05) | 17.5 s (17.34 to 17.59) | 13.2 s (12.97 to 13.52) | 15.6 s (15.28 to 15.87) |
+  | the algebra declared | measured | debug, without | with | release, without | with |
+  |---|---|---|---|---|---|
+  | PGA3D's ten kinds | Phase 15 | 3.9 s (3.88 and 3.88; a first build with the dependencies left out) | 10.0 s (9.91 to 10.05) | 4.2 s (4.09 to 4.40) | 9.5 s (9.28 to 9.85) |
+  | | Phase 16 | 3.8 s (3.83 to 3.94) | 14.3 s (14.29 to 14.33) | 3.9 s (3.83 to 3.87) | 13.0 s (12.94 to 13.02) |
+  | CGA3D's even part (five kinds) | Phase 15 | 14.0 s (13.97 to 14.05) | 17.5 s (17.34 to 17.59) | 13.2 s (12.97 to 13.52) | 15.6 s (15.28 to 15.87) |
+  | | Phase 16 | 13.9 s (13.85 to 13.98) | 19.8 s (19.78 to 19.84) | 11.8 s (11.76 to 11.84) | 17.2 s (16.96 to 17.20) |
 
-  2.6 and 2.3 times the build for PGA3D, 1.25 and 1.2 times for CGA3D's even part.
+  2.6 and 2.3 times the build for PGA3D in Phase 15 and 3.7 and 3.4 times in Phase 16;
+  1.25 and 1.2 times for CGA3D's even part, then 1.4 and 1.45 times. Every user of the
+  algebra would pay it, with a tape or without.
 
 ## The ports at numga 2.0 (Phase 16)
 

@@ -137,12 +137,11 @@ summation only.
   `|g_tape − g_jet| ≤ 4 (d + 2) ε A` for every coefficient, with `A` from a second sweep of
   the same tape on absolute values (`tape::gradient_with_bound`). What is seen is far
   inside: the worst is under `8 ε A`.
-* **Under `adjoint kernels;`** (ADR-070, an experiment) a call's value is the kernel's in
-  `f64`, bit for bit, and its adjoint sums the kernel's chains inside generated code, in an
-  order of its own: the gradients with and without the statement agree to `1e-13` of the
-  largest coefficient on the tests' polynomials (`tests/adjoint_kernels.rs`). The bound above is
-  not computed there: the sweep on absolute values passes through a call with the call's
-  signs, and the longest chain counts a call as one operation.
+* **Through a recorded call** (the tape's call entry, ADR-071, section 1) the bound above
+  is not computed: the sweep on absolute values passes through a call with the call's
+  signs, and the longest chain counts a call as one operation. A rule that records a call
+  states its own bound. (The generated adjoint kernels of ADR-070, which were such calls,
+  were deleted in Phase 16.)
 * **Exact where nothing rounds.** Over `Fp` the tape's derivative is the jets', for every
   product, sandwich, cast and unary operation of every standard algebra (laws.md, law T).
 * **Special points.** The functions of `Real` have the jets' derivatives at zeros,

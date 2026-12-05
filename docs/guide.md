@@ -790,15 +790,6 @@ gax::algebra! {
   for them the scheme is slower. The price is in the rounding: the results of a scheme are
   differences of larger numbers, with error bounds 12 to 14 times the table's
   ([numerics.md](numerics.md)). No standard algebra declares it (ADR-065).
-* **One tape entry per kernel** (an experiment). With the statement `adjoint kernels;` a
-  product or a sandwich of values called on tape values (`gax::tape`, section 15) is
-  recorded as one call, and the sweep runs an adjoint that the generator made from the
-  kernel's program and proved to be its transpose. A gradient through a chain of a thousand
-  motor products is 5.6 times faster for it and its tape 4.3 times smaller; one through
-  CGA3D's even versors 12 times. A function that is mostly something else gains little: a
-  camera's misfit 1.4 times. Every other coefficient type compiles what it compiled. The
-  price is the module, 1.6 to 2.3 times larger, and its build. No standard algebra declares
-  it (ADR-070).
 * **Above 9 dimensions** declare the grades you compute with, and `no Multivector;`:
 
   ```rust,ignore

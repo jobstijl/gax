@@ -3886,8 +3886,13 @@ existing changes.*
   every accepted step, which is what the ports need.
 
 ## ADR-070: Generated adjoint kernels: one tape entry per kernel call (an experiment)
-*Status: an experiment (Phase 15, WP6), behind the statement `adjoint kernels;`, which no
-standard algebra declares. Adopted nowhere; ADR-071 says what adopting it would cost.*
+*Status: withdrawn (Phase 16, WP8). It was an experiment of Phase 15 (WP6) behind the
+statement `adjoint kernels;`, which no standard algebra declared. Measured again with the
+maps applied and the sandwiches of maps as calls, a camera's misfit gains 1.96 times where
+adopting it asked for 3: the statement, the generator's module, its tests and its bench are
+deleted (the last commit that has them is `3083427`; the last bullet has the numbers). The
+tape's call entry stays, for the rules of ADR-071, section 1. What follows describes the
+experiment as it was.*
 
 * **The problem.** The tape of ADR-068 records what a kernel does one multiplication at a
   time: a motor product is 88 entries, each written to memory and read back by the sweep at
@@ -4001,6 +4006,58 @@ standard algebra declares. Adopted nowhere; ADR-071 says what adopting it would 
   existing kernels for the adjoints where the algebra has them: 90 to 97 of a hundred do
   (below), through sign changes and projections that differ per kernel; the transposed
   program needs no case analysis and is proved the same way for every kernel.
+* **Phase 16: the deciding measurement, and the deletion** (WP8). ADR-071, section 5 named
+  what the camera's record lacked, and the first two were built under the statement, each
+  a call per slot entry, as the products with open slots were:
+  * **A map applied** (`Of::of`; a composition and a map of several slots a call per pair
+    of slot entries): a matrix on a vector, one kernel per pair of sizes of the algebra's
+    kinds (four rows on a point: 28 operations as 4 outputs and a call, the adjoint 32
+    multiplications), reached from the generic `of` through a hidden function of `Kind`
+    that the generated kinds implemented.
+  * **A sandwich of a map**, by a plain versor and by a `Unit` one: the map path on one
+    slot entry as a kernel of its own (the matrix of the sandwich from the versor, then
+    its rows on the entry, operation for operation as the map path computes them, so that
+    the value kept its bits; a `Unit` versor's value path is proved equal to it only on
+    the unit condition, so a call of that kernel per entry was not taken).
+  * **Proved and checked as the others.** Each adjoint against `Σ_o w_o ∂p_o/∂x_i` of its
+    kernel's own polynomials, exactly, when it was generated: the 897 kernels of the
+    standard PGA3D with the statement (506 products, 176 sandwiches of values, 176 of
+    maps, 39 sizes of a map applied) and CGA3D's 793 (577, 87, 87, 42). Over `Fp` the
+    tape's gradient, the rows of its Jacobian and its second derivatives through
+    sandwiches of maps (by a motor, a `Unit` motor, a reverse and a plane), compositions
+    and a map of two slots were those without the statement and the jets'; in `f64` the
+    value had the same bits; a function of maps alone recorded 349 entries for 2 116.
+  * **Measured** (performance.md, "Adjoint kernels"; old and new in one binary, timed in
+    turn, three repeats started at loads 1.42, 1.33 and 1.35; Ryzen 7 5800X, rustc 1.99.0,
+    `-C target-cpu=native`). The camera's misfit of 6 inputs: **9.57 µs for the tape's
+    18.75 µs, 1.96 times (1.955 to 1.963)**; of 48 inputs 75.2 µs for 150.4 µs, 2.00 times
+    (1.998 to 2.002); 1 054 entries for 3 184 (3.0 times fewer), 57 520 bytes for 127 360
+    (2.2 times). The chains: 5.61 times (5.61 to 5.62) and 13.4 times (13.38 to 13.42).
+    The module: PGA3D's 7.76 MB for 4.10 MB (1.89 times, 1.60 before), CGA3D's 17.43 MB
+    for 5.74 MB (3.04 times, 2.31 before). A build that declares PGA3D's ten kinds: 14.3 s
+    for 3.8 s in debug and 13.0 s for 3.9 s in release (3.7 and 3.4 times; 2.6 and 2.3
+    before); CGA3D's even part 19.8 s for 13.9 s and 17.2 s for 11.8 s (1.4 times).
+  * **Verdict on H6 of Phase 16** ("with the maps applied and the sandwiches of maps as
+    calls, a camera's misfit under `adjoint kernels;` is at least 3 times faster than on
+    the plain tape"): **refuted, 1.96 times.** The record shrank three times, as section 5
+    of ADR-071 expected, and the time did not follow it: a call costs about what the
+    chain's does (93 ns for a motor product of 88 entries) whatever is inside, and the
+    camera's kernels are a 4 × 4 map on a point (28 entries, at 5.9 ns each on the plain
+    tape) and a sandwich of a point. That reading is an estimate from the totals, not a
+    profile. ADR-071's "5 times, not 1.4" was the chain's ratio carried to kernels a third
+    of its size.
+  * **Deleted**: the statement (`adjoint kernels;` is an unknown declaration again),
+    `gax-gen/src/adjoints.rs` (the transposition, its proof, and the search for the
+    adjoints that are kernels already), the openings in the generated products and
+    sandwiches, the hidden function of `Kind` and its branch in `Of::of`,
+    `gax-gen/tests/adjoint_kernels.rs`, `gax/tests/adjoint_kernels.rs` and
+    `gax-bench/benches/adjoint_kernels.rs`. The standard algebras never declared it:
+    `gax-regen --check` finds them unchanged. **Kept**: the tape's call entry
+    (`Coef::RECORDS_CALLS`, `Coef::recorded_call`, the trait `AdjointKernel`, the entry and
+    its sweep in `tape.rs`) with its own tests in `gax-core` (a call is one entry and the
+    same gradient, under second derivatives and exactly over `Fp`; a call that does not
+    fit fills the tape): the rule for the direct solves records through it. The counts
+    above of the adjoints that are kernels the algebra has stand without the code.
 
 ## ADR-071: Beyond the tape as built: rules for solvers, checkpoints, coloured Hessians, lanes (a proposal)
 *Status: proposed (Phase 15, WP7). Design only: nothing here is built. Each piece is sized on
@@ -4184,6 +4241,11 @@ the derivatives ADR-066 put in class 3 and on the ports' own loops and solves.*
 
 ADR-070 measured them: 5.6 and 12 times on chains of products, 1.4 times on the camera's
 misfit, for a module 1.6 to 2.3 times larger and a build 1.2 to 2.6 times longer.
+
+**Closed in Phase 16** (ADR-070, its last bullet). The first piece named below was built
+and measured: with `of` and the sandwiches of maps as calls the camera's misfit gains 1.96
+times, not the 5 estimated here and not the 3 that adopting asked for, for a module 1.9 to
+3.0 times larger. The experiment is deleted; this section is the record of the plan.
 
 * **Declared in a standard algebra as it is, it does not pay.** Every user of `pga3d`
   would compile 2.5 MB more of source (its ten kinds declared alone build in 4 s without
@@ -4654,3 +4716,4 @@ Stated before the work (`.claude/briefs/phase-16.md`), with what was found.
 | H2 | The 23 new examples need at most 8 new gax features, and at least half of them need none | **the count confirmed, the half refuted by a little** | ADR-073, the survey's sections 7 and 8. Six things are lacking and one of them is in gax itself (numga's product triangulations in numga's order); it is needed by 11 examples, so 10 of 23 need nothing, not 12 |
 | H3 | Upstream's pairing change is the one sign ADR-066 derived, `(−1)ᵏ` for an element made from a gradient by `.adjugate()` of an extrinsic kind of grade `k` in an even dimension, and no port's number moves for another reason of the pairings | **confirmed, with one addition** | ADR-073, the survey's sections 4 and 5, numga run at both revisions. The sign is that one, in even dimensions only. The trace of two inputs changed on the same condition (an intrinsic first input); no port calls it in an even dimension. `dot` of intrinsic values changed too, and gax keeps `metric`. 14 of the ports' 89 calls change sign, in five ports (ADR-075) |
 | H4 | On Phase 15's tools: electrostriction's private assembly replaced by `hessian_of_sum` stays within 1.2 times of its own time; multiview's second-order tests run on a default 2 MB test thread through `tape::hvp` and are no slower; odometry with an exact Jacobian from `jacobian_of_terms` converges in no more iterations than with its truncated one | **confirmed in all three** | `docs/performance.md`, "The ports on Phase 15's tools". Electrostriction's Newton step takes 783 to 790 µs on three `hessian_of_sum` calls where its own assembly took 742 to 748 µs (1.06; the derivatives alone 1.11). Multiview's coupled-Newton test takes its Hessian by twelve `tape::hvp` calls, passes on a 128 KiB stack in release and takes 3.4 to 4.4 ms where the nested jets took 4.1 to 4.5 ms on 256 MiB. Odometry converges at the same rate with either Jacobian (one step meets numga's criterion, seven reach rounding); the exact one ends 8.8e-4 and 3.0e-4 of a standard deviation from numga's optimum and costs 1.26 to 1.3 times a step. Beyond the hypothesis: elastica moved to `gradient_of_sum` at 15 times the time of its forces by hand, because those were not the energy's derivative (they differ in the fourth order, not the second as Phase 15 wrote: 1.3e-3 of the largest forque on its cord); the shells keep their forces by hand, 4.4 times faster than two `gradient_of_sum` calls, which are their test now |
+| H6 | With the maps applied (`of`) and the sandwiches of maps as calls, a camera's misfit under `adjoint kernels;` is at least 3 times faster than on the plain tape (1.4 times in Phase 15) | **refuted: 1.96 times** | ADR-070, its last bullet; `docs/performance.md`, "Adjoint kernels". Both were built as calls per slot entry, each adjoint proved when it was generated, and old and new timed in turn in one binary, three repeats started at loads 1.42, 1.33 and 1.35: 9.57 µs for the tape's 18.75 µs at 6 inputs (1.955 to 1.963), 75.2 µs for 150.4 µs at 48 (1.998 to 2.002); 1 054 entries for 3 184. The chains keep 5.6 and 13.4 times. The module grew to 1.89 (PGA3D) and 3.04 times (CGA3D), a build of PGA3D's kinds to 3.4 to 3.7 times. By the brief's rule the experiment is deleted: the statement, the generator's module, the tests and the bench. The tape's call entry stays for the rule of the direct solves |
