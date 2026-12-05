@@ -25,6 +25,9 @@ pub fn at(index: isize, len: usize) -> usize {
     }
 }
 
+/// A relaxation: the modes mixed, their eigenvalues, and the amplitudes of each frame.
+pub type Relaxation = (Vec<Field<Scalar>>, Vec<f64>, Vec<Vec<f64>>);
+
 /// The torus cavity: its operators, the flux-preserving subspace, the inverse eigenvalues, the
 /// modes on the edges, and the gradient directions' count.
 pub struct Cavity {
@@ -38,9 +41,15 @@ pub struct Cavity {
 }
 
 impl Cavity {
+    /// The scenario's cavity.
     pub fn new() -> Self {
-        let (mesh, vertices) = solid_torus(MAJOR_RADIUS, MINOR_RADIUS, N_MAJOR, N_MINOR);
-        let free = flux_preserving(&mesh, N_MAJOR, N_MINOR);
+        Cavity::of(N_MAJOR, N_MINOR)
+    }
+
+    /// The cavity of `n_major` slices of `n_minor` around the tube.
+    pub fn of(n_major: usize, n_minor: usize) -> Self {
+        let (mesh, vertices) = solid_torus(MAJOR_RADIUS, MINOR_RADIUS, n_major, n_minor);
+        let free = flux_preserving(&mesh, n_major, n_minor);
         let operators = Operators::new(&mesh, &vertices);
         let (mu, free_modes, null) =
             coexact_helicity_eigh(&free, &operators.stiffness, &operators.helicity);
@@ -54,15 +63,28 @@ impl Cavity {
         }
     }
 
-    /// The selected modes, their eigenvalues `1 / μ`, and the amplitudes of each frame.
-    pub fn relaxation(&self) -> (Vec<Field<Scalar>>, Vec<f64>, Vec<Vec<f64>>) {
-        let picked: Vec<usize> = SELECTED.iter().map(|&k| at(k, self.mu.len())).collect();
+    /// The scenario's selected modes, their eigenvalues `1 / μ`, and the amplitudes of each
+    /// frame.
+    pub fn relaxation(&self) -> Relaxation {
+        self.relaxation_of(&SELECTED, &INITIAL_WEIGHTS, RELAXATION_TIME, FRAMES)
+    }
+
+    /// The modes `selected`, their eigenvalues `1 / μ`, and their amplitudes from `weights` at
+    /// `frames` even times up to `span`.
+    pub fn relaxation_of(
+        &self,
+        selected: &[isize],
+        weights: &[f64],
+        span: f64,
+        frames: usize,
+    ) -> Relaxation {
+        let picked: Vec<usize> = selected.iter().map(|&k| at(k, self.mu.len())).collect();
         let modes = picked.iter().map(|&k| self.modes[k].clone()).collect();
         let eigenvalues: Vec<f64> = picked.iter().map(|&k| 1.0 / self.mu[k]).collect();
-        let times: Vec<f64> = (0..FRAMES)
-            .map(|k| RELAXATION_TIME * k as f64 / (FRAMES - 1) as f64)
+        let times: Vec<f64> = (0..frames)
+            .map(|k| span * k as f64 / (frames - 1) as f64)
             .collect();
-        let states = selective_decay(&INITIAL_WEIGHTS, &eigenvalues, &times);
+        let states = selective_decay(weights, &eigenvalues, &times);
         (modes, eigenvalues, states)
     }
 }
