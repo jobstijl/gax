@@ -9,6 +9,14 @@
 //! the collineation put it. The animation swings the rear lens to zoom while the focus and the
 //! aperture change; the sensor is rasterised from the 60 cones as implicit functions, with a
 //! side view of the train and numga's three stills (wide, tele, and tele with a tilted sensor).
+//!
+//! The blur outline (`cone_section`) follows numga `6e6dbaa4`: the directions of the sensor
+//! evenly round without a closing sample, and each sample along its direction from the chief
+//! ray's hit. numga writes the step as `(root - b) / a` of the cone's form paired plane first;
+//! up to `35797de` it paired point first, which in PGA3D negates the three coefficients, and the
+//! same expression was the step against the direction (the same conic, each sample where the
+//! opposite direction's belongs). The port takes the positive step whatever the pairing's sign,
+//! and a test holds both against numga's numbers (`fixtures/numga_lens_camera.txt`).
 
 use gax_numga_examples::{
     Align, Anim, Axes, Canvas, Light, Marker, Point2, Rect, backdrop, caption, palette, run_with,
@@ -41,7 +49,7 @@ mod lens {
 
     /// A thin lens of focal length `focal` in the home plane, as a collineation of points and as
     /// the induced map on lines.
-    pub fn thin_lens(focal: f64) -> (PointMap, LineMap) {
+    pub fn thin_lens_maps(focal: f64) -> (PointMap, LineMap) {
         let p = Point::slot();
         let l = Ray::slot();
         let points = p + Point::origin() * (home() & p).gp(1.0 / focal);
@@ -52,7 +60,7 @@ mod lens {
     /// A ball of the given radius about the origin; its section with the home plane is the
     /// aperture rim. The coordinate planes through the origin, each with its pairing (the
     /// squared distances add up), less the plane at infinity times the squared radius.
-    pub fn ball(radius: f64) -> Quadric {
+    pub fn aperture_ball(radius: f64) -> Quadric {
         let x = Point::slot();
         let infinity = Plane::infinity();
         let mut q = (infinity * (infinity & x)).gp(-radius * radius);
@@ -90,7 +98,7 @@ mod lens {
     /// Place the lenses, focus the sensor, and carry each scene point's aperture cone to the
     /// sensor side.
     #[allow(clippy::too_many_arguments)]
-    pub fn expose(
+    pub fn camera_exposure(
         scene: &[Point],
         subject: Point,
         focal: [f64; 2],
@@ -101,7 +109,7 @@ mod lens {
         rim: [Point; 3],
     ) -> Exposure {
         // Place the lenses [front, rear], then compose their point maps and their line maps.
-        let lenses = focal.map(thin_lens);
+        let lenses = focal.map(thin_lens_maps);
         let points: [PointMap; 2] = core::array::from_fn(|i| {
             placements[i] >> lenses[i].0.of(placements[i] << Point::slot())
         });
@@ -111,7 +119,7 @@ mod lens {
         let (front_plane, rear_plane) = (placements[0] >> home(), placements[1] >> home());
         let collineation = points[1].of(points[0]);
         let train = rear.of(front);
-        let pupil_ball = placements[0] >> ball(radius).of(placements[0] << Point::slot());
+        let pupil_ball = placements[0] >> aperture_ball(radius).of(placements[0] << Point::slot());
 
         // The focus point's image places the sensor; the tilt turns it about that image.
         let image = collineation.of(focus).unitized();
@@ -156,26 +164,39 @@ mod lens {
         }
     }
 
-    /// The boundary of the sensor's section of a cone, traced from a point inside it along the
-    /// sensor plane: along each direction the cone's form is a quadratic, and its root is the
-    /// boundary.
-    pub fn section(cone: Quadric, start: Point, frame: M, samples: usize) -> Vec<Point> {
+    /// The unit direction of the sensor at `angle` from its `y` towards its `z`.
+    pub fn sensor_direction(frame: M, angle: f64) -> Point {
+        let turn = Motor::rotation_about(Point::direction(1.0, 0.0, 0.0), angle);
+        frame >> (turn >> Point::direction(0.0, 1.0, 0.0))
+    }
+
+    /// The steps from a unit point `start` along the direction `across` to a cone, as their
+    /// midpoint and half their distance: along `start + across t` the cone's form is the
+    /// quadratic `a t² + 2 b t + c`. At the cone's vertex the roots can miss by rounding: then
+    /// the midpoint, where they meet.
+    pub fn steps_to_cone(cone: Quadric, start: Point, across: Point) -> (f64, f64) {
+        let (a, b, c) = (
+            (across & cone.of(across)).s(),
+            (across & cone.of(start)).s(),
+            (start & cone.of(start)).s(),
+        );
+        measure::roots(a, b, c).unwrap_or((-b / a, 0.0))
+    }
+
+    /// The boundary of the sensor's section of a cone, traced outward from a point inside it
+    /// along `samples` directions of the sensor, evenly round: each sample is where its
+    /// direction first leaves the section, the positive step to the cone. (Up to numga
+    /// `35797de`, and in this port until it followed `6e6dbaa4`, the sample was the negative
+    /// step, the boundary on the far side of the start, and the last direction repeated the
+    /// first.)
+    pub fn cone_section(cone: Quadric, start: Point, frame: M, samples: usize) -> Vec<Point> {
+        let start = start.unitized();
         (0..samples)
             .map(|k| {
-                let theta = core::f64::consts::TAU * k as f64 / (samples - 1) as f64;
-                // The direction `+y` turned by theta about `x`, in the sensor.
-                let turn = Motor::rotation_about(Point::direction(1.0, 0.0, 0.0), theta);
-                let across = frame >> (turn >> Point::direction(0.0, 1.0, 0.0));
-                let (a, b, c) = (
-                    (across & cone.of(across)).s(),
-                    (across & cone.of(start)).s(),
-                    (start & cone.of(start)).s(),
-                );
-                // Along `start + across t` the form is `a t² + 2 b t + c`: the boundary is the
-                // root `(√(b² - a c) - b) / a`, on the side of the midpoint `a` points to. At
-                // the vertex the roots can miss by rounding: the midpoint, where they meet.
-                let (middle, half) = measure::roots(a, b, c).unwrap_or((-b / a, 0.0));
-                start + across.gp(middle + a.signum() * half)
+                let angle = core::f64::consts::TAU * k as f64 / samples as f64;
+                let across = sensor_direction(frame, angle);
+                let (middle, half) = steps_to_cone(cone, start, across);
+                start + across.gp(middle + half)
             })
             .collect()
     }
@@ -210,14 +231,14 @@ mod scenes {
 
     /// Expose the scene with the rear lens at `rear_at`, focused on the axis at `focus_at`, the
     /// sensor tilted by `tilt` radians, and an aperture of the given radius.
-    pub fn setting(rear_at: f64, focus_at: f64, tilt: f64, radius: f64) -> Exposure {
+    pub fn camera_setting(rear_at: f64, focus_at: f64, tilt: f64, radius: f64) -> Exposure {
         let placements =
             [FRONT_AT, rear_at].map(|x| Motor::translation(Point::direction(x, 0.0, 0.0)));
         let focus = Point::xyz(focus_at, 0.0, 0.0);
         // The sensor tilts clockwise about the vertical through the focus point's image.
         let turn = Motor::rotation_about(Point::direction(0.0, 0.0, 1.0), -tilt);
         let rim = [radius, 0.0, -radius].map(|y| Point::xyz(0.0, y, 0.0));
-        expose(
+        camera_exposure(
             &scene(),
             subject(),
             FOCAL,
@@ -230,18 +251,18 @@ mod scenes {
     }
 
     /// Wide and tele at one focus and aperture, and tele with the sensor tilted 25 degrees.
-    pub fn stills() -> [Exposure; 3] {
+    pub fn still_exposures() -> [Exposure; 3] {
         [
-            setting(1.4, -2.2, 0.0, 0.45),
-            setting(1.8, -2.2, 0.0, 0.45),
-            setting(1.8, -2.2, 25f64.to_radians(), 0.45),
+            camera_setting(1.4, -2.2, 0.0, 0.45),
+            camera_setting(1.8, -2.2, 0.0, 0.45),
+            camera_setting(1.8, -2.2, 25f64.to_radians(), 0.45),
         ]
     }
 
     /// The rear lens swings to zoom while the focus and the aperture change, at phase `t`
     /// (radians): the rear lens position, the focus distance, the aperture radius and the
     /// exposure.
-    pub fn motion(t: f64) -> (f64, f64, f64, Exposure) {
+    pub fn zoom_state(t: f64) -> (f64, f64, f64, Exposure) {
         let rear_at = 1.6 + 0.2 * wave(t);
         let focus_at = 2.4 - 0.8 * phasor(t).e20();
         let radius = 0.3 + 0.1 * wave(2.0 * t);
@@ -249,14 +270,14 @@ mod scenes {
             rear_at,
             focus_at,
             radius,
-            setting(rear_at, -focus_at, 0.0, radius),
+            camera_setting(rear_at, -focus_at, 0.0, radius),
         )
     }
 }
 
 /// The sensor rasterised from the image cones as implicit functions.
 mod raster {
-    use super::lens::{Exposure, Quadric, section};
+    use super::lens::{Exposure, Quadric, cone_section};
     use gax::pga2d;
     use gax::pga3d::{Plane, Point};
     use gax_colour::{Light, light};
@@ -307,13 +328,13 @@ mod raster {
     }
 
     /// The pixel rows and columns a blur disc can light: the bounding box of its conic, traced
-    /// by [`section`] from the chief-ray hit, widened by 20 logistic edges (beyond which a
+    /// by [`cone_section`] from the chief-ray hit, widened by 20 logistic edges (beyond which a
     /// pixel's coverage is below `e^-20`); the whole raster if the trace fails.
     fn reach(exposure: &Exposure, k: usize, rows: usize, cols: usize) -> [usize; 4] {
         let pitch = 2.0 * SENSOR[0] / cols as f64;
         let margin = 20.0 * EDGE / pitch + 1.0;
         let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
-        for p in section(exposure.cones[k], exposure.chief[k], exposure.frame, 25) {
+        for p in cone_section(exposure.cones[k], exposure.chief[k], exposure.frame, 25) {
             let [_, y, z] = (exposure.frame << p).to_euclidean();
             // Column and row, fractional.
             let at = [
@@ -420,7 +441,7 @@ fn raster_rect(corner: Point2, rows: usize, cols: usize) -> Rect {
 
 /// The stills rasterised as `rows` x `cols` thumbnails.
 fn thumbnails_at(rows: usize, cols: usize) -> [Vec<Light>; 3] {
-    stills().map(|e| raster::rasterise(&e, 1.0, rows, cols))
+    still_exposures().map(|e| raster::rasterise(&e, 1.0, rows, cols))
 }
 
 /// The stills at the full thumbnail size, rasterised once.
@@ -508,7 +529,7 @@ fn draw(c: &mut Canvas, thumbnails: &[Vec<Light>; 3], t: f32) {
     let k = (h / 360.0).min(w / 640.0);
     let (right, down) = (Point2::direction(1.0, 0.0), Point2::direction(0.0, 1.0));
     let phase = f64::from(t / SECONDS) * core::f64::consts::TAU;
-    let (rear_at, focus_at, radius, exposure) = motion(phase);
+    let (rear_at, focus_at, radius, exposure) = zoom_state(phase);
     // The live sensor, at the left; smaller canvases get a smaller raster.
     let (rows, cols) = (
         ((LIVE[0] as f32 * k) as usize).max(8),
@@ -607,6 +628,7 @@ mod tests {
     use gax::ApproxEq;
     use gax::pga2d;
     use gax::pga3d::{Plane, Point};
+    use gax_numga_examples::fixture::Fixture;
 
     /// Whether a point is within `tol` of `want`, coordinate by coordinate.
     fn near(p: Point, want: [f64; 3], tol: f64) -> bool {
@@ -620,7 +642,7 @@ mod tests {
     /// lies on the conic got the short way; and a point at the focus depth images to a point.
     #[test]
     fn stills_pass_their_checks() {
-        let [wide, _, tilted] = stills();
+        let [wide, _, tilted] = still_exposures();
         let scene = scene();
         let Exposure {
             collineation,
@@ -677,7 +699,7 @@ mod tests {
         for index in [0, 59] {
             let s = scene[index];
             let start = (collineation.of(s) & collineation.of(centre)) ^ sensor;
-            let boundary = section(cones[index], start, *frame, 48);
+            let boundary = cone_section(cones[index], start, *frame, 48);
             // The disc pushed through the pupil-to-sensor collineation of the same point.
             let to_sensor: PointMap = cam.of(s);
             let pushed: DualQuadric = to_sensor.of(pupil.of(on_planes(to_sensor)));
@@ -697,7 +719,7 @@ mod tests {
             ..
         } = &wide;
         let start = (collineation.of(scene[29]) & collineation.of(centre)) ^ (*frame >> home());
-        for b in section(cones[29], start, *frame, 48) {
+        for b in cone_section(cones[29], start, *frame, 48) {
             assert!(b.unitized().max_abs_diff(&start.unitized()) <= 1e-6);
         }
     }
@@ -706,7 +728,7 @@ mod tests {
     /// vertex, the signed distance inside a blur disc, and a traced section.
     #[test]
     fn stills_agree_with_numga() {
-        let [wide, tele, tilted] = stills();
+        let [wide, tele, tilted] = still_exposures();
         let scene = scene();
         let cases = [
             (
@@ -758,31 +780,61 @@ mod tests {
         let polar = wide.cones[0].of(start);
         let d = (start & polar).s() / (2.0 * polar.norm());
         assert!((d - 0.04291163382074708).abs() < 1e-10, "{d}");
-        // numga's section from there, 8 samples.
-        let want = [
-            [0.082810047096, 0.062794348509],
-            [0.089459560014, 0.048986492657],
-            [0.104400879915, 0.04557623389],
-            [0.116382888166, 0.055131566611],
-            [0.116382888176, 0.070457130386],
-            [0.104400879947, 0.08001246312],
-            [0.089459560056, 0.076602204394],
-            [0.082810047096, 0.062794348594],
-        ];
-        for (b, want) in section(wide.cones[0], start, wide.frame, 8)
-            .iter()
-            .zip(want)
-        {
-            assert!((b.to_euclidean()[0] - 1.782417582418).abs() < 1e-11);
-            assert!(near(*b, [1.782417582418, want[0], want[1]], 1e-9), "{b:?}");
+        // numga's section from there, 8 samples (the head's, without a closing sample).
+        let fixture = Fixture::parse(include_str!("../../fixtures/numga_lens_camera.txt"));
+        let traced = cone_section(wide.cones[0], start, wide.frame, 8);
+        assert_eq!(traced.len(), 8);
+        for (b, want) in traced.iter().zip(fixture.rows::<3>("section")) {
+            assert!(near(*b, want, 1e-11), "{b:?}");
         }
+    }
+
+    /// Each sample of the section lies along its direction from the start, as numga's since
+    /// its sweep; the other root of the same quadratic, which numga `35797de` took (and this
+    /// port with it), lies against the direction, on the far side of the start. Both against
+    /// numga's numbers, and the pin's first sample, the port's oracle before, among them.
+    #[test]
+    fn the_section_s_samples_lie_along_their_directions() {
+        let fixture = Fixture::parse(include_str!("../../fixtures/numga_lens_camera.txt"));
+        let [wide, ..] = still_exposures();
+        let centre = Point::xyz(FRONT_AT, 0.0, 0.0);
+        let col = wide.collineation;
+        let start = ((col.of(scene()[0]) & col.of(centre)) ^ (wide.frame >> home())).unitized();
+        let [x, y, z]: [f64; 3] = fixture.numbers("start").try_into().expect("a point");
+        assert!(near(start, [x, y, z], 1e-11));
+        let rows = fixture
+            .rows::<3>("directions")
+            .zip(fixture.numbers("numga_steps"))
+            .zip(fixture.numbers("other_steps"))
+            .zip(
+                fixture
+                    .rows::<3>("section")
+                    .zip(fixture.rows::<3>("other_section")),
+            );
+        for (k, (((direction, along), against), (section, other))) in rows.enumerate() {
+            let across = sensor_direction(wide.frame, core::f64::consts::TAU * k as f64 / 8.0);
+            let [dx, dy, dz] = direction;
+            assert!(across.max_abs_diff(&Point::direction(dx, dy, dz)) < 1e-12);
+            let (middle, half) = steps_to_cone(wide.cones[0], start, across);
+            // The step along the direction, which the section takes, and the one against it.
+            assert!(middle + half > 0.0 && (middle + half - along).abs() < 1e-11);
+            assert!(middle - half < 0.0 && (middle - half - against).abs() < 1e-11);
+            assert!(near(start + across.gp(middle + half), section, 1e-11));
+            assert!(near(start + across.gp(middle - half), other, 1e-11));
+        }
+        // numga 35797de's first sample, along the sensor's `y`: the far side.
+        let pin = [1.782417582418, 0.082810047096, 0.062794348509];
+        let other: [f64; 3] = fixture.numbers("other_section")[..3]
+            .try_into()
+            .expect("a point");
+        assert!(near(Point::xyz(other[0], other[1], other[2]), pin, 1e-11));
     }
 
     /// The thin lens equation, for the point map: a point at distance `d` in front images at
     /// `d f / (d - f)` behind.
     #[test]
     fn a_thin_lens_images_by_the_lens_equation() {
-        let (points, lines) = thin_lens(0.8);
+        let (points, lines) = thin_lens_maps(0.8);
         let image = points.of(Point::xyz(-2.0, 0.3, 0.0));
         let [x, _, _] = image.to_euclidean();
         assert!((x - 2.0 * 0.8 / (2.0 - 0.8)).abs() < 1e-14);
@@ -796,7 +848,7 @@ mod tests {
     /// The motion loops, and its frames rasterise to light on every channel.
     #[test]
     fn the_motion_loops_and_rasterises() {
-        let (a, b) = (motion(0.0), motion(core::f64::consts::TAU));
+        let (a, b) = (zoom_state(0.0), zoom_state(core::f64::consts::TAU));
         let drift = [a.0 - b.0, a.1 - b.1, a.2 - b.2];
         assert!(drift.iter().all(|d| d.abs() <= 1e-12), "{drift:?}");
         let image = super::raster::rasterise(&a.3, 1.0, 28, 36);
