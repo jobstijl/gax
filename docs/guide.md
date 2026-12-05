@@ -1520,6 +1520,13 @@ themselves (`crates/gax-bench/tests/interop.rs`).
   `dual_inverse` is `hodge_inverse()`, `~(x I⁻¹)` (in STA `-x.hodge()` on the even grades and
   `x.hodge()` on the odd ones); in a degenerate algebra it does not exist, as the Hodge dual
   drops the null blades.
+  In a degenerate algebra numga's `dual` is not the product with the pseudoscalar: a blade
+  that holds a null direction pairs with its dual to the square of its other directions
+  (`w & w.dual() == 1`, `(y ^ w) & (y ^ w).dual() == y.dot(y)`). In PGA2D and PGA3D that is
+  gax's `dual()`, coefficient for coefficient (`tests/numga_fixtures.rs`), and numga's
+  `dual_inverse` there is `undual()`. In an algebra with null and negative generators (STAP,
+  the spacetimes of the thermodynamics examples) it is `dual()` with a sign on the blades that
+  hold the negative generator; the ports state those signs once, in their algebra's module.
 * **numga's `dot` is `metric`, and its `antinorm` is `antinorm`.** numga's `a.dot(b)` of
   extrinsic operands is `⟨a ~b⟩₀`, the metric on every grade (positive on every blade of a
   Euclidean signature, zero between grades, `x.metric(x) == x.norm_squared()`): gax's
@@ -1563,8 +1570,9 @@ themselves (`crates/gax-bench/tests/interop.rs`).
   e0123`). Joins, meets and `dual` agree in sign: the origin joined with a point on `+x` is
   `+yz`, and the dual of the origin is `−w` in both. Before that commit, numga ordered the basis
   `x y z w`, so `x∧y∧z∧w = −e0123`, and its PGA3D points, `&` and `dual` were the negatives of
-  gax's. `examples/numga` ports numga's examples from before the change and notes those sign
-  differences where they arise. PGA2D always agreed.
+  gax's. The ports written before the change note those signs where they arose; the fixtures
+  of `tests/numga_fixtures.rs` are numga's at `6e6dbaa4` and agree without a sign. PGA2D always
+  agreed.
   numga's STA is `x+y+z+t-` since f9ced1bf (October 2026), and so is gax's (ADR-055): `x y z t`
   are `e1 e2 e3 e4`, and the kinds keep numga's blades in numga's order (`yz zx xy xt yt zt` are
   `e23 e31 e12 e14 e24 e34`, `xyz yzt zxt xyt` are `e123 e234 e314 e124`, `xyzt` is `e1234`), so
@@ -1572,6 +1580,13 @@ themselves (`crates/gax-bench/tests/interop.rs`).
   migrated, and their comments say where a sign or a reading changed (a timelike vector now
   squares to `−1`; with `σₖ = eₖ e4` and `I = e1234`, Maxwell's `∇F = J` holds for
   `F = E − I B`).
+* **numga's axes and its CGA.** numga numbers the axes of a map: 0 is the output, 1 and 2 the
+  first inputs, so its `trace(1, 2)` is gax's `trace_inputs()` and its `T.adjugate()` exchanges
+  axis 0 with axis 1; gax calls them slots and names them by kind. numga's `CGA3D` is
+  `x+y+z+w+e-`, a diagonal basis; gax's `cga3d` is the null basis `eo`, `ei`. A port that
+  has to read numga's coefficients declares the diagonal algebra
+  (`examples/numga/src/shared/quadrics_diagonal_cga.rs`); otherwise the kinds correspond and
+  the coefficients do not.
 * **numga's sub-kinds.** numga types any set of blades (`derive.nondegenerate`,
   `containing("w")`, `from_blades`). gax names the ones its ports use as parts (§9): numga's
   nondegenerate PGA3D vectors are `OriginPlane`, its bivectors `Spin`, its antibivectors

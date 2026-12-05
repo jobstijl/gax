@@ -236,10 +236,15 @@ highlight. `gax-regen --check` also reports part files no longer generated.
   Types are subsets of these, so a PGA3D point is `[e032, e013, e021, e123]`, as in the cheat sheet.
 * **Plane before point:** as numga recommends, pairings are written plane first (`plane & point`), and
   the examples follow this.
-* **Pseudoscalar orientation differs from numga.** The PGA3D pseudoscalar is oriented as in
-  bivector.net, `e0123`. numga orients it as `x∧y∧z∧w = −e0123`. The regressive product and the
-  complement flip sign with that orientation, so in PGA3D `gax`'s `a & b` and `dual` are the negatives
-  of numga's; in PGA2D they agree. The numga fixture test (`tests/numga_fixtures.rs`) pins this.
+* **Pseudoscalar orientation: numga's is gax's since its `93c2ae3`.** The PGA3D pseudoscalar
+  is oriented as in bivector.net, `e0123`. numga oriented it as `x∧y∧z∧w = −e0123` until
+  October 2026, and the regressive product and the complement flipped sign with that; since
+  `93c2ae3` its basis is `w x y z` and `a & b` and `dual` agree with gax's in PGA3D as they
+  always did in PGA2D. The fixture test (`tests/numga_fixtures.rs`, numga at `6e6dbaa4`) pins
+  this without a sign table (Phase 16, ADR-073).
+* **numga's `dot` and `antinorm`** (numga 2.0): `metric` stays `⟨a ~b⟩₀` for any orientations;
+  numga's `dot` of intrinsic operands is the metric of their duals, and its `antinorm` is
+  gax's `antinorm` (ADR-076).
 
 ## ADR-010: The symbolic coefficient `Sym` is a `Copy` handle to hash-consed polynomials
 *Status: accepted, implemented (`gax-gen/src/sym.rs`).*
@@ -4359,6 +4364,147 @@ ADR-074 and the ones after it build what it lists.*
   kerr's sky, `lens_camera`'s root, `sphere_vortices`' midpoint, a guard in `qem`, koebe's
   identity boost, and probably the seam of the periodic strip in `convection` and
   `saltfingers`.
+
+## ADR-074: What the idioms pass found missing (Phase 16, WP2)
+*Status: built (Phase 16, WP2). It adds to ADR-051, ADR-052 and ADR-057; one clause of
+ADR-057's rule is new.*
+
+* **The problem.** The idioms pass (branch `ga-idioms`, merged before this phase) moved the
+  workspace onto the library's own operations and listed where callers still went around
+  it: four larger gaps, eight smaller ones, four suspected bugs, three guides it had not
+  read. Each is decided here; a gap with fewer than two callers stays a line in `TODO.md`.
+* **A VGA vector as a PGA point and back** (`extras.rs`, PGA2D with VGA2D and PGA3D with
+  VGA3D, behind both features). `Point::from_vector(v)` is the point of weight one at the
+  tip of `v`, `Point::along(v)` the direction along it, `p.to_vector()` the vector from the
+  origin (the weight divided out) and `p.ideal_vector()` the ideal part as a vector. The
+  conversion is the inclusion followed by the dual, as numga places coordinates
+  (`(vector + w).dual()`), so the orientation flips as a dual's does (ADR-051): a vector of
+  orientation `O` gives a point of `Flip<O>`, the default vector the default point. A test
+  states that both routes (the inclusion then `dual()`, and `Plane::from(v).normal()`) agree
+  with no sign. The first name, `Point::at`, clashed with every kind's generated
+  `at::<I>()`. `along` gives a point of weight zero and not the `Direction` part, because its
+  callers feed translations, rotations and `origin + direction`.
+* **A standard algebra held by a declared one.** `algebra!` takes `subalgebra vga3d;` and
+  `subalgebra vga3d as [ex, ey, ez];` (the generators listed in the standard algebra's
+  order; several statements may stand): the generator emits `FromSubalgebra` from the
+  standard algebra's kinds into the declared one's, in a module `{standard}_in_{name}`, by
+  the rule and the proofs of ADR-057 run while the macro expands. The standard specs reach
+  the generator as `gax_gen::standard`. **One clause more than ADR-057 had:** a held
+  generator has to be orthogonal to the declared algebra's other generators; without it
+  `ι(a b) = ι(a) ι(b)` fails for an intrinsic right operand (a test shows it failing), every
+  standard pair meets it, and the parser refuses a declaration that does not. The statement
+  needs the standard algebra's feature in the user's `gax`. Cost: the expansion of an R(3,1)
+  declaration goes from 0.26 to 0.34 s to 0.30 to 0.42 s (generator unoptimized), 15.6 KB
+  more code on 1.15 MB.
+* **The mean of points and the point between two.** `Point::centroid(points)` is the sum
+  unitized: the mean at equal weights, the centre of mass at others; NaN for no points, not
+  finite for weights that sum to zero. `p.lerp(q, t)` is `(1 − t) p + t q`, over `Coef`,
+  proved exactly over `Fp`. No `midpoint`: it is `lerp(q, 0.5)`.
+* **Closeness.** No per-coefficient method joins `ApproxEq`. Instead a plain number
+  compares as a value: `ApproxEq` for `f32` and `f64`, and for `Complex<T>` and the values
+  over it. The five test files that carried a private `close` (two of them generated) moved
+  to `approx_eq`; no test failed and no tolerance changed. Found on the way: `approx_eq`
+  accepted an infinite coefficient against a finite one; a difference now has to be finite.
+* **The smaller gaps.** Added, each with two callers or more: `ideal_dot`,
+  `ideal_norm_squared` and `ideal_norm` on the `Direction` parts; `sta::Vector::
+  spatial_vector()` (a `vga3d::Vector`, the orientation kept; `sta2d` to `vga2d` with it);
+  `norm_squared` over `Coef` (a polynomial; it asked `Real`), in the generator;
+  `Point::bounding_box(points) -> Option<[Point; 2]>`. Not added, one caller each, in
+  `TODO.md`: a CGA plane as a PGA plane, the exponential of a map, the norms of a sparse
+  map's rows (a row may repeat a coupling).
+* **The suspected bugs.** A NaN passed 13 accuracy tests: `fold(0.0, f32::max)` drops it
+  (shown on an all-NaN result: error 0, passes; with a maximum that keeps it: error NaN,
+  fails). They compare by `max_abs_diff` or a NaN-keeping maximum now. `solvers_pga3d`'s
+  unit motor is made by the library, not by a clamp under `Unit::new_unchecked`. The filter
+  in `orientation_wu_experiment` and `unit_rows` are the ports' (the second half of WP2).
+* **`check-units` in CI.** The step stopped at `adjoint_kernels` on stable Windows and macOS
+  on Phase 15's head and on main: its float test overflowed the 2 MB stack of a debug test
+  thread there (jets of 26 directions under the unit checks). The step now runs every binary,
+  first and without colour, and names an abort; the test runs on a thread of 64 MB.
+* **Left.** The specs stay in `crates/gax/specs/` and `gax-gen` reads them by a relative
+  path, so `gax-gen` cannot be packaged alone: before a release they move (about 30
+  references). Fields have no solve in a pairing, so `fields.md` still reads a gradient's
+  coefficients once.
+
+## ADR-075: A kind and its complement pair with the extrinsic factor first
+*Status: built (Phase 16, WP3). It changes ADR-053 (the adjugate) and ADR-014 (the trace of
+two inputs): the same maps, another sign on some of them in even dimensions. Laws F and G
+are restated.*
+
+* **The problem.** The adjugate and the trace of two inputs read a pairing `⟨x ∨ y⟩₀` of a
+  kind with its complement. gax, as numga did at the pin, put the complement on the left
+  whatever the orientations. Exchanging a blade of grade `k` with its complement costs
+  `(−1)^(k(n−k))`, so in an even dimension the order matters on blades of odd grade, and
+  with the complement always on the left `t.adjugate().adjugate()` was `−t` on such kinds
+  (law G carried a `swap_signs` for it), a positive form could pull back to a negative one,
+  and the ports carried compensating signs. numga changed its rule in `4e5f35cc`.
+* **Decision: numga's rule, on its merits.** Of a kind and its complement exactly one is
+  extrinsic (the complement's orientation is `Flip<O>`, ADR-051); the pairing is read with
+  that one first. Then the adjugate is an involution in every dimension, a correlation that
+  is symmetric in the reading equals its adjugate, and a positive correlation pulls back to
+  a positive one.
+* **How.** `Complement::PAIRS` keeps its type, `&[(usize, bool)]`; its flag is now the sign
+  of the pairing read with the extrinsic factor first. The generator computes both orders
+  per blade and the constant chooses by the orientation's sign, so `Adjugate`,
+  `TraceInputs`, `Correlation::eigh_in` and the cells' pairing of the sparse solves
+  (`CellPairing`) keep their code and follow together. (The survey had planned a third
+  field and a function `pair(i)`; one table that is already right needs neither.) The
+  standard algebras are regenerated: each table is written in both orders, which differ
+  only in even dimensions (VGA2D, PGA3D, STA, CGA2D, CSTA) and there on blades of odd grade.
+* **What changes sign.** For `t: B <- A` in an even dimension, a coefficient of the adjugate
+  is the old one times `−1` for each of its two blades that is of odd grade and of an
+  extrinsic kind. A whole map is negated when exactly one of the two kinds is extrinsic and
+  odd (`Plane<(Point,)>`), or both are extrinsic and of opposite parity
+  (`Vector<(Scalar,)>`, `Bivector<(Vector,)>`); nothing changes between intrinsic kinds or
+  extrinsic kinds of one parity. The trace of two inputs is negated on the odd blades of an
+  intrinsic first input. Measured against numga at both revisions
+  (`research/experiments/numga_pairings.py`, ADR-073).
+* **The laws.** G: the defining identity is stated in the reading; `adjugate` twice is the
+  map (the helper `swap_signs` and the laws' dimension argument are gone); new, a
+  correlation symmetric in the reading is its own adjugate, and a positive correlation
+  pulls back to a positive one. F: the form with the extrinsic factor first traces to the
+  map's trace; new, the trace of two inputs is the same with its slots exchanged.
+* **The callers.** 14 of the ports' 89 calls changed sign, in five ports, each brought to
+  its natural sign and not patched: fresnel (`wave.adjugate() == wave`, as numga's head
+  asserts), moving mirror (the code unchanged, the form's signs now stated and asserted,
+  and the causal wake's value at a site equal to numga's at `6e6dbaa4`), Dirac–Kähler (the
+  divergence is minus the gradient's adjugate, said so), Regge calculus (`lhs − rhs`), and
+  the Whitney forms (the energy is positive, the Galerkin sum adds).
+* **Rejected.** Keeping gax's rule and a sign table against the oracle: every fixture and
+  every new port from numga 2.0 would carry it, for a rule whose only merit was that it was
+  there first.
+
+## ADR-076: `antinorm`, the size of an intrinsic value through its dual
+*Status: built (Phase 16, WP3). It adds to ADR-009 and ADR-052; `metric` and `norm` are
+unchanged.*
+
+* **The problem.** numga 2.0 measures an intrinsic value by its dual: `antinorm`, and `dot`
+  of two intrinsic operands, which is the dot of their duals (ADR-073). 66 of its examples
+  call `antinorm`, 11 of the 23 new ones outside PGA's points and directions, where gax had
+  only `ideal_norm` (PGA2D and PGA3D points and directions) and otherwise spelled it
+  `hodge().norm()` or `dual().norm()` by the algebra.
+* **Decision.** Every kind has `antinorm_squared()` (over `Coef`, as `norm_squared` is) and
+  `antinorm()`, generated, generic over the orientation. Of an extrinsic value it is the
+  norm; of an intrinsic one the norm of its dual: the Hodge dual in a non-degenerate algebra
+  (so `±norm_squared`, by the sign of `I ~I`), the complement `dual()` in a degenerate one,
+  where the Hodge dual drops the null blades (a PGA point's bulk, a direction's length, a
+  joined line's moment). `antinorm` takes the absolute value under the root, as `norm`
+  does; numga's is NaN where the square is negative, and the doc comment says so.
+* **`metric` stays.** numga's `dot` of intrinsic operands is `(I ~I) · metric` in a
+  non-degenerate algebra and `ideal_dot` on PGA points. gax keeps one bilinear: `norm`,
+  `contract`, the adjoint and law S are stated in `metric`, and numga kept the same form as
+  `scalar_product(b.reverse())`. An orientation-aware `metric` would have broken
+  `x.metric(x) == x.norm_squared()` for intrinsic values. Guide section 17 has the mapping.
+* **`ideal_norm` stays** as the PGA name on points and directions, and is the same number:
+  a point's `ideal_norm_squared` is the antinorm of its coefficients read as an intrinsic
+  point; a law ties the two.
+* **Law V** (`antinorms`, a generated list per algebra, exact on symbolic coefficients): the
+  squared antinorm of an extrinsic value is its squared norm, of an intrinsic one its
+  dual's. `tests/antinorm.rs` has numga's values per blade for PGA2D, PGA3D and STA in both
+  orientations (`research/experiments/numga_antinorm.py`).
+* **Left.** No WGSL `antinorm`: the value kernels of the shader backend carry no
+  orientation. A kind over the value-method budget (ADR-060) has neither `norm` nor
+  `antinorm`.
 
 ## ADR-077: The simplicial topology's constructors and operators, in numga's order
 *Status: built (Phase 16, WP3). It adds to ADR-049 and ADR-058; `Topology::new` and the

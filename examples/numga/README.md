@@ -42,9 +42,14 @@ numga has since folded its stress-energy into `constitutive` (6e38d341).
 ## Differences from numga
 
 * **Conventions.** gax's dual and regressive product are metric-free (ADR-009), and numga's
-  regressive product is too since `f9ced1bf`; numga's `dual()` is the metric dual, gax's
-  `hodge()`, and numga's `adjugate()` is gax's (ADR-053). Ports written before numga `93c2ae3`
-  note the PGA3D signs of that time (joint torques, the orientation of a joined axis).
+  regressive product is too since `f9ced1bf`. numga's `dual()` is gax's `hodge()` in a
+  non-degenerate algebra and gax's `dual()` in PGA (in a degenerate spacetime `dual()` with
+  a sign on the blades that hold `t`: guide section 17). numga's `adjugate()` and
+  `trace(1, 2)` are gax's, both reading a pairing with its extrinsic factor first (ADR-075),
+  its `antinorm` is gax's (ADR-076), and its `dot` is `metric` for extrinsic operands, which
+  gax keeps for all (ADR-073). Since numga `93c2ae3` its PGA3D has gax's basis and no sign
+  differs; ports written before that note the signs of their time (joint torques, the
+  orientation of a joined axis).
 * **STA's signature.** numga's STA was `t+x-y-z-` when most spacetime ports were written, and
   is `x+y+z+t-` since f9ced1bf; gax's `sta` followed (ADR-055), with numga's blades in numga's
   order. The older ports compute numga's physics of then in the new signature: a timelike
