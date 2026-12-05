@@ -545,7 +545,7 @@ mod tests {
     use gax::pga3d::{Plane, Point, Spin};
     use gax::vga3d::{Pseudoscalar, Vector};
     use gax_numga_examples::rng::{Draw, rng};
-    use gax_numga_examples::testing::{larger, near};
+    use gax_numga_examples::testing::near;
 
     /// Bloch vectors in random directions with lengths spread evenly over `[0, 1]`.
     fn blochs(seed: u64, n: usize) -> Vec<Vector> {
@@ -643,7 +643,10 @@ mod tests {
             let measured = probabilities(device, &prepared, &effects);
             let learned = reconstruct(&prepared, &effects, &measured);
             for s in &unseen {
-                assert!(near(learned.of(*s), device.of(*s), 1e-12));
+                let predicted = learned.of(*s);
+                assert!(near(predicted, device.of(*s), 1e-12));
+                // The head's addition: a predicted state has weight one.
+                assert!(((infinity() & predicted).s() - 1.0).abs() < 1e-12);
             }
         }
     }
@@ -674,15 +677,19 @@ mod tests {
                 expected =
                     expected.map(|r| analytical_bloch(r, TURNS[c], PHASE_FLIP[c], LOSS[c], axis));
                 for (r, want) in blochs.iter().zip(&expected) {
-                    assert!(near(accumulated.of(at(*r)), at(*want), 1e-8));
+                    let out = accumulated.of(at(*r));
+                    assert!(near(out, at(*want), 1e-8));
+                    // The head's addition: every power's outputs have weight one.
+                    assert!(((infinity() & out).s() - 1.0).abs() < 1e-8);
                 }
             }
         }
     }
 
     /// Four probes join to six times the volume of their tetrahedron; two opposite ones only to
-    /// the line through them, which the completely mixed state lies on and the tetrahedron's
-    /// states do not.
+    /// the line through them, which the completely mixed state lies on and none of the
+    /// tetrahedron's states does (each of the four off it, as numga's head asks; at `35797de`
+    /// the farthest of them).
     #[test]
     #[allow(clippy::disallowed_methods)] // the volume's closed form
     fn completeness_distinguishes_a_spanning_tetrahedron_from_two_axial_probes() {
@@ -690,23 +697,41 @@ mod tests {
         let want = 16.0 / (3.0 * 3f64.sqrt());
         assert!((volume.s().abs() - want).abs() < 1e-12, "{volume:?}");
         assert!((line & centre()).c.iter().all(|x| x.abs() < 1e-12));
-        let off = prepared()
-            .iter()
-            .flat_map(|p| (line & *p).c)
-            .fold(0.0, |m: f64, x| larger(m, x.abs()));
-        assert!(off > 0.1, "{off}");
+        for p in prepared() {
+            let off = (line & p).norm();
+            assert!(off > 0.1, "{off}");
+        }
     }
 
     /// The display surface consists of pure states, of weight one on the unit sphere, before
-    /// any channel acts, and the composed channels animate: two frames differ.
+    /// any channel acts (numga's drawing test at `35797de`), and the checks of the head's
+    /// `main` on the scenario's learned channels (1e-12): they carry the surface to states of
+    /// weight one, the pure rotation onto the unit sphere and the two noisy channels inside
+    /// it. Then the composed channels animate: two frames differ.
     #[test]
     fn the_surface_is_pure_and_the_animation_draws() {
-        for row in sphere(8, 16) {
-            for s in row {
-                assert!(((infinity() & s).s() - 1.0).abs() < 1e-8);
-                assert!(((centre() & s).norm() - 1.0).abs() < 1e-8, "{s:?}");
+        let surface = sphere(8, 16);
+        let radius = |s: Point| (centre() & s).norm();
+        for s in surface.iter().flatten() {
+            assert!(((infinity() & *s).s() - 1.0).abs() < 1e-8);
+            assert!((radius(*s) - 1.0).abs() < 1e-8, "{s:?}");
+        }
+        let (_, learned) = run_tomography();
+        let mut shrunk = [false; 3];
+        for (c, channel) in learned.iter().enumerate() {
+            for s in surface.iter().flatten() {
+                let out = channel.of(*s);
+                assert!(((infinity() & out).s() - 1.0).abs() < 1e-12);
+                if c == 0 {
+                    assert!((radius(out) - 1.0).abs() < 1e-12, "{out:?}");
+                } else {
+                    assert!(radius(out) <= 1.0 + 1e-12, "{out:?}");
+                    shrunk[c] |= radius(out) < 0.99;
+                }
             }
         }
+        // The port's own: each noisy channel does take some pure state well inside.
+        assert_eq!(shrunk, [false, true, true]);
         let d = super::data();
         let mut draw = |c: &mut gax_numga_examples::Canvas, t| super::draw(c, &d, t);
         let anim = gax_numga_examples::Anim::new("t", super::SECONDS).size(480, 270);
