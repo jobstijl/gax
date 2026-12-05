@@ -22,7 +22,14 @@ mod arm {
     pub type M = Unit<Motor>;
 
     /// The number of targets along the loop, one per frame of numga's animation.
-    pub const TARGETS: usize = 72;
+    pub const TARGETS: usize = 90;
+    /// The rate of each joint in the statics, about its axis.
+    pub const JOINT_RATES: [f64; 3] = [0.5, -1.0, 0.25];
+
+    /// The load of the statics: a point of the tip link, and the force on it.
+    pub fn load() -> (Point, Point) {
+        (Point::xyz(1.0, 0.0, 3.0), Point::direction(0.0, 2.0, -1.0))
+    }
 
     /// The tip pose and the frame before each joint's rotation: the product of the joints
     /// before it.
@@ -140,9 +147,10 @@ mod arm {
     /// difference of forward kinematics.
     pub fn statics() -> (Point, [f64; 3]) {
         let (axis, tip_home, rest) = arm();
-        let rates = [axis[0].gp(0.5), axis[1].gp(-1.0), axis[2].gp(0.25)];
+        let rates = core::array::from_fn(|k| axis[k].gp(JOINT_RATES[k]));
         // A force at a point is a forque: the join of the point with the weighted direction.
-        let forque = Point::xyz(1.0, 0.0, 3.0) & Point::direction(0.0, 2.0, -1.0);
+        let (at, force) = load();
+        let forque = at & force;
         let (velocity, torques) = mechanics(&rest, &axis, &rates, tip_home, forque);
 
         // The tip velocity is the derivative of forward kinematics along the joint rates.
@@ -203,7 +211,7 @@ mod arm {
 use arm::*;
 
 /// The loop's length in seconds: a tenth of a second per target.
-const SECONDS: f32 = 7.2;
+const SECONDS: f32 = 9.0;
 
 /// The box faces by corner index (`4 i + 2 j + k`).
 const FACES: [[usize; 4]; 6] = [
@@ -369,21 +377,55 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::arm::*;
+    use gax::motions::{Motions, Pga3d};
+    use gax::pga3d::{Line, Plane};
+    use gax_numga_examples::testing::larger;
 
-    /// numga's `test_statics_and_homing`: `statics` checks the tip velocity against a finite
-    /// difference, `homing` that the tip reaches the target, and the torques are numga's.
+    /// numga's `test_statics_and_homing`: the tip's velocity is a direction, the torques are
+    /// numga's (the force's moment about the base's axis `+z` is `1 * 2 - 0 * 0 = +2`), and
+    /// homing reaches the target (numga: 1e-6; the port keeps 35797de's 1e-8, which passes).
+    /// `statics` also checks the velocity against a finite difference, the port's own since
+    /// the head dropped it.
     #[test]
     fn statics_and_homing() {
-        let (_, torques) = statics();
-        // numga's values are `[-2.0, -2.1374, -1.1393]`: its axes are the opposites of gax's
-        // (numga turns by `exp(joint / 2)`, gax by `exp(-joint / 2)`), so gax's torques are the
-        // negatives (and right-handed: the force's moment about +z is +2).
-        let expected = [-2.0, -2.1374, -1.1393];
+        let (velocity, torques) = statics();
+        assert!((Plane::infinity() & velocity).s().abs() < 1e-8);
+        let expected = [2.0, 2.1374, 1.1393];
         for (a, b) in torques.iter().zip(expected) {
-            assert!((a + b).abs() < 0.01, "{torques:?}");
+            assert!((a - b).abs() < 0.01, "{torques:?}");
         }
         let (error, _) = homing();
         assert!(error < 1e-8);
+    }
+
+    /// numga 6e6dbaa4's scenario checks of the statics (1e-8). The tip is a point of weight
+    /// one. The torques' power under the joint rates is the pairing of the tip link's twist
+    /// with the forque, which holds for either sign of the forque; and it is the velocity of
+    /// the link at the load's point dotted with the force, which fixes the sign: a positive
+    /// torque drives its joint's right-handed turn.
+    #[test]
+    fn the_torques_power_is_the_forces() {
+        let (axis, tip_home, rest) = arm();
+        let (pose, frames) = forward_kinematics(&rest);
+        let weight = (Plane::infinity() & (pose >> tip_home)).s();
+        assert!((weight - 1.0).abs() < 1e-8);
+        let (_, torques) = statics();
+        let power: f64 = torques.iter().zip(JOINT_RATES).map(|(t, r)| t * r).sum();
+        let twist: Line = (0..3)
+            .map(|k| frames[k] >> axis[k].gp(JOINT_RATES[k]))
+            .sum();
+        let (at, force) = load();
+        let paired = (twist & (at & force)).s();
+        assert!((power - paired).abs() < 1e-8, "{power} {paired}");
+        let pushed = at.commutator(twist).ideal_dot(force);
+        assert!((power - pushed).abs() < 1e-8, "{power} {pushed}");
+        // The pose is the product of the joints' motors (numga's first check): here the
+        // definition of `forward_kinematics`, restated.
+        let product = rest
+            .iter()
+            .fold(Pga3d::identity(), |m, j| m * j.gp(-0.5).exp());
+        let off = gax::ApproxEq::max_abs_diff(&pose.into_inner(), &product.into_inner());
+        assert!(off < 1e-10, "{off:e}");
     }
 
     /// The joint angles read back from the joints: the rest configuration's.
@@ -415,12 +457,16 @@ mod tests {
         }
     }
 
-    /// Tracking keeps the tip on the loop: two steps per target suffice.
+    /// Tracking keeps the tip on the loop: two steps per target suffice (numga 6e6dbaa4's
+    /// scenario checks: 90 states, the first within 1e-6 of its target, every one within 1e-4).
     #[test]
     fn tracking_follows_the_loop() {
-        for s in tracking() {
-            assert!((s.target & s.tip).norm() < 1e-3);
-        }
+        let states = tracking();
+        assert_eq!(states.len(), 90);
+        let off = |s: &State| (s.target & s.tip).norm();
+        assert!(off(&states[0]) < 1e-6, "{:e}", off(&states[0]));
+        let worst = states.iter().map(off).fold(0.0, larger);
+        assert!(worst < 1e-4, "{worst:e}");
     }
 
     #[test]
