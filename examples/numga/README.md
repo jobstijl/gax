@@ -23,7 +23,7 @@ cameras posed by gax motors.
 | area | examples |
 |---|---|
 | mechanics | `area_transport`, `bending`, `composite_strip`, `crystal_waves`, `earthquake`, `elastica`, `foucault`, `freeform`, `hanging_chain`, `inertia` (with `simplex`), `kepler`, `manipulability`, `modal_xpbd`, `modes`, `odd_elasticity`, `rattleback`, `riccati`, `robot_arm`, `rolling_ball`, `seismic_waves`, `shells`, `slip_systems`, `spinning_top`, `stress`, `symmetry`, `tennis_racket`, `tides`, `tippe_top`, `tricycle`, `xpbd` (the Lie-group steppers are `src/shared/mechanics_lie.rs`) |
-| fluids | `dec_stokes`, `eigen_fluids`, `floating`, `jeffery`, `kirchhoff`, `liquid_crystals`, `mhd_sphere`, `projective_sphere_flow`, `smoke_rings`, `sphere_vortices`, `stokes_swimmer`, `superfluid`, `vortices`, `wing` |
+| fluids | `convection`, `dec_stokes`, `eigen_fluids`, `floating`, `jeffery`, `kirchhoff`, `liquid_crystals`, `mhd_sphere`, `projective_sphere_flow`, `smoke_rings`, `sphere_vortices`, `stokes_swimmer`, `superfluid`, `vortices`, `wing` (the periodic strip is `src/shared/fluids_strip.rs`, the forms of a liquid layer on it `src/shared/fluids_layer.rs`) |
 | optics | `black_sandwich`, `coating`, `crystal_diffraction`, `lens_camera`, `photoelasticity`, `rainbow`, `specular_caustics`, `thin_lens` |
 | geometry | `bezier`, `fitting`, `origami`, `projection`, `registration`, `rubiks_cube`, `scenegraph`, `sundial`, `three_point_pose` |
 | estimation | `camera_fit`, `epipolar`, `kalman`, `multiview`, `odometry`, `pose_diffusion` |
@@ -88,6 +88,11 @@ numga has since folded its stress-energy into `constitutive` (6e38d341).
   sign opposite to its geometry (numga's newer bond commutator has it right; the port follows).
   numga's constitutive renderer animates the waves `s t − z` along `+z`; in numga's own algebra
   they travel along `−z`, and the port draws them so.
+  numga `6e6dbaa4`'s convection and salt fingers pair a closed strip with an opened one by the
+  index of the triangle, and the two cut the squares of the seam along different diagonals:
+  the seam's triangles get another triangle's geometry, and a linear temperature conducts
+  there (0.47 on 5 by 4 vertices, where the form's largest coupling is 5.6). The ports pair the
+  strips by position (`src/shared/fluids_strip.rs`) and keep numga's numbers in a test each.
 * **Scale.** Large batches are scaled to stay interactive (crystal waves' headings, the
   dispersion scans, Kane-Mele's mass sweep), with the tests at numga's sizes where it matters;
   independent scans and runs at start-up are spread over the cores (`par_map`).

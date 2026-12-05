@@ -34,6 +34,7 @@ pub mod shapes;
 /// examples each (the doc of each module names them).
 pub mod shared {
     pub mod electromagnetism_dipoles;
+    pub mod fluids_strip;
     pub mod geometry_scenegraph;
     pub mod mechanics_contact;
     pub mod mechanics_lie;
