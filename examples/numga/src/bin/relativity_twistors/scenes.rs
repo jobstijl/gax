@@ -10,13 +10,14 @@ use crate::twistors::{
 /// A Hopf fibre on a torus: the circle the rotor `start exp(symmetry helicity phase)` traces in
 /// the stereographic projection of the unit rotors onto space, its plane of turning made a
 /// patch of space by the helicity and joined across time, `(B helicity / (1 + s)) ∨ t u v` for
-/// the rotor `s + B`, sampled at `samples + 1` phases from `-π` to `π` (both ends, the same
-/// point).
+/// the rotor `s + B`, sampled at `samples` even phases from `-π`, once around: the circle closes
+/// from its last point to its first (numga `6e6dbaa4`; at `35797de` the first point was repeated
+/// at the end).
 pub fn fibre(polar: f64, azimuth: f64, samples: usize) -> Vec<Spatial> {
     let start =
         (B::from(z() ^ x()) * (-azimuth / 2.0)).exp() * (B::from(x() ^ y()) * (polar / 2.0)).exp();
     let generator = (symmetry() * helicity()).cast::<cl42::Bivector>();
-    (0..=samples)
+    (0..samples)
         .map(|k| {
             let phase = -core::f64::consts::PI + core::f64::consts::TAU * k as f64 / samples as f64;
             let rotor = (start * (generator * phase).exp()).into_inner();
@@ -136,6 +137,8 @@ mod tests {
         spacetime_volume, spatial, t, temporal,
     };
     use gax::ApproxEq;
+    use gax::field::Field;
+    use gax::mesh::Topology;
 
     /// Centred differences of sampled curves resolve their tangents to about this accuracy.
     const TANGENT_TOLERANCE: f64 = 0.003;
@@ -193,17 +196,26 @@ mod tests {
     }
 
     /// numga's test: the Gauss integral counts one linking of two distinct closed fibres, the
-    /// volume the three directions span read by the volume of space, `x y z ∨ (o ∨ a ∨ b)`.
+    /// volume the three directions span read by the volume of space, `x y z ∨ (o ∨ a ∨ b)`. The
+    /// steps around each fibre and their midpoints are the loop's boundary map and its means
+    /// (numga's `Simplicial.loops`). Within the 1e-4 of `35797de`; the head asks 1e-3.
     #[test]
     fn two_fibres_link_once() {
         let curves = fibres(&TEST_POLARS, TEST_PER_CIRCLE, TEST_SAMPLES);
         let space = (x() ^ y() ^ z()).cast::<cl42::Multivector>();
-        let (first, second) = (&curves[0], &curves[1]);
+        let around = Topology::<2>::loops(&[TEST_SAMPLES]);
+        let (steps, middles) = (around.d::<cl42::Scalar>(0), around.means::<cl42::Scalar>(1));
+        let pieces = |curve: &[Spatial]| {
+            let points = Field::from_fn(curve.len(), |k| curve[k]);
+            (&steps * &points, &middles * &points)
+        };
+        let (first_steps, first_middles) = pieces(&curves[0]);
+        let (second_steps, second_middles) = pieces(&curves[1]);
         let mut sum = 0.0;
-        for a in first.windows(2) {
-            for b in second.windows(2) {
-                let offset = (a[1] + a[0] - b[1] - b[0]) * 0.5;
-                let spanned = offset & (a[1] - a[0]) & (b[1] - b[0]);
+        for (a, p) in first_steps.iter().zip(first_middles.iter()) {
+            for (b, q) in second_steps.iter().zip(second_middles.iter()) {
+                let offset = p - q;
+                let spanned = offset & a & b;
                 let volume = (space & spanned.cast::<cl42::Multivector>()).s();
                 sum += volume / coordinates(offset).norm().powi(3);
             }

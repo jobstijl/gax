@@ -119,11 +119,13 @@ fn spatial_camera(rect: Rect, turn: f32, half: f32) -> Camera {
     )
 }
 
-/// Curves of space in a 3D panel, each in its own colour.
+/// Closed curves of space in a 3D panel, each in its own colour, from its last point on to its
+/// first.
 fn draw_curves(c: &mut Canvas, rect: Rect, cam: Camera, curves: &[Vec<Point3>]) {
     panel3(c, rect, cam, |s| {
         for (k, curve) in curves.iter().enumerate() {
-            s.polyline(curve, 1.0, hue(k, curves.len()));
+            let closed: Vec<Point3> = curve.iter().chain(curve.first()).copied().collect();
+            s.polyline(&closed, 1.0, hue(k, curves.len()));
         }
     });
 }
