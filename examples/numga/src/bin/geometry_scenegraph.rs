@@ -302,6 +302,9 @@ mod tests {
     use gax::ApproxEq;
     use gax::pga3d::{Motor, Plane, Point};
 
+    /// numga's frames of the sweep.
+    const FRAMES: usize = 54;
+
     /// Whether `p` is the Euclidean point `want` to within `tol` in each coordinate.
     fn at(p: P, want: [f64; 3], tol: f64) -> bool {
         let [x, y, z] = want;
@@ -372,8 +375,10 @@ mod tests {
         assert!((pose >> p).approx_eq(&(numga >> p), 1e-12));
     }
 
-    /// The scenario's check: the collapsed map per body agrees with kinematics, camera and
-    /// viewport applied in turn; and the photograph and rays agree with numga's.
+    /// The scenario's checks: the collapsed map per body agrees with kinematics, camera and
+    /// viewport applied in turn; the photograph and rays agree with numga's; and (numga's since
+    /// `6e6dbaa4`) every traced ray ends on the sensor plane, and the pixels of the sweep's last
+    /// frame have weight one.
     #[test]
     fn collapsed_maps_agree_with_the_pipeline_and_with_numga() {
         let rig = camera_rig();
@@ -416,6 +421,14 @@ mod tests {
             [-0.037559215044, -4.863505199123, 0.91567157478],
             1e-10
         ));
+        for ray in &photo.rays {
+            assert!((rig.sensor & (rig.pose << ray[3])).s().abs() < 1e-9);
+        }
+        let last = core::f64::consts::TAU * (FRAMES - 1) as f64 / FRAMES as f64;
+        let swept = photograph(&rig, sweep(last), &[]);
+        for pixel in swept.pixels.iter().flatten() {
+            assert!((pixel.e123() - 1.0).abs() < 1e-9);
+        }
     }
 
     /// The sweep loops.
