@@ -545,11 +545,7 @@ mod tests {
 
     /// The largest difference between two complex maps' coefficients.
     fn gap(a: OpticalMap, b: OpticalMap) -> f64 {
-        a.c.iter()
-            .flatten()
-            .zip(b.c.iter().flatten())
-            .map(|(p, q)| (*p - *q).abs())
-            .fold(0.0, f64::max)
+        a.max_abs_diff(&b)
     }
 
     #[test]

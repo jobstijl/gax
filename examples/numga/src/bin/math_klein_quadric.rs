@@ -388,9 +388,11 @@ fn main() {
 mod tests {
     use super::klein::*;
     use gax::pga3d::Line;
+    use gax::{ApproxEq, Extensor};
 
-    fn small(c: &[C], tol: f64) -> bool {
-        c.iter().all(|v| v.abs() <= tol)
+    /// Whether every coefficient of a complex value is within `tol` of zero.
+    fn small<M: Extensor<Coef = C>>(m: M, tol: f64) -> bool {
+        m.abs_diff_eq(&gax::kind::zero(), tol)
     }
 
     fn complex_line(l: Line) -> CL {
@@ -404,25 +406,22 @@ mod tests {
         let surface = ruled_quadric(s.lines[0], s.lines[1], s.lines[2]);
         for a in &s.across {
             let twice = *a;
-            assert!(small(&(*a ^ twice).c, 1e-12));
+            assert!(small(*a ^ twice, 1e-12));
             for l in &s.lines {
                 assert!(
-                    small(&(complex_line(*l) ^ *a).c, 1e-12),
+                    small(complex_line(*l) ^ *a, 1e-12),
                     "{:?}",
                     (complex_line(*l) ^ *a)
                 );
             }
         }
         for p in &s.crossing {
-            assert!(small(&(*p & complex_line(s.lines[3])).c, 1e-10));
-            assert!(small(
-                &[(surface.map_coefs(C::real).of(*p) & *p).s()],
-                1e-10
-            ));
+            assert!(small(*p & complex_line(s.lines[3]), 1e-10));
+            assert!(small(surface.map_coefs(C::real).of(*p) & *p, 1e-10));
             let off = s
                 .across
                 .iter()
-                .map(|a| (*p & *a).c.iter().fold(0.0f64, |m, v| m.max(v.abs())))
+                .map(|a| (*p & *a).max_abs_diff(&gax::kind::zero()))
                 .fold(f64::INFINITY, f64::min);
             assert!(off < 1e-10, "{off}");
         }
