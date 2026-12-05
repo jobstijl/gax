@@ -1,6 +1,9 @@
-//! numga's tests of the electrostriction example: variational polarization, the coupled
-//! mechanical derivatives, and stable electrostriction; and the chain rule's derivatives
-//! against those through the solve.
+//! The tests of the electrostriction example: numga's one test at `6e6dbaa4` (the loading and
+//! the turning on a patch of one ring) and the facts its `main()` asserts; the five mathematical
+//! tests numga had at `35797de` and dropped, which still test what the port computes and stay
+//! as the port's own (variational polarization, the typed derivatives, the readjustment's
+//! softening, stable and even equilibria, covariance under a turn); and the chain rule's
+//! derivatives against those through the solve.
 
 use super::lattice::*;
 use super::pairs::is_self_adjoint;
@@ -30,7 +33,7 @@ fn loading() -> &'static Loading {
     LOADING.get_or_init(|| {
         let lattice = lattice();
         let fields = [0.0, FIELD, -FIELD].map(|s| X * s);
-        let positions = fields.map(|f| lattice.equilibrium(f, CONVERGED_STEPS));
+        let positions = fields.map(|f| lattice.mechanical_equilibrium(f, CONVERGED_STEPS));
         Loading {
             lattice,
             fields,
@@ -127,7 +130,7 @@ fn polarization_minimizes_the_full_electrical_energy() {
         positions,
     } = loading();
     for (field, position) in fields.iter().zip(positions) {
-        let response = lattice.response(position);
+        let response = lattice.dipole_response(position);
         let dipoles = lattice.dipoles(position, *field);
         let applied = Field::from_fn(lattice.particles(), |_| *field);
         assert!(largest(&(&response.of(&dipoles) - &applied)) < ROUND_OFF);
@@ -156,7 +159,7 @@ fn held_energy<T: Real>(
     dipoles: &Field<Vt<T>>,
     field: V,
 ) -> T {
-    let image = lattice.response(shape).of(dipoles);
+    let image = lattice.dipole_response(shape).of(dipoles);
     let field = lift::<T>(field);
     let half = T::from_f64(0.5);
     dipoles
@@ -241,10 +244,10 @@ fn typed_derivatives_predict_changes_of_energy_and_response() {
         Vt::new(Dual::new(p.c[0], [d.c[0]]), Dual::new(p.c[1], [d.c[1]]))
     });
     let image = lattice
-        .response(&moving)
+        .dipole_response(&moving)
         .of(&lifted::<Dual<f64, 1>>(&dipoles));
     let predicted = image.map(|v| v.map_coefs(|d| d.du[0]));
-    let measured = probe.change(|x| lattice.response(x).of(&dipoles));
+    let measured = probe.change(|x| lattice.dipole_response(x).of(&dipoles));
     assert!(all_close(&predicted, &measured));
 }
 
@@ -310,7 +313,7 @@ fn mechanical_equilibria_are_stable_and_even_in_the_field() {
     assert!(largest(&(&positions[1] - &positions[2])) < ROUND_OFF);
     let dipoles = [1, 2].map(|k| lattice.dipoles(&positions[k], fields[k]));
     assert!(largest(&(&dipoles[0] + &dipoles[1])) < ROUND_OFF);
-    assert!(strain(&positions[1], &lattice.rest, X) < -0.05);
+    assert!(axial_strain(&positions[1], &lattice.rest, X) < -0.05);
 }
 
 #[test]
@@ -335,9 +338,10 @@ fn rotating_the_lattice_and_field_carries_the_whole_response() {
     }
 }
 
-/// numga's scenario checks: the relaxation of numga's four Newton steps has converged at the
-/// strongest field, the unloaded lattice rests at its reference sites, and the lattice contracts
-/// along the field; and numga's numbers at the strongest field.
+/// The scenario's checks: the relaxation of numga's four Newton steps has converged at the
+/// strongest field (the port's own since numga dropped it from `main()`), the unloaded lattice
+/// rests at its reference sites (to round-off; numga's bound is now `1e-6`), and the lattice
+/// contracts along the field and widens across it; and numga's numbers at the strongest field.
 #[test]
 fn the_loading_matches_numga() {
     let Loading {
@@ -345,19 +349,117 @@ fn the_loading_matches_numga() {
         fields,
         positions,
     } = loading();
-    let quick = lattice.equilibrium(fields[1], NEWTON_STEPS);
+    let quick = lattice.mechanical_equilibrium(fields[1], NEWTON_STEPS);
     let (_, residual) = gradient(|x| lattice.energy(x, fields[1]), &quick);
     assert!(
         residual
             .iter()
             .all(|g| g.max_abs_diff(&Form::zero()) < 1e-3)
     );
-    assert!(largest(&(&lattice.equilibrium(X * 0.0, NEWTON_STEPS) - &lattice.rest)) < ROUND_OFF);
-    assert!(strain(&quick, &lattice.rest, X) < 0.0);
+    assert!(
+        largest(&(&lattice.mechanical_equilibrium(X * 0.0, NEWTON_STEPS) - &lattice.rest))
+            < ROUND_OFF
+    );
+    assert!(axial_strain(&quick, &lattice.rest, X) < 0.0);
+    assert!(axial_strain(&quick, &lattice.rest, Y) > 0.0);
     // numga: strains -0.0752077 along and 0.0017998 across, energy -3.4760410.
-    assert!((strain(&positions[1], &lattice.rest, X) + 0.075_207_671_507).abs() < 1e-9);
-    assert!((strain(&positions[1], &lattice.rest, Y) - 0.001_799_822_048).abs() < 1e-9);
+    assert!((axial_strain(&positions[1], &lattice.rest, X) + 0.075_207_671_507).abs() < 1e-9);
+    assert!((axial_strain(&positions[1], &lattice.rest, Y) - 0.001_799_822_048).abs() < 1e-9);
     assert!((lattice.energy(&positions[1], fields[1]) + 3.476_040_95).abs() < 1e-7);
+}
+
+/// numga's `main()`: electrostriction is quadratic in the field, so doubling a weak field
+/// quadruples the strain along it (the loading curve's samples 1 and 2 of 25).
+#[test]
+fn the_strain_is_quadratic_in_a_weak_field() {
+    let lattice = lattice();
+    let loading = lattice.loading_curve(FIELD, LOAD_SAMPLES, NEWTON_STEPS);
+    let parallel = |k: usize| axial_strain(&loading[k].1.positions, &lattice.rest, X);
+    assert!((parallel(2) / parallel(1) - 4.0).abs() < 0.05);
+}
+
+/// The largest distance between the sites of two fields.
+fn farthest(a: &Field<V>, b: &Field<V>) -> f64 {
+    (a - b).iter().map(|d| d.norm()).fold(0.0, larger)
+}
+
+/// numga's `main()`: half a turn of the field restores the shape and reverses the dipoles.
+/// The frames are a continuation: the first takes its four Newton steps from the reference
+/// lattice, the one half a turn on from the frame before it.
+#[test]
+fn half_a_turn_of_the_field_restores_the_shape_and_reverses_the_dipoles() {
+    let lattice = lattice();
+    let states: Vec<State> = lattice
+        .turning_states(FIELD, FRAMES, NEWTON_STEPS)
+        .take(FRAMES / 2 + 1)
+        .collect();
+    let (initial, opposite) = (&states[0], &states[FRAMES / 2]);
+    assert!(opposite.applied.approx_eq(&-initial.applied, ROUND_OFF));
+    assert!(farthest(&opposite.positions, &initial.positions) < 1e-3);
+    assert!(farthest(&opposite.dipoles, &-&initial.dipoles) < 1e-3);
+}
+
+/// The continuation is what it says: a frame is the Newton steps from the frame before it, and
+/// the first frame is the equilibrium from the reference lattice.
+#[test]
+fn each_turning_frame_continues_the_one_before() {
+    let lattice = lattice();
+    let states: Vec<State> = lattice.turning_states(FIELD, FRAMES, 2).take(3).collect();
+    let first = lattice.mechanical_equilibrium(states[0].applied, 2);
+    assert!(farthest(&states[0].positions, &first) == 0.0);
+    for pair in states.windows(2) {
+        let continued = lattice.relaxed(pair[0].positions.clone(), pair[1].applied, 2);
+        assert!(farthest(&pair[1].positions, &continued) == 0.0);
+        let dipoles = lattice.dipoles(&pair[1].positions, pair[1].applied);
+        assert!(farthest(&pair[1].dipoles, &dipoles) == 0.0);
+    }
+    // After two steps a frame from rest is another shape than the continued one.
+    let from_rest = lattice.mechanical_equilibrium(states[2].applied, 2);
+    assert!(farthest(&states[2].positions, &from_rest) > 1e-6);
+}
+
+/// numga's test at `6e6dbaa4`: a patch of one ring, loaded in two samples of two Newton steps
+/// and turned in two frames.
+#[test]
+fn electrostriction_loading_and_turning_on_one_ring() {
+    let lattice = reference_lattice(1);
+    let loading = lattice.loading_curve(FIELD, 2, 2);
+    let (unloaded, loaded) = (&loading[0].1, &loading[1].1);
+    // numga: 1e-6. Without a field the Newton steps leave the reference lattice where it is.
+    assert!(farthest(&unloaded.positions, &lattice.rest) < ROUND_OFF);
+    assert!(axial_strain(&loaded.positions, &lattice.rest, X) < 0.0);
+    assert!(axial_strain(&loaded.positions, &lattice.rest, Y) > 0.0);
+    assert_eq!(lattice.turning_states(FIELD, 2, 2).count(), 2);
+}
+
+/// The time of a Newton step of the scenario's lattice, at the strongest field's equilibrium.
+#[test]
+#[ignore = "a timing"]
+fn time_a_newton_step() {
+    let Loading {
+        lattice,
+        fields,
+        positions,
+    } = loading();
+    let (position, field) = (&positions[1], fields[1]);
+    let mut best = [f64::INFINITY; 2];
+    for _ in 0..7 {
+        let start = std::time::Instant::now();
+        for _ in 0..200 {
+            std::hint::black_box(lattice.newton_step(std::hint::black_box(position), field));
+        }
+        best[0] = best[0].min(start.elapsed().as_secs_f64() / 200.0);
+        let start = std::time::Instant::now();
+        for _ in 0..200 {
+            std::hint::black_box(lattice.derivatives(std::hint::black_box(position), field));
+        }
+        best[1] = best[1].min(start.elapsed().as_secs_f64() / 200.0);
+    }
+    println!(
+        "a Newton step: {:.1} µs, of which its derivatives {:.1} µs (the best of 7 runs of 200)",
+        best[0] * 1e6,
+        best[1] * 1e6
+    );
 }
 
 #[test]

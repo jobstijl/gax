@@ -25,13 +25,18 @@
 //! test of the readjustment): one factorization of the response, and its solve for each
 //! coordinate of each site. The tests check the two Hessians agree.
 //!
-//! The animation turns the applied field once while it rises and falls: the dipoles and the
-//! deformed lattice over its reference, and the lattice's strain along and across the field as
-//! the field grows, against which the frame's strain is marked.
+//! The animation turns the applied field once at full strength, in numga's 126 frames: the
+//! dipoles and the deformed lattice over its reference, and the lattice's strain along and across
+//! a growing field, against which the frame's strain along and across its own field is marked.
+//! Since numga `6e6dbaa4` the frames are a continuation (`turning_states`): each takes its four
+//! Newton steps from the shape of the frame before it, the first from the reference lattice, where
+//! every frame used to start from the reference. So the drawing shows whole frames, computed in
+//! order once, and a frame's shape is the one before it carried on. numga dissolved its `Lattice`
+//! into functions of seven arguments; the port keeps the lattice as one value. numga's test file
+//! kept one smoke test of its six: the five mathematical ones stay here as the port's own.
 
 use gax::field::Field;
 use gax::vga2d::Pseudoscalar;
-use gax_numga_examples::signal::linspace;
 use gax_numga_examples::{
     Anim, Axes, Canvas, Light, Marker, ORIGIN2, Point2, Rect, backdrop, caption, palette, reach2,
     run_with,
@@ -44,11 +49,10 @@ mod tests;
 
 use lattice::*;
 
-/// One loading cycle: numga's 72 frames of 70 ms.
+/// One turn of the field: numga's 126 frames of 40 ms.
 const SECONDS: f32 = 5.04;
-/// The dipole arrows' length per unit dipole (numga's 4, longer to show at the weaker fields),
-/// and the applied field's arrow per unit field.
-const DIPOLE_SCALE: f64 = 6.0;
+/// The dipole arrows' length per unit dipole, and the applied field's arrow per unit field.
+const DIPOLE_SCALE: f64 = 4.0;
 const FIELD_SCALE: f64 = 0.65 / FIELD;
 /// The margin around the reference lattice, and the room below it for the field's arrow.
 const MARGIN: f32 = 0.55;
@@ -56,32 +60,33 @@ const FIELD_GAP: f32 = 0.8;
 /// The strains the loading panel spans, in percent.
 const STRAIN_PERCENT: [f32; 2] = [-9.0, 2.0];
 
-/// The lattice and its loading curve, computed once.
+/// The lattice, its loading curve and the frames of the turning field, computed once.
 struct Scene {
     lattice: Lattice,
     /// The field's strengths along `x`, and the strains along and across it.
     strengths: Vec<f64>,
     along: Vec<f64>,
     across: Vec<f64>,
+    /// The turning field's frames, each continued from the one before.
+    turning: Vec<State>,
 }
 
 fn scene() -> Scene {
     let lattice = lattice();
-    let strengths = linspace(0.0, FIELD, LOAD_SAMPLES);
-    let shapes: Vec<Field<V>> = strengths
-        .iter()
-        .map(|s| lattice.equilibrium(X * *s, NEWTON_STEPS))
-        .collect();
+    let loading = lattice.loading_curve(FIELD, LOAD_SAMPLES, NEWTON_STEPS);
     let strains = |direction: V| {
-        shapes
+        loading
             .iter()
-            .map(|x| strain(x, &lattice.rest, direction))
+            .map(|(_, state)| axial_strain(&state.positions, &lattice.rest, direction))
             .collect()
     };
     Scene {
         along: strains(X),
         across: strains(Y),
-        strengths,
+        strengths: loading.iter().map(|(strength, _)| *strength).collect(),
+        turning: lattice
+            .turning_states(FIELD, FRAMES, NEWTON_STEPS)
+            .collect(),
         lattice,
     }
 }
@@ -97,7 +102,12 @@ fn bonds(lattice: &Lattice, positions: &Field<V>) -> Vec<[Point2; 2]> {
 
 /// The lattice at its equilibrium in the applied field: the reference dashed, the bonds and
 /// particles, each dipole an arrow centred on its particle, and the field's arrow below.
-fn lattice_panel(c: &mut Canvas, rect: Rect, lattice: &Lattice, positions: &Field<V>, applied: V) {
+fn lattice_panel(c: &mut Canvas, rect: Rect, lattice: &Lattice, state: &State) {
+    let State {
+        positions,
+        dipoles,
+        applied,
+    } = state;
     let reach = lattice
         .rest
         .iter()
@@ -112,13 +122,12 @@ fn lattice_panel(c: &mut Canvas, rect: Rect, lattice: &Lattice, positions: &Fiel
     ax.stroke(c, &bonds(lattice, positions), 2.0, palette::SKY);
     let particles: Vec<Point2> = positions.iter().map(reach2).collect();
     ax.scatter(c, &particles, Marker::Dot, 8.0, palette::SKY);
-    let dipoles = lattice.dipoles(positions, applied);
     for (site, dipole) in positions.iter().zip(dipoles.iter()) {
         let arrow = dipole * DIPOLE_SCALE;
         centred_arrow(c, &ax, site, arrow, [2.0, 7.0], palette::ORANGE);
     }
     let below = V::new(0.0, -f64::from(reach + FIELD_GAP / 2.0));
-    let arrow = applied * FIELD_SCALE;
+    let arrow = *applied * FIELD_SCALE;
     centred_arrow(c, &ax, below, arrow, [3.0, 10.0], palette::YELLOW);
 }
 
@@ -143,8 +152,10 @@ fn centred_arrow(
 }
 
 /// The strain along and across the field over its strength, with the frame's strains marked.
-fn loading_panel(c: &mut Canvas, rect: Rect, s: &Scene, positions: &Field<V>, applied: V) {
-    let ax = Axes::new(rect, [0.0, FIELD as f32], STRAIN_PERCENT);
+fn loading_panel(c: &mut Canvas, rect: Rect, s: &Scene, state: &State) {
+    let (positions, applied) = (&state.positions, state.applied);
+    // A little room past the strongest field, where the turning frames' marks sit.
+    let ax = Axes::new(rect, [0.0, FIELD as f32 * 1.04], STRAIN_PERCENT);
     ax.frame(c, "CHANGE IN RMS EXTENT (%)", "APPLIED FIELD STRENGTH", "");
     ax.line(
         c,
@@ -174,7 +185,7 @@ fn loading_panel(c: &mut Canvas, rect: Rect, s: &Scene, positions: &Field<V>, ap
     for (direction, colour) in marks {
         let at = Point2::xy(
             strength as f32,
-            (100.0 * strain(positions, &s.lattice.rest, direction)) as f32,
+            (100.0 * axial_strain(positions, &s.lattice.rest, direction)) as f32,
         );
         ax.scatter(c, &[at], Marker::Ring, 12.0, colour);
     }
@@ -189,9 +200,9 @@ fn loading_panel(c: &mut Canvas, rect: Rect, s: &Scene, positions: &Field<V>, ap
 
 fn draw(c: &mut Canvas, s: &Scene, t: f32) {
     backdrop(c);
+    // The frame the time falls in: the frames are whole, each continued from the last.
     let share = f64::from(t / SECONDS).rem_euclid(1.0);
-    let applied = turning(share);
-    let positions = s.lattice.equilibrium(applied, NEWTON_STEPS);
+    let state = &s.turning[((share * FRAMES as f64) as usize).min(FRAMES - 1)];
     let screen = c.rect();
     let (w, h) = (screen.width(), screen.height());
     let top = (h / 30.0).clamp(10.0, 22.0) * 3.6;
@@ -199,15 +210,13 @@ fn draw(c: &mut Canvas, s: &Scene, t: f32) {
         c,
         Rect::new(0.0, top, w * 0.5, h).inset(10.0, 4.0, 10.0, 10.0),
         &s.lattice,
-        &positions,
-        applied,
+        state,
     );
     loading_panel(
         c,
         Rect::new(w * 0.5, top, w, h).inset(46.0, 30.0, 20.0, 44.0),
         s,
-        &positions,
-        applied,
+        state,
     );
     caption(
         c,

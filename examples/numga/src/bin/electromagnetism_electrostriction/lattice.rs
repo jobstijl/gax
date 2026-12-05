@@ -6,6 +6,7 @@ use gax::Real;
 use gax::field::{Field, SparseLu, SparseMap};
 use gax::jet::hessian;
 use gax::vga2d::{Scalar, Vector};
+use gax_numga_examples::signal::linspace;
 
 pub type V = Vector;
 /// A vector with coefficients `T`: a position, or one carrying derivatives.
@@ -56,7 +57,16 @@ pub struct Lattice {
     pub bonds: Vec<[usize; 2]>,
     pub polarizability: f64,
     pub stiffness: f64,
-    pub tether: f64,
+    pub tether_stiffness: f64,
+}
+
+/// The lattice at one setting of the applied field: its equilibrium shape and the dipoles
+/// there.
+#[derive(Clone, Debug)]
+pub struct State {
+    pub positions: Field<V>,
+    pub dipoles: Field<V>,
+    pub applied: V,
 }
 
 /// The derivatives of the energy at a shape: a form per site, and a form per pair of sites.
@@ -88,7 +98,7 @@ impl Lattice {
 
     /// The dipoles' own restoring field, less the field supplied by the other dipoles: the
     /// map from the dipoles to the applied field that holds them.
-    pub fn response<T: Real>(&self, positions: &Field<Vt<T>>) -> FieldMap<T> {
+    pub fn dipole_response<T: Real>(&self, positions: &Field<Vt<T>>) -> FieldMap<T> {
         let n = positions.len();
         let restoring = Vt::<T>::slot() * T::from_f64(1.0 / self.polarizability);
         let others = between_others(n, |i, j| {
@@ -100,7 +110,7 @@ impl Lattice {
     /// The dipoles at a shape in the same applied field at every particle.
     pub fn dipoles<T: Real>(&self, positions: &Field<Vt<T>>, applied: Vt<T>) -> Field<Vt<T>> {
         let fields = Field::from_fn(positions.len(), |_| applied);
-        self.response(positions).solve_direct(&fields)
+        self.dipole_response(positions).solve_direct(&fields)
     }
 
     /// The stretching energy of the bonds and the displacement energy of the tethers.
@@ -118,7 +128,7 @@ impl Lattice {
             .iter()
             .zip(self.rest.iter())
             .fold(T::zero(), |e, (p, r)| e + (p - lift(r)).norm_squared());
-        bonds + T::from_f64(self.tether / 2.0) * tethers
+        bonds + T::from_f64(self.tether_stiffness / 2.0) * tethers
     }
 
     /// The electrical energy at fixed applied field once the dipoles have equilibrated:
@@ -144,7 +154,7 @@ impl Lattice {
     pub fn derivatives(&self, positions: &Field<V>, applied: V) -> Derivatives {
         let n = self.particles();
         let lu = self
-            .response(positions)
+            .dipole_response(positions)
             .factor()
             .expect("a stable response");
         let dipoles = lu.solve(&Field::from_fn(n, |_| applied));
@@ -162,9 +172,10 @@ impl Lattice {
             let (_, g, h) = hessian(|l| bond_energy(l, rest, self.stiffness), link);
             terms.difference(*b, *a, g, h);
         }
-        let tether = Form2::from_coeffs([[[self.tether, 0.0], [0.0, self.tether]]]);
+        let tether =
+            Form2::from_coeffs([[[self.tether_stiffness, 0.0], [0.0, self.tether_stiffness]]]);
         for i in 0..self.particles() {
-            let offset = (positions.site(i) - self.rest.site(i)) * self.tether;
+            let offset = (positions.site(i) - self.rest.site(i)) * self.tether_stiffness;
             terms.site(i, Form::from_coeffs([offset.c]), tether);
         }
     }
@@ -211,7 +222,7 @@ impl Lattice {
             };
             Vt::<D>::new(coefficient(0), coefficient(1))
         });
-        let image: Field<Vt<D>> = self.response(&seeded).of(&dipoles.map(lift::<D>));
+        let image: Field<Vt<D>> = self.dipole_response(&seeded).of(&dipoles.map(lift::<D>));
         [0, 1].map(|c| image.map(|v| v.map_coefs(|d| d.du[c])))
     }
 
@@ -225,10 +236,55 @@ impl Lattice {
         stiffness.solve_direct(&gradient.map(through_metric))
     }
 
+    /// Newton relaxation of a shape in an applied field.
+    pub fn relaxed(&self, from: Field<V>, applied: V, steps: usize) -> Field<V> {
+        (0..steps).fold(from, |x, _| &x - &self.newton_step(&x, applied))
+    }
+
     /// Newton relaxation from the reference lattice.
-    pub fn equilibrium(&self, applied: V, steps: usize) -> Field<V> {
-        (0..steps).fold(self.rest.clone(), |x, _| {
-            &x - &self.newton_step(&x, applied)
+    pub fn mechanical_equilibrium(&self, applied: V, steps: usize) -> Field<V> {
+        self.relaxed(self.rest.clone(), applied, steps)
+    }
+
+    /// The equilibria in `samples` fields along `x`, evenly from none to `strength`, each
+    /// relaxed from the reference lattice: the strengths, and the state at each.
+    pub fn loading_curve(&self, strength: f64, samples: usize, steps: usize) -> Vec<(f64, State)> {
+        let state = |s: f64| {
+            let applied = X * s;
+            let positions = self.mechanical_equilibrium(applied, steps);
+            let dipoles = self.dipoles(&positions, applied);
+            let state = State {
+                positions,
+                dipoles,
+                applied,
+            };
+            (s, state)
+        };
+        linspace(0.0, strength, samples)
+            .into_iter()
+            .map(state)
+            .collect()
+    }
+
+    /// The equilibria as a field of the given strength turns once in `frames` even steps:
+    /// every frame takes `steps` Newton steps from the shape of the frame before it, the
+    /// first from the reference lattice (numga's `turning_states`). The frames are a
+    /// continuation, so a frame's shape depends on those before it wherever the steps have
+    /// not converged.
+    pub fn turning_states(
+        &self,
+        strength: f64,
+        frames: usize,
+        steps: usize,
+    ) -> impl Iterator<Item = State> + '_ {
+        (0..frames).scan(self.rest.clone(), move |positions, frame| {
+            let applied = turning_field(strength, frame, frames);
+            *positions = self.relaxed(positions.clone(), applied, steps);
+            Some(State {
+                positions: positions.clone(),
+                dipoles: self.dipoles(positions, applied),
+                applied,
+            })
         })
     }
 }
@@ -302,7 +358,7 @@ impl Assembly {
 }
 
 /// The root mean square distance along a direction, measured from the field's centre.
-pub fn extent(positions: &Field<V>, direction: V) -> f64 {
+pub fn rms_extent(positions: &Field<V>, direction: V) -> f64 {
     let centre = positions.mean();
     let squares = positions.iter().map(|p| {
         let along = ((p - centre) | direction).s();
@@ -314,8 +370,8 @@ pub fn extent(positions: &Field<V>, direction: V) -> f64 {
 
 /// The relative change of the root mean square extent along a direction, from the rest
 /// sites.
-pub fn strain(positions: &Field<V>, rest: &Field<V>, direction: V) -> f64 {
-    extent(positions, direction) / extent(rest, direction) - 1.0
+pub fn axial_strain(positions: &Field<V>, rest: &Field<V>, direction: V) -> f64 {
+    rms_extent(positions, direction) / rms_extent(rest, direction) - 1.0
 }
 
 /// The axial indices of a hexagonal patch of a triangular lattice, `rings` around a centre,
@@ -340,14 +396,22 @@ pub const RINGS: i64 = 2;
 pub const SPACING: f64 = 1.0;
 pub const POLARIZABILITY: f64 = 0.035 * SPACING * SPACING * SPACING;
 pub const STIFFNESS: f64 = 1.0;
-pub const TETHER: f64 = 0.15 * STIFFNESS;
+pub const TETHER_STIFFNESS: f64 = 0.15 * STIFFNESS;
 pub const FIELD: f64 = 3.05;
 pub const NEWTON_STEPS: usize = 4;
 pub const LOAD_SAMPLES: usize = 25;
+/// The frames of one turn of the field.
+pub const FRAMES: usize = 126;
 
-/// The lattice: its two directions meet at sixty degrees.
+/// The scenario's lattice.
 pub fn lattice() -> Lattice {
-    let (indices, bonds) = hexagonal_indices(RINGS);
+    reference_lattice(RINGS)
+}
+
+/// A hexagonal patch of `rings` rings with the scenario's spacing and constants: its two
+/// directions meet at sixty degrees.
+pub fn reference_lattice(rings: i64) -> Lattice {
+    let (indices, bonds) = hexagonal_indices(rings);
     let across = V::from_angle(core::f64::consts::PI / 3.0);
     let rest = indices
         .iter()
@@ -358,15 +422,12 @@ pub fn lattice() -> Lattice {
         bonds,
         polarizability: POLARIZABILITY,
         stiffness: STIFFNESS,
-        tether: TETHER,
+        tether_stiffness: TETHER_STIFFNESS,
     }
 }
 
-/// The applied field a share of the way round its loading cycle: it turns once while a
-/// smooth rise and fall closes the loop at the unloaded lattice. Every share is its own
-/// static equilibrium; the share is a control setting rather than time.
-pub fn turning(share: f64) -> V {
-    let turned = core::f64::consts::TAU * share;
-    let strength = FIELD * gax_numga_examples::signal::haversine(turned);
-    V::from_angle(turned) * strength
+/// The applied field of frame `frame` of `frames`: at full strength, turned evenly once
+/// around. The angle is a control setting rather than time.
+pub fn turning_field(strength: f64, frame: usize, frames: usize) -> V {
+    V::from_angle(core::f64::consts::TAU * frame as f64 / frames as f64) * strength
 }
