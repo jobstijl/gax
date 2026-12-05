@@ -613,13 +613,32 @@ mod tests {
             let harmonic = doubled(crystal, *pump);
             let expected = -horizontal().gp(across * up) - vertical().gp(across * across / 2.0);
             assert!(near(harmonic, expected, 1e-6));
+            // numga: 1e-10 since `6e6dbaa4` (it was 1e-6).
             assert!(
                 (harmonic.dot(harmonic).s()
                     - across * across * (4.0 - 3.0 * across * across) / 4.0)
                     .abs()
-                    < 1e-6
+                    < 1e-10
             );
         }
+    }
+
+    /// numga's `main()` since `6e6dbaa4`, read from the animation's states: in the unturned
+    /// crystal a horizontal pump drives minus half the vertical polarization, after a quarter
+    /// turn of the crystal about the beam none, and after half a turn plus half. (numga bounds
+    /// the square of each difference by 1e-12, a size of 1e-6.)
+    #[test]
+    fn a_quarter_turn_extinguishes_the_harmonic_and_half_a_turn_reverses_it() {
+        let pump = [horizontal()];
+        let harmonic = |angle: f64| turning(angle, &pump).1[0];
+        let half = vertical().gp(0.5);
+        assert!(near(harmonic(0.0), -half, 1e-12));
+        assert!(near(
+            harmonic(core::f64::consts::FRAC_PI_2),
+            Bivector::zero(),
+            1e-12
+        ));
+        assert!(near(harmonic(core::f64::consts::PI), half, 1e-12));
     }
 
     #[test]
