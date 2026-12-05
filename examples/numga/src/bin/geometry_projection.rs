@@ -480,10 +480,10 @@ mod tests {
         for p in [Point::xyz(0.7, 0.1, 1.0), Point::xyz(-2.0, 3.0, 1.0)] {
             assert!(same(camera.of(p), p, 1e-14));
         }
-        // Twice is once, up to scale (read off the weight of one image).
+        // Twice is once, up to a scale numga states since `6e6dbaa4`: minus the screen's
+        // pairing with the centre.
         let twice = camera.of(camera);
-        let x = Point::xyz(1.0, 2.0, 4.0);
-        let scale = twice.of(x).e123() / camera.of(x).e123();
+        let scale = -(screen() & centre).s();
         assert!(twice.approx_eq(&camera.gp(scale), 1e-14));
     }
 
@@ -570,10 +570,9 @@ mod tests {
         let (a, b) = (Point::xyz(1.0, 0.0, 2.0), Point::xyz(0.0, 1.0, 3.0));
         let imaged_join = line_camera.of(a & b);
         let joined_images = camera.of(a) & camera.of(b);
-        // The same line up to scale: the ratio of their norms, with the sign of their inner product
-        // negated (a line squares to minus its squared norm).
-        let scale =
-            -imaged_join.norm() / joined_images.norm() * (imaged_join | joined_images).s().signum();
+        // The same line up to a scale numga states since `6e6dbaa4`: minus one over the
+        // screen's pairing with the centre.
+        let scale = -1.0 / (screen() & centre).s();
         assert!(imaged_join.approx_eq(&joined_images.gp(scale), 1e-14));
     }
 
