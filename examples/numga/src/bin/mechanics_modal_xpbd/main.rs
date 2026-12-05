@@ -237,8 +237,9 @@ mod tests {
     use super::xpbd::{Bodies, Constraints, Couple, coupling, step};
     use super::{derived, xpbd};
     use gax::field::{Field, SparseMap};
-    use gax::pga2d::{Direction, Motor, Point};
+    use gax::pga2d::{Direction, Motor, Point, Twist};
     use gax::{ApproxEq, Extensor};
+    use gax_numga_examples::rng::{Draw, rng};
     use gax_numga_examples::testing::larger;
 
     /// The largest coordinate difference between the points of two sets of bodies.
@@ -412,6 +413,29 @@ mod tests {
         }
         assert!(farthest(&points, &initial) > 2.0);
         assert!(farthest(&points[..1], &initial[..1]) <= 1e-11);
+        // numga 6e6dbaa4's scenario check, at the swung chain: forces at the hinges do the
+        // same work through the gaps the bodies' twists open as their forques do on the
+        // twists (1e-12), for any forces and twists.
+        let coupled = coupling(&bodies, &hinges);
+        let mut draw = rng(0);
+        let forces = Field::from_fn(hinges.bodies.len(), |_| {
+            Direction::new(draw.normal(), draw.normal())
+        });
+        let twists = Field::from_fn(bodies.motor.len(), |_| {
+            Twist::new(draw.normal(), draw.normal(), draw.normal())
+        });
+        let opened = coupled.rigid.of(&twists);
+        let through_gaps: f64 = (forces.iter().zip(opened.iter()))
+            .map(|(f, d)| work().of(f).of(d).s())
+            .sum();
+        let pushed = xpbd::forques(&coupled).of(&forces);
+        let on_bodies: f64 = (pushed.iter().zip(twists.iter()))
+            .map(|(f, t)| (f & t).s())
+            .sum();
+        assert!(
+            (through_gaps - on_bodies).abs() < 1e-12,
+            "{through_gaps} {on_bodies}"
+        );
     }
 
     #[test]

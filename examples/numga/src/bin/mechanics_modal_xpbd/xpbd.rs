@@ -153,6 +153,12 @@ fn forque_of(cell: RigidCell) -> Forque<(Direction,)> {
     pairing.solve(work().of_both(Direction::slot(), cell))
 }
 
+/// The forques that forces at the constraints put on the bodies through the rigid coupling,
+/// `[bodies, constraints]`.
+pub fn forques(coupling: &Coupling) -> SparseMap<Forque<(Direction,)>> {
+    coupling.rigid.transpose_with(forque_of)
+}
+
 /// The load a force puts on a mode through a modal coupling: the work it does along the mode's
 /// displacement.
 fn load_of(cell: ModalCell) -> Scalar<(Direction,)> {
@@ -265,7 +271,7 @@ pub fn project(
         .clone()
         .map(|m| times(&terms.response[m], &terms.compliance[m]))
         .collect();
-    let forques = coupling.rigid.transpose_with(forque_of);
+    let forques = forques(&coupling);
     let loads: Vec<_> = coupling
         .modal
         .iter()
