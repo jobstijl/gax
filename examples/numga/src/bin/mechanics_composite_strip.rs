@@ -232,8 +232,9 @@ mod strip {
 use strip::*;
 use vga3d::Vector;
 
-/// One loop of the pull: numga's 60 frames at 60 ms.
-const SECONDS: f32 = 60.0 * 0.06;
+/// One loop of the pull: numga's 90 frames at 40 ms.
+const FRAMES: u8 = 90;
+const SECONDS: f32 = FRAMES as f32 * 0.04;
 /// The response is magnified for display.
 const MAGNIFICATION: f64 = 5.0;
 /// Mm between drawn fibre lines, across the fibres, and between the strips' centres.
@@ -556,6 +557,40 @@ mod tests {
         }
         assert!(twists[1].abs() < 1e-12 && twists[3].abs() < 1e-12);
         assert!(twists[0] > 1e-3);
+    }
+
+    /// numga 6e6dbaa4's scenario checks. The pull is nothing at the first of its 90 frames and
+    /// full at frame 45, where the drawn strip is the rest grid and the peak (1e-12); it
+    /// stretches and narrows both strips, and the antisymmetric stack, which twists, more than
+    /// the symmetric one. (That only the antisymmetric stack twists is in the laminate test.)
+    #[test]
+    fn the_pull_stretches_and_narrows_both_strips() {
+        let frame = |k: u8| super::SECONDS * f32::from(k) / f32::from(super::FRAMES);
+        let solved = strips();
+        let drawn = |k: u8, (state, width_strain): (St, f64), [u, v]: [f64; 2]| {
+            let scale = super::MAGNIFICATION * super::load(frame(k));
+            let flat = X * (u * LENGTH) + Y * ((v - 0.5) * WIDTH);
+            let moved = deform(flat, state * scale, width_strain * scale, THICKNESS);
+            (flat, moved)
+        };
+        for strip in solved {
+            let (state, width_strain) = strip;
+            for corner in [[0.0, 0.0], [1.0, 0.0], [0.5, 0.25], [1.0, 1.0]] {
+                let (flat, start) = drawn(0, strip, corner);
+                assert!((start - flat).norm() < 1e-12);
+                let (_, half) = drawn(super::FRAMES / 2, strip, corner);
+                let peak = deform(
+                    flat,
+                    state * super::MAGNIFICATION,
+                    width_strain * super::MAGNIFICATION,
+                    THICKNESS,
+                );
+                assert!((half - peak).norm() < 1e-12);
+            }
+            assert!(extension().of(state).s() > 0.0 && width_strain < 0.0);
+        }
+        let stretch = solved.map(|(state, _)| extension().of(state).s());
+        assert!(stretch[0] > stretch[1], "{stretch:?}");
     }
 
     /// Numbers from numga's `response`: the twisting layup, and an unbalanced one.
