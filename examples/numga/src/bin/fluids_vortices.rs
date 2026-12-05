@@ -747,6 +747,10 @@ mod tests {
         );
     }
 
+    /// The gradient against a central difference, the derivative against the blobs' vorticity,
+    /// the swirl against the determinant, and the pairs' passes. (numga dropped this test at
+    /// `6e6dbaa4`, keeping the vorticity as a check of its `main()` at 1e-9; with the three
+    /// tests marked below it is the port's own.)
     #[test]
     fn the_derivative_of_the_flow_and_the_leapfrog() {
         let scene = leapfrog();
@@ -779,6 +783,7 @@ mod tests {
         assert!(turns >= 6, "{turns}");
     }
 
+    /// (The port's own since numga `6e6dbaa4`.)
     #[test]
     fn the_shear_layer_rolls_up() {
         let scene = shear_layer();
@@ -790,6 +795,8 @@ mod tests {
         assert!(spread(&rolled) > 10.0 * spread(&scene.vortices));
     }
 
+    /// (The port's own since numga `6e6dbaa4`, which checks the impulses on the worldlines
+    /// alone.)
     #[test]
     fn the_gas_keeps_its_impulses() {
         let scene = gas();
@@ -804,7 +811,8 @@ mod tests {
     }
 
     /// A mirror turns every circulation the other way, along with every centre: the mirror image
-    /// of the gas moves as its mirror image.
+    /// of the gas moves as its mirror image. (numga takes one step and 1e-9 since `6e6dbaa4`;
+    /// the port keeps the ten steps and the 1e-12 of `35797de`.)
     #[test]
     fn the_mirror_image_of_the_gas_moves_as_its_mirror_image() {
         let vortices = gas().vortices;
@@ -825,7 +833,7 @@ mod tests {
     }
 
     /// The vortices swing far out of the leapfrog's band over one unbroken stretch, then
-    /// leapfrog on inside it.
+    /// leapfrog on inside it. (The port's own since numga `6e6dbaa4`.)
     #[test]
     fn the_walkabout_takes_one_lap_and_leapfrogs_on() {
         let mut walker = walkabout();

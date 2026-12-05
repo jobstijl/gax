@@ -509,6 +509,7 @@ mod tests {
     use gax::pga2d::{Line, Point};
 
     /// At zero separation the regularized Stokeslet is `2 / radius` times the force's dual.
+    /// (The port's own since numga `6e6dbaa4`, which dropped the check from its `main()`.)
     #[test]
     fn a_blob_at_its_own_bead() {
         let own = stokeslet(Point::origin(), Point::origin(), BEAD_RADIUS);
@@ -523,7 +524,9 @@ mod tests {
     }
 
     /// Every step is free of force and torque; after each cycle the reciprocal swimmer is back
-    /// at its starting pose, while Purcell's advances by the same distance each cycle.
+    /// at its starting pose, while Purcell's advances by the same distance each cycle. (numga
+    /// bounds the net forque by 1e-9 since `6e6dbaa4`, and the advances' differences by 1e-3
+    /// where it had 1% of the advance; the port keeps its 1e-12 and both measures.)
     #[test]
     fn strokes_are_force_free_and_only_the_loop_advances() {
         let cos_sin = super::cos_sin;
@@ -552,6 +555,10 @@ mod tests {
             .collect();
         let advances: Vec<f64> = along.windows(2).map(|w| w[1] - w[0]).collect();
         assert!(advances.iter().all(|a| a.abs() > 0.04), "{advances:?}");
+        assert!(
+            advances.iter().all(|a| (a - advances[0]).abs() < 1e-3),
+            "{advances:?}"
+        );
         assert!(
             advances
                 .iter()
