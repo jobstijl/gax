@@ -1,19 +1,29 @@
 //! numga's `quantum/two_spins`: two spins entangled by their exchange interaction, in the
-//! algebra of two copies of space, R(6,0). One spin lives in the directions `x y z` (`e1 e2 e3`),
-//! the other in `X Y Z` (`e4 e5 e6`). The state of one spin is an even multivector of its own
-//! space, as in the Pauli algebra; the state of the pair is a product of the two, taken in the
-//! ideal of the correlator `C = (1 - xy XY) / 2`. In that ideal, multiplying on the right by either
-//! spin's `xy` plane is the same: `C xy` is the pair's imaginary unit.
+//! algebra of two copies of spacetime, R(6,2) (numga `6e6dbaa4`; at `35797de` it was two copies
+//! of space, R(6,0)). One spin lives in a spacetime with time `t` and the directions `x y z`
+//! (`e0`, `e1 e2 e3`), the other in one with `T` and `X Y Z` (`e4`, `e5 e6 e7`), so that every
+//! element of one commutes with every element of the other. The state of one spin is an even
+//! multivector of its own copy's space, the observer's, as in the Pauli algebra; the state of the
+//! pair is a product of the two, taken in the ideal of the correlator `C = (1 - xy XY) / 2`. In
+//! that ideal, multiplying on the right by either spin's `xy` plane is the same: `C xy` is the
+//! pair's imaginary unit. Every state, plane and map here lies in the two spatial sub-algebras,
+//! where the products are those of R(6,0); the two times enter in one fact, that they commute
+//! with the states (`the_times_commute_with_the_states`).
 //!
 //! The exchange couples each plane of one spin to the same plane of the other,
 //! `K = yz YZ + zx ZX + xy XY`, with `K² = 3 + 2 K`: `(1 + K) / 4` and `(3 - K) / 4` are
 //! idempotents that split every state into its singlet part (on which `K` is 3) and its triplet
 //! part (on which it is -1), and each part turns by its own rotor, multiplied on the right.
 //!
+//! Each spin is read here as its Bloch vector, the plane numga keeps divided by its own space's
+//! volume `xyz` (`XYZ`), which is a value of this algebra as numga's dual, taken over both
+//! copies at once, is not. The joint map is then a map between the two spins' directions; its
+//! singular values are those of numga's map between their planes.
+//!
 //! The animation runs the exchange from spin up and spin down to the swapped pair and back: each
 //! spin's Bloch vector shrinks to nothing as the pair becomes fully entangled and grows again
 //! turned over, while the correlation ellipsoid (the image of the second spin's unit directions
-//! under the correlation map) swells from a needle to a sphere; below, the largest Bell (CHSH)
+//! under the joint map) swells from a needle to a sphere; below, the largest Bell (CHSH)
 //! combination rises from 2 to `2 sqrt 2` and falls back.
 
 use gax_numga_examples::scene3::panel3;
@@ -24,18 +34,20 @@ use gax_numga_examples::{
 };
 
 gax::algebra! {
-    algebra pair "Two copies of Euclidean space, R(6,0): one spin's directions e1 e2 e3, the other's e4 e5 e6.";
-    basis e1 = 1, e2 = 1, e3 = 1, e4 = 1, e5 = 1, e6 = 1;
+    algebra pair "Two copies of spacetime, R(6,2): one spin's time e0 and directions e1 e2 e3, the other's e4 and e5 e6 e7.";
+    basis e0 = -1, e1 = 1, e2 = 1, e3 = 1, e4 = -1, e5 = 1, e6 = 1, e7 = 1;
     kind Scalar = [1];
+    kind FirstTime = [e0];
+    kind SecondTime = [e4];
     kind First = [e1, e2, e3];
-    kind Second = [e4, e5, e6];
+    kind Second = [e5, e6, e7];
     kind FirstPlanes = [e23, e31, e12];
-    kind SecondPlanes = [e56, e64, e45];
+    kind SecondPlanes = [e67, e75, e56];
     kind FirstVolume = [e123];
-    kind SecondVolume = [e456];
+    kind SecondVolume = [e567];
     kind FirstSpinor = [1, e23, e31, e12];
-    kind Spinor = [1, e23, e31, e12, e56, e64, e45,
-        e2356, e2364, e2345, e3156, e3164, e3145, e1256, e1264, e1245];
+    kind Spinor = [1, e23, e31, e12, e67, e75, e56,
+        e2367, e2375, e2356, e3167, e3175, e3156, e1267, e1275, e1256];
 }
 
 mod spins {
@@ -45,7 +57,7 @@ mod spins {
     pub type G = Second;
     pub type Sp = Spinor;
     /// The correlations as a map from the second spin's directions to the first's.
-    pub type Correlation = First<(Second,)>;
+    pub type JointMap = First<(Second,)>;
 
     /// The first spin's directions and planes.
     pub fn x() -> First {
@@ -86,7 +98,16 @@ mod spins {
     pub fn big_xy() -> SecondPlanes {
         SecondPlanes::new(0.0, 0.0, 1.0)
     }
-    /// Each spin's pseudoscalar.
+    /// Each copy's time direction.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn t() -> FirstTime {
+        FirstTime::new(1.0)
+    }
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn big_t() -> SecondTime {
+        SecondTime::new(1.0)
+    }
+    /// The volume of each spin's space.
     pub fn i_first() -> FirstVolume {
         FirstVolume::new(1.0)
     }
@@ -120,7 +141,7 @@ mod spins {
 
     /// The state after the exchange has acted for `angle` (coupling strength times time): its
     /// singlet part turned by three times the angle, its triplet part back by the angle.
-    pub fn exchange(state: Sp, angle: f64) -> Sp {
+    pub fn exchange_state(state: Sp, angle: f64) -> Sp {
         singlet_part() * state * (xy() * (3.0 * angle)).exp().into_inner()
             + triplet_part() * state * (xy() * -angle).exp().into_inner()
     }
@@ -135,10 +156,10 @@ mod spins {
     }
 
     /// The correlations as a map from the second spin's directions to the first's:
-    /// `a | correlation(b)` is the expected product of the two spins' values along `a` and `b`.
+    /// `a | joint_map(b)` is the expected product of the two spins' values along `a` and `b`.
     /// The density `2 state ~state` times the second spin's plane of `b`, its part in the first
     /// spin's planes, read as a vector.
-    pub fn correlation(state: Sp) -> Correlation {
+    pub fn joint_map(state: Sp) -> JointMap {
         let density = state * state.reverse() * 2.0;
         let planes = i_second() * Second::slot();
         i_first().inverse() * (density * planes).cast::<FirstPlanes>()
@@ -146,7 +167,7 @@ mod spins {
 
     /// The largest Bell combination over all directions, `2 sqrt(s1² + s2²)` from the two
     /// largest singular values of the correlation map: twice the length of the vector they make.
-    pub fn bell(correlations: Correlation) -> f64 {
+    pub fn bell_maximum(correlations: JointMap) -> f64 {
         let s = correlations.svdvals();
         2.0 * gax::vga2d::Vector::new(s[0], s[1]).norm()
     }
@@ -176,11 +197,14 @@ mod spins {
         pub bells: Vec<f64>,
     }
 
-    pub fn swap(frames: usize) -> Swap {
+    pub fn exchange_swap(frames: usize) -> Swap {
         let angles = linspace(0.0, core::f64::consts::FRAC_PI_4, frames);
-        let states: Vec<Sp> = angles.iter().map(|a| exchange(up_down(), *a)).collect();
+        let states: Vec<Sp> = angles
+            .iter()
+            .map(|a| exchange_state(up_down(), *a))
+            .collect();
         let (first, second) = states.iter().map(|s| bloch(*s)).unzip();
-        let bells = states.iter().map(|s| bell(correlation(*s))).collect();
+        let bells = states.iter().map(|s| bell_maximum(joint_map(*s))).collect();
         Swap {
             angles,
             first,
@@ -191,7 +215,7 @@ mod spins {
 
     /// The singlet (the singlet part of spin up and spin down, normalized), the Bell element along
     /// the directions at which it reaches `2 sqrt 2`, and its value there.
-    pub fn singlet() -> (Sp, Sp, f64) {
+    pub fn singlet_bound() -> (Sp, Sp, f64) {
         let state = singlet_part() * up_down() * core::f64::consts::SQRT_2;
         // The first spin's directions a quarter turn apart; the second spin's halfway between
         // them, reversed, since the singlet's spins disagree along every direction.
@@ -205,7 +229,7 @@ use spins::*;
 
 /// The exchange over its whole range.
 fn swapped() -> Swap {
-    swap(121)
+    exchange_swap(121)
 }
 
 /// The drawing's space.
@@ -252,7 +276,7 @@ fn axis_names(c: &mut Canvas, cam: &Camera) {
 }
 
 /// The image of the second spin's unit sphere under the correlation map, as a map of space.
-fn ellipsoid(s: &mut Scene3, corr: Correlation, colour: Light) {
+fn ellipsoid(s: &mut Scene3, corr: JointMap, colour: Light) {
     let shown = first_in_space().of(corr.of(space_in_second()));
     s.surface(
         |u, v| {
@@ -280,7 +304,7 @@ fn draw_spins(c: &mut Canvas, band: Rect, data: &Swap, state: Sp, phase: f64) {
     let (up, down) = (Point2::direction(0.0, -1.0), Point2::direction(0.0, 1.0));
     let tau = core::f64::consts::TAU;
     let (first, second) = bloch(state);
-    let corr = correlation(state);
+    let corr = joint_map(state);
     let azimuth = (-55.0f32).to_radians() + 0.35 * wave(tau * phase) as f32;
     let elevation = 18.0f32.to_radians();
     let colours = colours();
@@ -372,8 +396,8 @@ fn draw(c: &mut Canvas, data: &Swap, t: f32) {
     let phase = f64::from(t) / 8.0;
     // From up-down to swapped and back, easing in and out.
     let angle = core::f64::consts::FRAC_PI_4 * haversine(tau * phase);
-    let state = exchange(up_down(), angle);
-    let value = bell(correlation(state));
+    let state = exchange_state(up_down(), angle);
+    let value = bell_maximum(joint_map(state));
     // The band of the three balls, in thirds, and the Bell values below it.
     let band = Rect::new(0.0, 92.0, w, 392.0);
     draw_spins(c, band, data, state, phase);
@@ -385,12 +409,12 @@ fn draw(c: &mut Canvas, data: &Swap, t: f32) {
     draw_bell(c, plot, data, angle, value);
     // The singlet's Bell combination along the directions that reach the bound, and the
     // state's norm, which the exchange keeps.
-    let (_, _, reached) = singlet();
+    let (_, _, reached) = singlet_bound();
     let norm = expectation(one(), state);
     caption(
         c,
         "TWO SPINS: EXCHANGE AND ENTANGLEMENT",
-        &format!("R(6,0)  ANGLE {angle:.3}  BELL {value:.3}  NORM {norm:.3}  SINGLET {reached:.3}"),
+        &format!("R(6,2)  ANGLE {angle:.3}  BELL {value:.3}  NORM {norm:.3}  SINGLET {reached:.3}"),
     );
 }
 
@@ -402,6 +426,7 @@ fn main() {
 mod tests {
     use super::pair::First;
     use super::spins::*;
+    use gax::ApproxEq;
     use gax_numga_examples::rng::{Draw, rng};
 
     fn small(s: Sp, tol: f64) -> bool {
@@ -419,43 +444,62 @@ mod tests {
         assert!(small(s + triplet_part() - one(), 1e-12));
     }
 
-    /// numga's `swap` checks: the exchange keeps the state normalized and both Bloch vectors
-    /// equally long; halfway the spins are fully entangled, with no Bloch vector and the Bell
-    /// combination at `2 sqrt 2`; at the end they have swapped.
+    /// numga's `exchange_swap` checks: the exchange keeps the state normalized and both Bloch
+    /// vectors equally long; halfway the spins are fully entangled, with no Bloch vector and the
+    /// Bell combination at `2 sqrt 2`; at the end they have swapped. The normalization, the equal
+    /// lengths and the Bell values at 1e-9 as numga's head has them (1e-7 at `35797de`); the
+    /// vanishing and the swapped vectors by their coefficients at 1e-9, where the head bounds
+    /// their squares by 1e-12.
     #[test]
     fn the_exchange_swaps_up_and_down_through_a_fully_entangled_state() {
         for frames in [121, 21] {
-            let s = swap(frames);
+            let s = exchange_swap(frames);
             for (angle, (a, b)) in s.angles.iter().zip(s.first.iter().zip(&s.second)) {
-                let state = exchange(up_down(), *angle);
-                assert!((expectation(one(), state) - 1.0).abs() < 1e-7);
-                assert!(((*a | *a).s() - (*b | *b).s()).abs() < 1e-7);
+                let state = exchange_state(up_down(), *angle);
+                assert!((expectation(one(), state) - 1.0).abs() < 1e-9);
+                assert!(((*a | *a).s() - (*b | *b).s()).abs() < 1e-9);
             }
             let middle = frames / 2;
-            assert!(s.first[middle].c.iter().all(|v| v.abs() < 1e-7));
+            assert!(s.first[middle].c.iter().all(|v| v.abs() < 1e-9));
             let last = frames - 1;
             #[allow(clippy::disallowed_methods)] // the reference it is checked against
             let bound = 2.0 * 2f64.sqrt();
             for (i, want) in [(0, 2.0), (middle, bound), (last, 2.0)] {
-                assert!((s.bells[i] - want).abs() < 1e-7, "{i}: {}", s.bells[i]);
+                assert!((s.bells[i] - want).abs() < 1e-9, "{i}: {}", s.bells[i]);
             }
-            assert!((s.first[last] + z()).c.iter().all(|v| v.abs() < 1e-7));
-            assert!((s.second[last] - big_z()).c.iter().all(|v| v.abs() < 1e-7));
+            assert!((s.first[last] + z()).c.iter().all(|v| v.abs() < 1e-9));
+            assert!((s.second[last] - big_z()).c.iter().all(|v| v.abs() < 1e-9));
         }
     }
 
-    /// numga's `singlet` checks: normalized, the coupling acts on it as three, no Bloch vector,
+    /// numga's head: each copy's time commutes with the states of the exchange, which are even
+    /// multivectors of the two spaces. By coefficients at 1e-12, where numga bounds the square of
+    /// the difference (not definite in R(6,2)) by 1e-12; and a time does not commute with its
+    /// own spin's directions, so the fact is one of the states' kind.
+    #[test]
+    fn the_times_commute_with_the_states() {
+        for angle in exchange_swap(181).angles {
+            let state = exchange_state(up_down(), angle);
+            assert!((t() * state).max_abs_diff(&(state * t())) < 1e-12);
+            assert!((big_t() * state).max_abs_diff(&(state * big_t())) < 1e-12);
+        }
+        assert!((t() * x()).max_abs_diff(&(x() * t())) == 2.0);
+        assert!((big_t() * big_x()).max_abs_diff(&(big_x() * big_t())) == 2.0);
+        assert!((t() * big_x()).max_abs_diff(&(big_x() * t())) == 2.0);
+    }
+
+    /// numga's `singlet_bound` checks: normalized, the coupling acts on it as three, no Bloch vector,
     /// every direction anticorrelated with the same direction of the other spin; the Bell element
     /// squares to `4 - 4 (a ^ a')(b ^ b')` for any unit directions, and the singlet reaches the
     /// bound `2 sqrt 2` this sets.
     #[test]
     fn the_singlet_reaches_the_bell_bound() {
-        let (state, _, value) = singlet();
+        let (state, _, value) = singlet_bound();
         assert!((expectation(one(), state) - 1.0).abs() < 1e-12);
         assert!(small(coupling() * state - state * 3.0, 1e-12));
         let (first, _) = bloch(state);
         assert!(first.c.iter().all(|v| v.abs() < 1e-12));
-        let corr = correlation(state);
+        let corr = joint_map(state);
         for (across, along) in [(big_x(), x()), (big_y(), y()), (big_z(), z())] {
             assert!((corr.of(across) + along).c.iter().all(|v| v.abs() < 1e-12));
         }
