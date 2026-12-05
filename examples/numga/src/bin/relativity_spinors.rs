@@ -4,15 +4,21 @@
 //! spin, and the current's time part the density the observer measures.
 //!
 //! The spinor operations are maps on the same space, each right multiplication by a bivector with
-//! the spinor left open (`Even::slot() * b`): the phase by `x y`, the chirality by `t z`, charge
+//! the spinor left open (`Even::slot() * b`): the phase by `y x`, the chirality by `t z`, charge
 //! conjugation by `t y`. A Lorentz rotor acts on the left, so every right action commutes with it.
-//! (numga wrote `y x`, `z t` and `y t` in its old signature `t+x-y-z-`; gax's STA is `x+y+z+t-`,
-//! where a product of two vectors changes sign, so the same bivectors are written in the other
-//! order here, and every rotor's generator too.) The chirality squares to one, and its projectors
-//! `(1 ± Γ) / 2` split a spinor into its right- and left-handed (Weyl) parts, whose currents are
-//! null; their sum is the Dirac current, their difference the spin. Charge conjugation also squares
-//! to one and anticommutes with the phase: it reverses the phase instead of commuting with it, and
-//! its fixed spinors, `(1 + C) / 2` of any spinor, are the Majorana states.
+//! (numga, in the same `x+y+z+t-`, takes a current as a direction, the antivector
+//! `ψ >> -t.dual()`, and reads it by its pairings with the coordinate slices; here a current is
+//! the vector `ψ t ψ̃`. The two descriptions are each other's mirror image through the observer's
+//! time axis, `ψ ↦ t ψ t⁻¹`, which keeps the bivectors of space and turns those through `t`
+//! around. So numga's phase `y x` and its rotation in `x z` stand here as numga writes them, and
+//! its `z t`, `y t` and the boost's `t z` in the other order; every current and spin then reads
+//! as numga's, which a test holds against numga's numbers.)
+//!
+//! The chirality squares to one, and its projectors `(1 ± Γ) / 2` split a spinor into its right-
+//! and left-handed (Weyl) parts, whose currents are null; their sum is the Dirac current, their
+//! difference the spin. Charge conjugation also squares to one and anticommutes with the phase:
+//! it reverses the phase instead of commuting with it, and its fixed spinors, `(1 + C) / 2` of
+//! any spinor, are the Majorana states.
 //!
 //! The animation: a spinor turned through two full turns (left), its spin arrow going round
 //! twice while the two outputs of an interferometer against the unturned spinor trade their
@@ -65,9 +71,9 @@ mod spinors {
         Even::slot() * b
     }
 
-    /// The phase: right multiplication by `x y`, which squares to minus one.
+    /// The phase: right multiplication by `y x`, which squares to minus one.
     pub fn phase() -> SpinorMap {
-        times(x() ^ y())
+        times(y() ^ x())
     }
 
     /// The chirality: right multiplication by `t z`, which squares to one.
@@ -126,7 +132,7 @@ mod spinors {
     /// and difference outputs of an interferometer against the unturned spinor. The spin comes
     /// back after one turn; the outputs only after two.
     pub fn rotation(angle: f64) -> (Vector, [f64; 2]) {
-        let psi = ((z() ^ x()) * (angle / 2.0)).exp().into_inner();
+        let psi = ((x() ^ z()) * (angle / 2.0)).exp().into_inner();
         let ports = [interference(psi, one()), interference(psi, -one())];
         (spin(psi), ports)
     }
@@ -205,7 +211,7 @@ fn draw_rotation(c: &mut Canvas, rect: Rect, angle: f64, size: f32) {
         Align::Left,
     );
     ax.polyline(c, &circle(ORIGIN2, 1.0, 96), 1.2, palette::GRID.faded(2.0));
-    let tip = ORIGIN2 + in_plane(spin, Vector::e1, Vector::e3);
+    let tip = in_plane(spin, Vector::e1, Vector::e3);
     ax.arrow(c, ORIGIN2, tip, 2.4, 10.0, palette::YELLOW);
     let turns = angle / core::f64::consts::PI;
     label_above(
@@ -322,6 +328,7 @@ mod tests {
     use gax::ApproxEq;
     use gax::sta::{Bivector, Even, Vector};
     use gax_numga_examples::rng::{Draw, Rng, rng};
+    use gax_numga_examples::signal::phasor;
 
     const TOLERANCE: f64 = 1e-11;
     const SAMPLES: usize = 24;
@@ -426,13 +433,70 @@ mod tests {
     /// `-x`; the Weyl currents of the boost are null and add to the Dirac current
     /// `cosh(0.7) t + sinh(0.7) z`; the Majorana state's two shares make up its density, all of
     /// it in `+1` at no phase, in `-1` at a quarter turn and in `+1` again at half a turn.
+    /// The port's own: which way each map and each rotor turns, against numga `6e6dbaa4`'s
+    /// numbers. numga's tests hold for either sense of the phase, of the chirality and of charge
+    /// conjugation, and so did the port's; the current of a Majorana projection does not. The
+    /// numbers are numga's currents and spins read by its pairings with the coordinate slices
+    /// (`mv.x & current`, …, `mv.t & current`) for the spinor
+    /// `exp(0.2 xz) exp(-0.35 tz) exp(0.15 ty) exp(0.4 yz)`, here with the bivectors through `t`
+    /// in the other order (the header says why).
+    #[test]
+    fn the_maps_and_the_rotors_turn_as_numgas() {
+        let vector = |c: [f64; 4]| Vector::new(c[0], c[1], c[2], c[3]);
+        let base = turn(x() ^ z(), 0.2)
+            * turn(z() ^ t(), -0.35)
+            * turn(y() ^ t(), 0.15)
+            * turn(y() ^ z(), 0.4);
+        let numga = vector([
+            0.3087996952607358,
+            -0.3045202934471427,
+            0.7303799625319373,
+            1.3120765033268496,
+        ]);
+        assert!(current(base).max_abs_diff(&numga) < TOLERANCE);
+        let numga = vector([
+            0.2760089913230764,
+            0.7498799501621951,
+            0.6528226544097204,
+            0.25431932890952474,
+        ]);
+        assert!(spin(base).max_abs_diff(&numga) < TOLERANCE);
+        // The chirality's sense.
+        let numga = vector([
+            0.2924043432919061,
+            0.22267982835752617,
+            0.6916013084708291,
+            0.7831979161181872,
+        ]);
+        assert!(current(right_handed().of(base)).max_abs_diff(&numga) < TOLERANCE);
+        // The phase's and charge conjugation's: a turn of phase by 0.3, then the Majorana part.
+        // (By -0.3 numga's current is 0.2439, 0.1483, -0.1482, 0.3216.)
+        let (cos, sin) = (phasor(0.3f64).e20(), phasor(0.3f64).e01());
+        let phased = base * cos + phase().of(base) * sin;
+        let numga = vector([
+            -0.27619385335656227,
+            0.14828348848592537,
+            0.07172197237000813,
+            0.3215821495514731,
+        ]);
+        assert!(current(majorana().of(phased)).max_abs_diff(&numga) < TOLERANCE);
+        // The scenes: the spin turns from `z` towards `x`, the boost runs along `z`, and the
+        // right-handed current with it.
+        let (turned, _) = rotation(0.3);
+        assert!(turned.max_abs_diff(&(x() * sin + z() * cos)) < TOLERANCE);
+        let [left, right, _] = chiral_currents(0.7);
+        let (less, more) = ((-0.7f64).exp() / 2.0, 0.7f64.exp() / 2.0);
+        assert!(left.max_abs_diff(&((t() - z()) * less)) < TOLERANCE);
+        assert!(right.max_abs_diff(&((t() + z()) * more)) < TOLERANCE);
+    }
+
     #[test]
     fn scenes_turn_twice_and_split_their_densities() {
         let pi = core::f64::consts::PI;
         let (start, ports) = rotation(0.0);
         assert!((ports[0] - 1.0).abs() < TOLERANCE && ports[1].abs() < TOLERANCE);
         let (quarter, _) = rotation(pi / 2.0);
-        assert!(quarter.max_abs_diff(&-x()) < TOLERANCE);
+        assert!(quarter.max_abs_diff(&x()) < TOLERANCE);
         let (one_turn, ports) = rotation(2.0 * pi);
         assert!(one_turn.max_abs_diff(&start) < TOLERANCE);
         assert!(ports[0].abs() < TOLERANCE && (ports[1] - 1.0).abs() < TOLERANCE);
