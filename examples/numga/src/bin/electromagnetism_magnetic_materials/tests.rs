@@ -335,7 +335,10 @@ fn the_ring_carries_no_net_current_through_the_pulse() {
     let heating = run.heating();
     assert!(heating.iter().all(|h| h.s() >= 0.0));
     assert!(run.net_currents().iter().all(|net| net.abs() < 1e-8));
-    let peak = heating.iter().map(|h| h.s()).fold(0.0, gax_numga_examples::testing::larger);
+    let peak = heating
+        .iter()
+        .map(|h| h.s())
+        .fold(0.0, gax_numga_examples::testing::larger);
     assert!(peak > 1e-3, "{peak}");
 }
 

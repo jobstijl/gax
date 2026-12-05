@@ -94,7 +94,10 @@ fn hall_bar_at_compensation() {
         .map(|field| conductor_state(&bar.conductor, LENGTH, field, &carriers(), COMPENSATED))
         .map(|state| bar_readings(&bar, &state))
         .collect();
-    let largest = readings.iter().map(|r| r.resistance).fold(0.0, gax_numga_examples::testing::larger);
+    let largest = readings
+        .iter()
+        .map(|r| r.resistance)
+        .fold(0.0, gax_numga_examples::testing::larger);
     assert!(readings.iter().all(|r| r.hall.abs() < 1e-12 * largest));
     assert!(
         readings
