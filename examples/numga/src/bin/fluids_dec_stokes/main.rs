@@ -13,7 +13,9 @@
 //!
 //! Top, tracers ride the flow's streamlines over the pressure; below, the vorticity with the
 //! same streamlines, and the primal mesh and its circumcentric dual about one vertex: its dual
-//! cell, and an edge crossed by its dual edge.
+//! cell, and an edge crossed by its dual edge. (The tracers are numga's animation of `35797de`;
+//! its head, `6e6dbaa4`, draws the flow as one figure of streaks over the pressure, and the
+//! moving tracers are the port's own.)
 
 mod scenes;
 mod stokes;
@@ -32,7 +34,7 @@ use simplicial::faces;
 use stokes::*;
 use surfaces_plane::Flat;
 
-/// One loop: numga's 84 frames of 40 ms.
+/// One loop: the 84 frames of 40 ms of numga's tracer animation at `35797de`.
 const SECONDS: f32 = 3.36;
 /// The streamlines: the streamfunction's levels evenly between its values on the walls.
 const STREAMLINES: usize = 13;

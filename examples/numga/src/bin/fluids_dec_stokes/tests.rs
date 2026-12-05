@@ -1,6 +1,6 @@
 //! numga's tests: typed discrete derivatives and Hodge maps, the straight channel's convergence to
 //! Poiseuille flow, the obstacle's flow balancing every cell, and the flow's independence of the
-//! edges' directions.
+//! edges' directions; and the checks its `main()` makes on the scene's channel since `6e6dbaa4`.
 
 use super::scenes::*;
 use super::stokes::*;
@@ -265,6 +265,30 @@ fn straight_channel_converges_to_poiseuille_velocity_pressure_and_vorticity() {
     }
 }
 
+/// The viscous dissipation's measure: the squared vorticity summed over the dual cells.
+fn enstrophy(operators: &Operators, flow: &Flow) -> f64 {
+    let cells = flow.vorticity.iter().zip(operators.dual_areas.iter());
+    cells.map(|(w, a)| w.norm_squared() * a.s()).sum()
+}
+
+/// numga's scenario checks (its `main()` at `6e6dbaa4`), on the channel the animation shows,
+/// 18 divisions where the tests take 12: every triangle passes on what it receives, no fluid
+/// crosses the walls, and the viscous dissipation is positive.
+#[test]
+fn the_scenes_flow_balances_every_triangle_and_crosses_no_wall() {
+    let channel = channel(DIVISIONS);
+    let (operators, _, flow) = flow(&channel, &unsigned(channel.mesh.len(1)));
+    assert!(small(
+        operators.d1.of(&flow.flux).iter().map(|x| x.s()),
+        1e-9
+    ));
+    assert!(small(
+        channel.walls.iter().map(|&e| flow.flux.site(e).s()),
+        1e-9
+    ));
+    assert!(enstrophy(&operators, &flow) > 0.0);
+}
+
 #[test]
 fn obstacle_flow_balances_every_cell_and_preserves_boundary_flux() {
     let channel = channel(12);
@@ -303,13 +327,7 @@ fn obstacle_flow_balances_every_cell_and_preserves_boundary_flux() {
     }
     let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
     assert!(mean(&upstream) > mean(&downstream));
-    let enstrophy: f64 = flow
-        .vorticity
-        .iter()
-        .zip(operators.dual_areas.iter())
-        .map(|(w, a)| w.e12() * w.e12() * a.s())
-        .sum();
-    assert!(enstrophy > 0.0);
+    assert!(enstrophy(&operators, &flow) > 0.0);
     assert!(
         flow.velocity
             .iter()
