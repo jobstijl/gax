@@ -1,6 +1,7 @@
-//! What numga's transport examples on a flat conductor share (`thermocouple` and
-//! `magnetotransport`): the algebra, its kinds and units, a triangulated sheet, and a
-//! triangle's area and corner gradients, and the vertex operator of a response.
+//! What numga's transport examples on a flat conductor share (`thermocouple`,
+//! `magnetotransport` and `paramagnetic_salt`): the algebra, its kinds and units, a
+//! triangulated sheet, and a triangle's area and corner gradients, and the vertex operator of
+//! a response.
 //!
 //! The algebra is numga's `Algebra("x+y+t-w0") * Algebra("s0")`: the projective spacetime of
 //! the plane (`x`, `y` square to one, `t` to minus one, the weight `w` to zero) joined with a
@@ -10,7 +11,10 @@
 //! electrochemical potential along `t` and the temperature along `s` are one `Potential`; its
 //! fall along a spatial gradient is a `Drive`, a bivector; a parcel moving with a velocity is
 //! a `Flux`, the join of the two, and the drives and the fluxes are complements, so a response
-//! `Flux <- Drive` has an adjugate of its own type.
+//! `Flux <- Drive` has an adjugate of its own type. The paramagnetic salt has a potential of
+//! its own, the plane of the magnetic field with the temperature along `s`
+//! (`MagneticPotential`, of two grades), and its complement for a state, a patch of turning
+//! spin with an entropy (`MagneticState`); and its heat is the scalars' complement (`Whole`).
 //!
 //! numga derives its kinds from the two factor algebras (`within`, `touching`, `dual`); here
 //! each is a `part` of the declaration, with the blades of each complement in its kind's
@@ -42,11 +46,14 @@ gax::algebra! {
     part Flux = [ewys, etyw, exws, extw] intrinsic "A parcel swept along a direction: the drives' complements, the duals of `xt xs yt ys`.";
     part Spatial = [eytws, etxws] intrinsic "A direction of the plane, a velocity: the duals of `x` and `y`.";
     part Parcel = [exyws, exytw] intrinsic "An amount of charge and entropy: the duals of `t` and `s`.";
+    part MagneticPotential = [exy, es] "A magnet's potential: the plane of the magnetic field and the temperature along `s`.";
+    part MagneticState = [etws, exytw] intrinsic "A magnet's state, the complement of its potential: a patch of spin and an entropy, the duals of `xy` and `s`.";
+    part Whole = [exytws] intrinsic "The scalars' complement, the dual of one: a cell's heat. With it declared a map from scalars has an adjugate.";
 }
 
 pub use transport::{
-    Bivector, Boost, Drive, Flux, Magnetic, Parcel, Plane, Point, Potential, Scalar, Spatial,
-    Trivector, Turn, Upright,
+    Bivector, Boost, Drive, Flux, Magnetic, MagneticPotential, MagneticState, Parcel, Plane, Point,
+    Potential, Scalar, Spatial, Trivector, Turn, Upright, Whole,
 };
 
 /// The planes `x = 0` and `y = 0`: they read a point's place.
