@@ -421,7 +421,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::slip::*;
-    use gax::vga3d::Vector;
     use gax_numga_examples::testing::larger;
 
     /// numga's samples across the stereographic chart of pull directions, along each side.
@@ -448,25 +447,28 @@ mod tests {
                 assert!(sizes(&factors).all(|f| f <= 0.5 + 1e-12));
             }
         }
-        // Along [001] eight systems share the largest factor, one over the root of six.
+        // Along [001] eight systems share the largest factor, one over the root of six
+        // (1e-12, numga 6e6dbaa4's bound).
         let along = crystal.schmid(Z);
         let largest = sizes(&along).fold(0.0, larger);
-        assert!((largest - 1.0 / 6f64.sqrt()).abs() < 1e-8);
+        assert!((largest - 1.0 / 6f64.sqrt()).abs() < 1e-12);
         assert_eq!(
-            sizes(&along).filter(|f| (f - largest).abs() < 1e-8).count(),
+            sizes(&along)
+                .filter(|f| (f - largest).abs() < 1e-12)
+                .count(),
             8
         );
     }
 
-    /// Every pull's axis ends at [112], two systems carrying nearly all of its slip on the way.
+    /// Every pull's axis ends at [112] itself, within 0.02 (numga 6e6dbaa4's bound; 35797de
+    /// took any corner of that family, within a cosine of 0.999), two systems carrying nearly
+    /// all of its slip on the way.
     #[test]
     fn pulls_turn_to_the_double_slip_corner_on_two_systems() {
         let target = unit([1.0, 1.0, 2.0]);
         for (axes, amounts) in Crystal::fcc().paths() {
-            let mut end = axes[STEPS].c;
-            end.sort_by(f64::total_cmp);
-            let reached: Vector = Vector::from_coeffs(end);
-            assert!(reached.dot(target).s() > 0.999, "{end:?}");
+            let off = (axes[STEPS] - target).norm();
+            assert!(off < 0.02, "{off}");
             let mut carried = [0.0; PLANES * DIRECTIONS];
             for step in &amounts {
                 for (sum, a) in carried.iter_mut().zip(step.iter().flatten()) {
