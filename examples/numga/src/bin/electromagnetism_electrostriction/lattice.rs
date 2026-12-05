@@ -1,10 +1,11 @@
 //! The lattice of polarizable particles: its response, its energies, and their derivatives,
 //! through the dipoles' solve and by the chain rule (the terms with the dipoles held by
-//! `gax::field::hessian_of_sum`, the dipoles' readjustment by hand).
+//! `gax::field::hessian_of_sum`, the dipoles' readjustment by
+//! `gax::field::hessian_at_equilibrium`, from the factorization that solved for them).
 
 use super::pairs::between_others;
 use gax::Real;
-use gax::field::{Field, SparseLu, SparseMap, hessian_of_sum};
+use gax::field::{Field, SparseLu, SparseMap, hessian_at_equilibrium, hessian_of_sum};
 use gax::vga2d::{Scalar, Vector};
 use gax_numga_examples::signal::linspace;
 
@@ -78,6 +79,14 @@ pub struct State {
 pub struct Derivatives {
     pub gradient: Field<Form>,
     pub curvature: SparseMap<Form2>,
+}
+
+/// A shape with its dipoles settled and held there: the response's factorization, the
+/// dipoles it solved for, and the energy's derivatives with them held.
+pub struct Held {
+    pub response: SparseLu<Vector, f64>,
+    pub dipoles: Field<V>,
+    pub derivatives: Derivatives,
 }
 
 impl Lattice {
@@ -156,10 +165,43 @@ impl Lattice {
     }
 
     /// The energy's derivatives at a shape, by the chain rule: those of the energy with the
-    /// dipoles held fixed, which is a sum of terms of one site (a tether) and of two (a bond,
-    /// a pair of dipoles) that `gax::field::hessian_of_sum` differentiates term by term and
-    /// adds up; less the softening as the dipoles readjust.
+    /// dipoles held fixed, less the softening as the dipoles readjust, `-Jᵀ R⁻¹ J` with `J`
+    /// the change of the response's image of the dipoles as the shape moves. The dipoles sit
+    /// at their minimum, so the first derivative is the held one, and
+    /// `gax::field::hessian_at_equilibrium` takes the second from the response's
+    /// factorization.
     pub fn derivatives(&self, positions: &Field<V>, applied: V) -> Derivatives {
+        let Held {
+            response,
+            dipoles,
+            derivatives,
+        } = self.held(positions, applied);
+        let curvature = hessian_at_equilibrium(
+            &derivatives.curvature,
+            &response,
+            |x| self.response_image(x, &dipoles),
+            positions,
+        );
+        Derivatives {
+            gradient: derivatives.gradient,
+            curvature,
+        }
+    }
+
+    /// The response's image of dipoles held as the shape moves: the applied field that would
+    /// hold them there.
+    pub fn response_image<T: Real>(
+        &self,
+        positions: &Field<Vt<T>>,
+        dipoles: &Field<V>,
+    ) -> Field<Vt<T>> {
+        self.dipole_response(positions).of(&dipoles.map(lift))
+    }
+
+    /// The dipoles at a shape and the energy's derivatives with them held fixed: a sum of
+    /// terms of one site (a tether) and of two (a bond, a pair of dipoles) that
+    /// `gax::field::hessian_of_sum` differentiates term by term and adds up.
+    pub fn held(&self, positions: &Field<V>, applied: V) -> Held {
         let n = self.particles();
         let lu = self
             .dipole_response(positions)
@@ -189,56 +231,14 @@ impl Lattice {
             },
             positions,
         );
-        let softening = self.readjustment(positions, &dipoles, &lu);
-        Derivatives {
-            gradient: &(&pull + &hold) + &turn,
-            curvature: &(&(&stretched + &tethered) + &coupled) + &softening,
+        Held {
+            response: lu,
+            dipoles,
+            derivatives: Derivatives {
+                gradient: &(&pull + &hold) + &turn,
+                curvature: &(&stretched + &tethered) + &coupled,
+            },
         }
-    }
-
-    /// The softening as the dipoles readjust, `-Jᵀ R⁻¹ J`: `J` the change of the response's
-    /// image of the dipoles as each coordinate of each site moves, solved by the response's
-    /// factorization `lu`.
-    fn readjustment(
-        &self,
-        positions: &Field<V>,
-        dipoles: &Field<V>,
-        lu: &SparseLu<Vector, f64>,
-    ) -> SparseMap<Form2> {
-        let changes: Vec<[Field<V>; 2]> = (0..self.particles())
-            .map(|k| self.response_change(positions, dipoles, k))
-            .collect();
-        let solved: Vec<[Field<V>; 2]> = changes
-            .iter()
-            .map(|columns| columns.each_ref().map(|c| lu.solve(c)))
-            .collect();
-        let n = self.particles();
-        let between = |i: usize, k: usize| {
-            let entry = |a: usize, c: usize| -changes[i][a].dot(&solved[k][c]);
-            let rows = [0, 1].map(|a| [0, 1].map(|c| entry(a, c)));
-            (i, k, Form2::from_coeffs([rows]))
-        };
-        SparseMap::from_triples((0..n * n).map(|q| between(q / n, q % n)), (n, n))
-    }
-
-    /// How the response's image of the dipoles changes as site `k` moves along `x` and `y`:
-    /// two fields over the particles, from one evaluation with the site's coordinates as
-    /// the derivatives' directions.
-    fn response_change(&self, positions: &Field<V>, dipoles: &Field<V>, k: usize) -> [Field<V>; 2] {
-        type D = gax::jet::Dual<f64, 2>;
-        let seeded: Field<Vt<D>> = Field::from_fn(positions.len(), |i| {
-            let v = positions.site(i);
-            let coefficient = |c: usize| {
-                if i == k {
-                    D::variable(v.c[c], c)
-                } else {
-                    D::constant(v.c[c])
-                }
-            };
-            Vt::<D>::new(coefficient(0), coefficient(1))
-        });
-        let image: Field<Vt<D>> = self.dipole_response(&seeded).of(&dipoles.map(lift::<D>));
-        [0, 1].map(|c| image.map(|v| v.map_coefs(|d| d.du[c])))
     }
 
     /// One Newton step: the displacement that solves the curvature against the gradient.

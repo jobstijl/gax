@@ -2,16 +2,17 @@
 //! the turning on a patch of one ring) and the facts its `main()` asserts; the five mathematical
 //! tests numga had at `35797de` and dropped, which still test what the port computes and stay
 //! as the port's own (variational polarization, the typed derivatives, the readjustment's
-//! softening, stable and even equilibria, covariance under a turn); and the chain rule's
-//! derivatives against those through the solve.
+//! softening, stable and even equilibria, covariance under a turn); the chain rule's
+//! derivatives against those through the solve; and the readjustment written out by hand, as
+//! the port had it, against the library's.
 
 use super::lattice::*;
 use super::pairs::is_self_adjoint;
 use gax::ApproxEq;
 use gax::Real;
-use gax::field::{Field, SparseMap, gradient, hessian};
+use gax::field::{Field, SparseLu, SparseMap, gradient, hessian};
 use gax::jet::Dual;
-use gax::vga2d::{Pseudoscalar, Scalar};
+use gax::vga2d::{Pseudoscalar, Scalar, Vector};
 use gax_numga_examples::rng::{Draw, rng};
 use gax_numga_examples::testing::larger;
 use std::sync::OnceLock;
@@ -432,6 +433,230 @@ fn electrostriction_loading_and_turning_on_one_ring() {
     assert_eq!(lattice.turning_states(FIELD, 2, 2).count(), 2);
 }
 
+/// The softening as the dipoles readjust, `-Jᵀ R⁻¹ J`, written out by hand as the port had
+/// it before `gax::field::hessian_at_equilibrium`: `J` the change of the response's image of
+/// the dipoles as each coordinate of each site moves, solved by the response's factorization
+/// `lu`, every block from its four pairings.
+fn readjustment_by_hand(
+    lattice: &Lattice,
+    positions: &Field<V>,
+    dipoles: &Field<V>,
+    lu: &SparseLu<Vector, f64>,
+) -> SparseMap<Form2> {
+    let n = lattice.particles();
+    let changes: Vec<[Field<V>; 2]> = (0..n)
+        .map(|k| response_change(lattice, positions, dipoles, k))
+        .collect();
+    let solved: Vec<[Field<V>; 2]> = changes
+        .iter()
+        .map(|columns| columns.each_ref().map(|c| lu.solve(c)))
+        .collect();
+    let between = |i: usize, k: usize| {
+        let entry = |a: usize, c: usize| -changes[i][a].dot(&solved[k][c]);
+        let rows = [0, 1].map(|a| [0, 1].map(|c| entry(a, c)));
+        (i, k, Form2::from_coeffs([rows]))
+    };
+    SparseMap::from_triples((0..n * n).map(|q| between(q / n, q % n)), (n, n))
+}
+
+/// How the response's image of the dipoles changes as site `k` moves along `x` and `y`: two
+/// fields over the particles, from one evaluation with the site's coordinates as the
+/// derivatives' directions.
+fn response_change(
+    lattice: &Lattice,
+    positions: &Field<V>,
+    dipoles: &Field<V>,
+    k: usize,
+) -> [Field<V>; 2] {
+    type D = Dual<f64, 2>;
+    let seeded: Field<Vt<D>> = Field::from_fn(positions.len(), |i| {
+        let v = positions.site(i);
+        let coefficient = |c: usize| {
+            if i == k {
+                D::variable(v.c[c], c)
+            } else {
+                D::constant(v.c[c])
+            }
+        };
+        Vt::<D>::new(coefficient(0), coefficient(1))
+    });
+    let image = lattice.response_image(&seeded, dipoles);
+    [0, 1].map(|c| image.map(|v| v.map_coefs(|d| d.du[c])))
+}
+
+/// The energy's derivatives with the readjustment by hand.
+fn derivatives_by_hand(lattice: &Lattice, positions: &Field<V>, applied: V) -> Derivatives {
+    let Held {
+        response,
+        dipoles,
+        derivatives,
+    } = lattice.held(positions, applied);
+    let softening = readjustment_by_hand(lattice, positions, &dipoles, &response);
+    Derivatives {
+        gradient: derivatives.gradient,
+        curvature: &derivatives.curvature + &softening,
+    }
+}
+
+/// The library's Hessian at the dipoles' equilibrium is the one written out by hand.
+#[test]
+fn the_readjustment_is_the_one_by_hand() {
+    let lattice = lattice();
+    let positions = &lattice.rest + &displacement(5, lattice.particles(), 0.05);
+    let applied = V::from_angle(0.4) * FIELD;
+    let ours = lattice.derivatives(&positions, applied).curvature;
+    let by_hand = derivatives_by_hand(&lattice, &positions, applied).curvature;
+    let mut size = 0.0;
+    for seed in 0..3 {
+        let step = displacement(seed, lattice.particles(), 1.0);
+        let (a, b) = (stiffness(&ours).of(&step), stiffness(&by_hand).of(&step));
+        assert!(largest(&(&a - &b)) < ROUND_OFF);
+        size = larger(size, largest(&b));
+    }
+    assert!(size > 1.0);
+}
+
+/// The 1-minute load of the machine.
+fn load() -> f64 {
+    let text = std::fs::read_to_string("/proc/loadavg").expect("the load");
+    text.split_whitespace()
+        .next()
+        .and_then(|first| first.parse().ok())
+        .expect("a number")
+}
+
+/// Wait until the 1-minute load is under 1.5, for ten minutes at most: the load a timing
+/// starts at, and whether it fell that far.
+fn a_quiet_machine() -> (f64, bool) {
+    let start = std::time::Instant::now();
+    loop {
+        let now = load();
+        if now < 1.5 || start.elapsed().as_secs() >= 600 {
+            return (now, now < 1.5);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(5));
+    }
+}
+
+/// The time of a call of `f` in seconds, over a batch of `calls` calls: kept in `best` where
+/// it is the least so far.
+fn timed<R>(best: &mut f64, calls: usize, mut f: impl FnMut() -> R) {
+    let start = std::time::Instant::now();
+    for _ in 0..calls {
+        std::hint::black_box(f());
+    }
+    *best = best.min(start.elapsed().as_secs_f64() / calls as f64);
+}
+
+/// H5's measurement (docs/design.md, ADR-079): the energy's gradient through the dipoles'
+/// solve on the tape, with the solve recorded operation by operation and as one call with its
+/// rule; and the energy's Hessian with the readjustment by hand, by
+/// `gax::field::hessian_at_equilibrium`, and by the tape's columns either way. Old and new
+/// interleaved, the best of seven batches, three times over; started once the machine's
+/// 1-minute load is under 1.5. With them, what the gradient is made of: the energy's value
+/// and the dipoles' solve alone in `f64`, and the Hessian of the energy with the dipoles
+/// held by the tape's columns (what a second-order function that took the energy whole
+/// would pay for its explicit part).
+#[test]
+#[ignore = "a timing"]
+fn time_the_derivatives_through_the_solve() {
+    let Loading {
+        lattice,
+        fields,
+        positions,
+    } = loading();
+    let (position, field) = (&positions[1], fields[1]);
+    let (started, quiet) = a_quiet_machine();
+    println!(
+        "the 1-minute load at the start: {started:.2}{}",
+        if quiet {
+            ""
+        } else {
+            " (it did not fall under 1.5 in ten minutes)"
+        }
+    );
+    let recorded = |on: bool, f: &dyn Fn()| {
+        let rules = gax::tape::set_rules(on);
+        f();
+        gax::tape::set_rules(rules);
+    };
+    let slope = || {
+        std::hint::black_box(gradient(
+            |x| lattice.energy(x, field),
+            std::hint::black_box(position),
+        ));
+    };
+    let columns = || {
+        std::hint::black_box(hessian(
+            |x| lattice.energy(x, field),
+            std::hint::black_box(position),
+        ));
+    };
+    recorded(false, &slope);
+    let entries = gax::tape::usage::<f64>();
+    recorded(true, &slope);
+    let with_rule = gax::tape::usage::<f64>();
+    println!(
+        "one recording of the energy: {} entries ({} bytes) by operations, {} ({} bytes) with the rule",
+        entries.operations, entries.bytes, with_rule.operations, with_rule.bytes
+    );
+    let dipoles = lattice.dipoles(position, field);
+    for repeat in 0..3 {
+        // The gradient by operations and by the rule; the Hessian by hand and by the library;
+        // the tape's Hessian by operations and by the rule; the value, the solve, and the
+        // held energy's Hessian by the tape.
+        let mut best = [f64::INFINITY; 9];
+        for _ in 0..7 {
+            timed(&mut best[0], 200, || recorded(false, &slope));
+            timed(&mut best[1], 200, || recorded(true, &slope));
+            timed(&mut best[2], 200, || {
+                derivatives_by_hand(lattice, std::hint::black_box(position), field)
+            });
+            timed(&mut best[3], 200, || {
+                lattice.derivatives(std::hint::black_box(position), field)
+            });
+            timed(&mut best[4], 3, || recorded(false, &columns));
+            timed(&mut best[5], 3, || recorded(true, &columns));
+            timed(&mut best[6], 200, || {
+                lattice.energy(std::hint::black_box(position), field)
+            });
+            timed(&mut best[7], 200, || {
+                lattice.dipoles(std::hint::black_box(position), field)
+            });
+            timed(&mut best[8], 3, || {
+                hessian(
+                    |x| {
+                        lattice.elastic_energy(x)
+                            + held_energy(lattice, x, &lifted(&dipoles), field)
+                    },
+                    std::hint::black_box(position),
+                )
+            });
+        }
+        let us = best.map(|t| t * 1e6);
+        println!(
+            "run {repeat}: the gradient {:.1} µs by operations, {:.1} µs by the rule (ratio {:.2}); \
+             the Hessian {:.1} µs by hand, {:.1} µs by hessian_at_equilibrium (ratio {:.2}); \
+             the tape's Hessian {:.0} µs by operations, {:.0} µs by the rule (ratio {:.2}); load {:.2}",
+            us[0],
+            us[1],
+            us[0] / us[1],
+            us[2],
+            us[3],
+            us[3] / us[2],
+            us[4],
+            us[5],
+            us[4] / us[5],
+            load()
+        );
+        println!(
+            "run {repeat}: the energy's value {:.1} µs, of which the dipoles' solve {:.1} µs; \
+             the held energy's Hessian by the tape {:.0} µs",
+            us[6], us[7], us[8]
+        );
+    }
+}
+
 /// The time of a Newton step of the scenario's lattice, at the strongest field's equilibrium.
 #[test]
 #[ignore = "a timing"]
@@ -442,6 +667,15 @@ fn time_a_newton_step() {
         positions,
     } = loading();
     let (position, field) = (&positions[1], fields[1]);
+    let (started, quiet) = a_quiet_machine();
+    println!(
+        "the 1-minute load at the start: {started:.2}{}",
+        if quiet {
+            ""
+        } else {
+            " (it did not fall under 1.5 in ten minutes)"
+        }
+    );
     let mut best = [f64::INFINITY; 2];
     for _ in 0..7 {
         let start = std::time::Instant::now();
