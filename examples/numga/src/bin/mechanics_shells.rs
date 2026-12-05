@@ -232,13 +232,13 @@ mod shells {
         // Every hinge's two ends, as the face on its left winds them, then the corner across it
         // in that face and in the other.
         let edges = simplicial::edges(&mesh.topology);
-        let sides = simplicial::sides(&mesh.topology);
+        let sides = mesh.topology.sides();
         let n = points.len();
         let column = |k: usize| -> Vec<usize> {
             sides
                 .iter()
                 .map(|s| match k {
-                    0 | 1 => edges[s.edge][k],
+                    0 | 1 => edges[s.facet][k],
                     _ => s.across[k - 2],
                 })
                 .collect()

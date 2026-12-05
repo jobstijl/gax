@@ -45,7 +45,7 @@ use gax_numga_examples::{
     caption, label_under, palette, run_with,
 };
 use scenes::*;
-use simplicial::{faces, sides as edge_sides};
+use simplicial::faces;
 use surfaces_plane::{Flat, arrow};
 use whitney::*;
 
@@ -167,7 +167,7 @@ fn edges() -> Edges {
         })
         .collect();
     let ends = mesh.simplex(1, shared);
-    let sides = edge_sides(&mesh);
+    let sides = mesh.sides();
     Edges {
         samples,
         forms,

@@ -15,7 +15,7 @@
 use gax::field::{Field, SparseMap};
 use gax::mesh::Topology;
 
-use crate::simplicial::{icosphere, sides};
+use crate::simplicial::icosphere;
 
 /// numga's core, instantiated for an algebra whose points are its grade-2 antivectors: its
 /// readings of one triangle.
@@ -388,7 +388,7 @@ impl SphereScene {
                     .total_cmp(&(along & vertices.site(b)).s())
             })
             .expect("vertices");
-        let beside = sides(&mesh).into_iter().map(|s| s.faces).collect();
+        let beside = mesh.sides().into_iter().map(|s| s.simplices).collect();
         let reciprocals = face_reciprocals(&mesh, &vertices);
         let cones = (0..mesh.len(2))
             .map(|f| [0, 1, 2].map(|k| reciprocals[k].site(f)))

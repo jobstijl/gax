@@ -1,11 +1,13 @@
 //! What numga's simplicial mesh (`examples/util/mesh.py`) adds to `gax::mesh` and stays in the
 //! examples: the constructors some examples share (numga's torus and icosphere, a hexagonal
-//! disk), the midpoint subdivision, the edges' sides and corners across, the first face at each
-//! vertex, and a breadth-first tree of the edges. numga's batches of incidences (`incidence`,
-//! `oriented`, `boundary`, `corners`), the boundary and interior lists, selection maps, coherent
-//! and outward winding, and the generators of the first homology with their circulation are
-//! gax's (`Topology::incidence`, `oriented`, `facets`, `exterior`, `interior`, `coherent`,
-//! `cycles`, `circulation`, `mesh::corners`, `SparseMap::selection`, `Mesh::outward`; ADR-058).
+//! disk), the midpoint subdivision, the first face at each vertex, and a breadth-first tree of
+//! the edges. numga's batches of incidences (`incidence`, `oriented`, `boundary`, `corners`),
+//! the boundary and interior lists, selection maps, coherent and outward winding, the
+//! generators of the first homology with their circulation, and the edges' sides with the
+//! corners across are gax's (`Topology::incidence`, `oriented`, `facets`, `exterior`,
+//! `interior`, `coherent`, `cycles`, `circulation`, `sides`, `mesh::corners`,
+//! `SparseMap::selection`, `Mesh::outward`; ADR-058). The stock shapes of numga's head are
+//! `crate::shapes`.
 //! Shared by the surfaces ports of Whitney forms, Dirac–Kähler fields, Regge calculus, frame
 //! fields, developability and connections; each uses part of it.
 
@@ -83,42 +85,6 @@ pub fn vertex_faces(t: &Topology<3>) -> Vec<usize> {
         }
     }
     first
-}
-
-/// An interior edge, the faces beside it and the corners across it: the face on its left runs
-/// along it (from its lower vertex to its higher), the face on its right against it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Sides {
-    /// The edge.
-    pub edge: usize,
-    /// The faces on its left and on its right.
-    pub faces: [usize; 2],
-    /// The corner the edge faces in each of them.
-    pub across: [usize; 2],
-}
-
-/// The interior edges, in order, with the faces beside them and the corners across (numga's
-/// `edge_faces` and `edge_opposites`).
-pub fn sides(t: &Topology<3>) -> Vec<Sides> {
-    let mut beside: Vec<[Option<(usize, usize)>; 2]> = vec![[None, None]; t.len(1)];
-    for f in 0..t.len(2) {
-        let face = t.simplex(2, f);
-        for (k, &(e, sign)) in t.faces(2, f).iter().enumerate() {
-            beside[e][usize::from(sign < 0)] = Some((f, face[k]));
-        }
-    }
-    beside
-        .into_iter()
-        .enumerate()
-        .filter_map(|(edge, [left, right])| {
-            let ((l, a), (r, b)) = (left?, right?);
-            Some(Sides {
-                edge,
-                faces: [l, r],
-                across: [a, b],
-            })
-        })
-        .collect()
 }
 
 /// A breadth-first tree of the edges from the first vertex, its neighbours in increasing order

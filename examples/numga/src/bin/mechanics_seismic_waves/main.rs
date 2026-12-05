@@ -31,7 +31,6 @@ mod tests;
 
 use gax::field::Field;
 use gax_numga_examples::points::circle;
-use gax_numga_examples::shared::simplicial;
 use gax_numga_examples::signal::frame;
 use gax_numga_examples::{
     Anim, Axes, Canvas, Light, Marker, Point2, Rect, backdrop, caption, label_above, palette,
@@ -123,10 +122,11 @@ fn modes(ball: &Operators) -> (Vec<f64>, Vec<usize>, Vec<[Field<Point>; 2]>) {
 /// The edges of the free surface and those between a liquid and a solid face.
 fn rim(mesh: &gax_numga_examples::mesh::Mesh<Point>, layers: &[usize]) -> Vec<[usize; 2]> {
     let topology = gax::mesh::Topology::new(mesh.vertices.len(), &mesh.faces).expect("a mesh");
-    let interface = simplicial::sides(&topology)
+    let interface = topology
+        .sides()
         .into_iter()
-        .filter(|s| layers[s.faces[0]] != layers[s.faces[1]])
-        .map(|s| s.edge);
+        .filter(|s| layers[s.simplices[0]] != layers[s.simplices[1]])
+        .map(|s| s.facet);
     mesh.boundary_edges()
         .into_iter()
         .chain(interface)
