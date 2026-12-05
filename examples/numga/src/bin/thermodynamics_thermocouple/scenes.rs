@@ -8,10 +8,10 @@
 use gax::field::{Field, SparseMap};
 use gax::pga2d::{Line, Point};
 use gax_numga_examples::shared::thermodynamics_transport::{
-    Parcel, Potential, Scalar, Sheet, entropy, time,
+    Parcel, Potential, Scalar, Sheet, entropy, outflow, time,
 };
 
-use crate::couple::{Carrier, Cell, conductance, response, settling_potentials, storage};
+use crate::couple::{Carrier, Cell, response, settling_potentials, storage};
 
 /// The cells' heat capacity, and the block's hold on the feet it clamps.
 pub const CAPACITY: f64 = 1.0;
@@ -128,7 +128,7 @@ pub fn operators(hairpin: &Hairpin, clamped: &[usize]) -> (SparseMap<Cell>, Spar
     let block_loss = storage(sheet, &areas, &clamping);
     let storage_map = storage(sheet, &areas, &vec![CAPACITY; n]);
     (
-        &conductance(sheet, &areas, &gradients, &responses) + &block_loss,
+        &outflow(sheet, &areas, &gradients, &responses) + &block_loss,
         storage_map,
     )
 }

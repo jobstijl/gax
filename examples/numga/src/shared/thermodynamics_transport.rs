@@ -1,6 +1,6 @@
 //! What numga's transport examples on a flat conductor share (`thermocouple` and
 //! `magnetotransport`): the algebra, its kinds and units, a triangulated sheet, and a
-//! triangle's area and corner gradients.
+//! triangle's area and corner gradients, and the vertex operator of a response.
 //!
 //! The algebra is numga's `Algebra("x+y+t-w0") * Algebra("s0")`: the projective spacetime of
 //! the plane (`x`, `y` square to one, `t` to minus one, the weight `w` to zero) joined with a
@@ -17,7 +17,7 @@
 //! order. numga's `dual()` carries a sign on the blades that hold `t`; gax's is the
 //! metric-free complement, so numga's `time = -t.dual()` is `t().dual()` here.
 
-use gax::field::Field;
+use gax::field::{Field, SparseMap};
 use gax::mesh::Topology;
 use gax::{pga2d, vga3d};
 
@@ -34,7 +34,6 @@ gax::algebra! {
     kind Trivector = [etws, ewys, eyts, etyw, exws, etxs, extw, exys, eyxw, exyt] "The bivectors' complements; intrinsic, the join of two points: a side, a flux.";
     kind Point = [eytws, etxws, exyws, eyxts, exytw] intrinsic "A point, the vectors' complements in their order: the duals of `x y t w s`.";
     versor Turn = [1, exy] "A turn of the plane, and a carrier's scaled Hall rotor.";
-    versor Boost = [1, ext] "A boost along `x`.";
     part Upright = [ex, ey] "A spatial plane: a gradient, a force.";
     part Potential = [et, es] "The electrochemical potential along `t` and the temperature along `s`.";
     part Drive = [ext, exs, eyt, eys] "A spatial gradient wedged with a potential.";
@@ -45,8 +44,8 @@ gax::algebra! {
 }
 
 pub use transport::{
-    Bivector, Boost, Drive, Flux, Magnetic, Parcel, Plane, Point, Potential, Scalar, Spatial,
-    Trivector, Turn, Upright,
+    Bivector, Drive, Flux, Magnetic, Parcel, Plane, Point, Potential, Scalar, Spatial, Trivector,
+    Turn, Upright,
 };
 
 /// The planes `x = 0` and `y = 0`: they read a point's place.
@@ -172,6 +171,29 @@ impl Sheet {
         });
         (areas, gradients)
     }
+}
+
+/// A material's response, drives to fluxes (numga's `Response`).
+pub type Response = Flux<(Drive,)>;
+/// The cell of a vertex operator: a vertex's potential to the parcel another gains or stores.
+pub type Cell = Parcel<(Potential,)>;
+
+/// The vertex operator of the triangles' responses (numga's `outflow`, the thermocouple's
+/// `conductance`): each triangle's response, weighted by its area, pulled back through the
+/// triangle's gradient. A corner's simplex gradient wedged with the vertex's potential is
+/// the (negated) drive on the triangle; the adjugate gathers the fluxes into the parcels
+/// leaving each vertex's dual cell. Its own adjugate where the responses are.
+#[must_use]
+pub fn outflow(
+    sheet: &Sheet,
+    areas: &Field<Scalar>,
+    gradients: &[Field<Upright>; 3],
+    responses: &Field<Response>,
+) -> SparseMap<Cell> {
+    let corners = sheet.topology.incidence(2, 0);
+    let gradient = corners.assemble(|f, k| gradients[k].site(f) ^ Potential::slot());
+    let weighted = SparseMap::from_diagonal(&responses.zip_with(areas, |r, a| r * a.s()));
+    gradient.adjugate().compose(&weighted.compose(&gradient))
 }
 
 #[cfg(test)]

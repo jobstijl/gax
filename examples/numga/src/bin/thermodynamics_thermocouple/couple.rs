@@ -1,5 +1,6 @@
-//! The math: a material's response from its carriers, the vertex conductance and entropy
-//! storage of a triangulated sheet, and the potentials settling by backward Euler. No drawing.
+//! The math: a material's response from its carriers, the entropy
+//! storage of a triangulated sheet, and the potentials settling by backward Euler (the vertex
+//! conductance of the responses is the shared module's `outflow`). No drawing.
 //!
 //! A carrier's parcel is its charge along time and its entropy. A velocity joined with the
 //! parcel is the carrier's flux, the map `advection: Flux <- Spatial`; its adjugate takes a
@@ -9,14 +10,10 @@
 //! `drive & response(drive)` is not negative.
 
 use gax::field::{Field, SparseMap};
+pub use gax_numga_examples::shared::thermodynamics_transport::{Cell, Response};
 use gax_numga_examples::shared::thermodynamics_transport::{
-    Drive, Flux, Parcel, Potential, Scalar, Sheet, Spatial, Upright, entropy, time,
+    Parcel, Potential, Scalar, Sheet, Spatial, Upright, entropy, time,
 };
-
-/// A material's response, drives to fluxes (numga's `Response`).
-pub type Response = Flux<(Drive,)>;
-/// The cell of a vertex operator: a vertex's potential to the parcel another gains or stores.
-pub type Cell = Parcel<(Potential,)>;
 
 /// A kind of carrier: its charge, its entropy and its mobility.
 #[derive(Clone, Copy, Debug)]
@@ -39,22 +36,6 @@ pub fn response(carriers: &[Carrier]) -> Response {
             advection.of(mobility.of(advection.adjugate()))
         })
         .fold(Response::zero(), |sum, r| sum + r)
-}
-
-/// The vertex conductance: each triangle's response, weighted by its area, pulled back
-/// through the triangle's gradient. A corner's simplex gradient wedged with the vertex's
-/// potential is the (negated) drive on the triangle; the adjugate gathers the fluxes into the
-/// parcels leaving each vertex.
-pub fn conductance(
-    sheet: &Sheet,
-    areas: &Field<Scalar>,
-    gradients: &[Field<Upright>; 3],
-    responses: &Field<Response>,
-) -> SparseMap<Cell> {
-    let corners = sheet.topology.incidence(2, 0);
-    let gradient = corners.assemble(|f, k| gradients[k].site(f) ^ Potential::slot());
-    let weighted = SparseMap::from_diagonal(&responses.zip_with(areas, |r, a| r * a.s()));
-    gradient.adjugate().compose(&weighted.compose(&gradient))
 }
 
 /// The entropy storage of the vertices' dual cells, each a third of its triangles: a

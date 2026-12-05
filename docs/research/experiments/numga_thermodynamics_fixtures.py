@@ -94,10 +94,12 @@ def magnetotransport() -> None:
         densities))
     readings = scenarios.bar_readings(bar_topology, plus_probes, minus_probes, bar_states)
     resistances = scenarios.ring_resistances(ring_topology, inner, outer, ring_states)
-    print(f"bar {len(bar_topology.elements[2])} {len(frames)}")
+    print("faces 1")
+    print(len(bar_topology.elements[2]), len(ring_topology.elements[2]))
+    print(f"bar {len(frames)}")
     for values in zip(*(np.asarray(reading.kernel).ravel() for reading in readings)):
         print(row(*values))
-    print(f"ring {len(ring_topology.elements[2])} {len(frames)}")
+    print(f"ring {len(frames)}")
     for value in np.asarray(resistances.kernel).ravel():
         print(row(value))
 
