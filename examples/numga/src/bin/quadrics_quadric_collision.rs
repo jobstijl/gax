@@ -451,6 +451,8 @@ mod tests {
         }
         let (_, line, point) = contact(s.q1, q2[1]);
         assert!((line & s.q1.of(line)).s().abs() < 1e-12);
+        // Tangent to the second ellipse too (numga `6e6dbaa4`'s addition).
+        assert!((line & q2[1].of(line)).s().abs() < 1e-12);
         let other = q2[1].of(line).normalized();
         // The two contact points are one: their join vanishes.
         let join = other & point;
