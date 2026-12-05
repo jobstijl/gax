@@ -23,7 +23,7 @@ cameras posed by gax motors.
 | area | examples |
 |---|---|
 | mechanics | `area_transport`, `bending`, `composite_strip`, `crystal_waves`, `earthquake`, `elastica`, `foucault`, `freeform`, `hanging_chain`, `inertia` (with `simplex`), `kepler`, `manipulability`, `modal_xpbd`, `modes`, `odd_elasticity`, `rattleback`, `riccati`, `robot_arm`, `rolling_ball`, `seismic_waves`, `shells`, `slip_systems`, `spinning_top`, `stress`, `symmetry`, `tennis_racket`, `tides`, `tippe_top`, `tricycle`, `xpbd` (the Lie-group steppers are `src/shared/mechanics_lie.rs`) |
-| fluids | `dec_stokes`, `eigen_fluids`, `floating`, `jeffery`, `kirchhoff`, `mhd_sphere`, `projective_sphere_flow`, `smoke_rings`, `sphere_vortices`, `stokes_swimmer`, `superfluid`, `vortices`, `wing` |
+| fluids | `dec_stokes`, `eigen_fluids`, `floating`, `jeffery`, `kirchhoff`, `liquid_crystals`, `mhd_sphere`, `projective_sphere_flow`, `smoke_rings`, `sphere_vortices`, `stokes_swimmer`, `superfluid`, `vortices`, `wing` |
 | optics | `black_sandwich`, `coating`, `crystal_diffraction`, `lens_camera`, `photoelasticity`, `rainbow`, `specular_caustics`, `thin_lens` |
 | geometry | `bezier`, `fitting`, `origami`, `projection`, `registration`, `rubiks_cube`, `scenegraph`, `sundial`, `three_point_pose` |
 | estimation | `camera_fit`, `epipolar`, `kalman`, `multiview`, `odometry`, `pose_diffusion` |

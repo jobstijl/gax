@@ -33,6 +33,14 @@ topology of these) and coordinates, the amplitudes and phase angles of the cloud
 numpy's draws in them, the dual areas, and the wave at the start and after 2 and 4 steps of the
 scenario (a wave on `a b`); and of a wave that turns once about a place off the vertices, the
 triangles' windings and the counts of vortices within three radii.
+
+liquid_crystals: the film of 7 by 7 vertices (the port's `shapes::box2`): the defect pair's
+alignment and the test's one-wave disordered alignment, the dual areas, and of the pair: the
+free energy, the molecular field, the slope along a unit turn (`slope(xy)`), the triangles'
+windings (read by `xy.dual()`), the alignment after one step of turn relaxation, the active
+velocity and the rate at activity 0.4, and the alignment after one midpoint step there. A
+point is written by its readings `x &` and `y &`, an alignment by those of its images of
+`x.dual()` and of `y.dual()`.
 """
 import os
 import sys
@@ -143,8 +151,54 @@ def condensate() -> None:
     line("vortex_counts", core.vortex_counts(topology, vertices, vortex, radii, scenarios.vortex_threshold))
 
 
+def liquid_crystals() -> None:
+    from numga import stack
+    from examples.fluids.liquid_crystals import core, scenarios
+
+    mv = core.mv
+
+    def point_line(key, points) -> None:
+        line(key, np.stack([np.asarray((plane & points).to_array()) for plane in (mv.x, mv.y)], axis=-1))
+
+    def order_line(key, order) -> None:
+        columns = [np.asarray((plane & order(axis)).to_array())
+                   for axis in (mv.x.dual(), mv.y.dual()) for plane in (mv.x, mv.y)]
+        line(key, np.stack(columns, axis=-1))
+
+    topology, vertices = scenarios.film(7, scenarios.half_width)
+    centres = mv.vector([[-scenarios.separation / 2 + 0.03, 0.07],
+                         [scenarios.separation / 2 + 0.03, 0.07]]).dual()
+    pair = core.defect_pair(vertices, centres, scenarios.core_radius, mv.xy * 0)
+    wavevectors = mv.vector([[scenarios.wave_number, 0]])
+    amplitudes = core.alignment(mv.x.dual()[None], 1.0)
+    disordered = core.disordered_alignment(vertices, wavevectors, np.zeros(1), amplitudes, scenarios.softness)
+    areas, gradients, dual_areas = core.triangles(topology, vertices)
+    stiffness = core.elasticity(topology, areas, gradients)
+    elastic, bulk = scenarios.elastic, scenarios.bulk
+    molecular = core.molecular_field(stiffness, dual_areas, elastic, bulk, pair)
+    activity = np.array([0.4])
+    point_line("vertices", vertices)
+    order_line("pair", pair)
+    order_line("disordered", disordered)
+    line("dual_areas", dual_areas.to_array())
+    line("energy", core.free_energy(stiffness, dual_areas, elastic, bulk, pair).to_array())
+    order_line("molecular", molecular)
+    line("turn_slope", core.turn_slope(pair, molecular)(mv.xy).to_array())
+    line("windings", (core.windings(topology, pair, mv.x.dual()) & mv.xy.dual()).to_array())
+    turned = list(core.turn_relaxation(topology, stiffness, dual_areas, elastic, bulk, pair[None],
+                                       scenarios.rotation_step, 2, 1))
+    order_line("turned", turned[1][0])
+    point_line("velocity", core.active_velocity(topology, areas, gradients, dual_areas, activity, pair[None])[0])
+    order_line("rate", core.rate(topology, areas, gradients, dual_areas, stiffness, elastic, bulk, activity,
+                                 pair[None])[0])
+    driven = list(core.evolution(topology, areas, gradients, dual_areas, stiffness, elastic, bulk, activity,
+                                 pair[None], scenarios.time_step, 2, 1))
+    order_line("driven", driven[1][0])
+
+
 if __name__ == "__main__":
     fixture = sys.argv[1]
     print(f"# numga {os.environ.get('NUMGA_REV', 'unknown')}: {fixture}, by "
           "docs/research/experiments/numga_fluids_quantum_fixtures.py")
-    {"mhd_sphere": mhd_sphere, "skyrmions": skyrmions, "superfluid": superfluid, "condensate": condensate}[fixture]()
+    {"mhd_sphere": mhd_sphere, "skyrmions": skyrmions, "superfluid": superfluid, "condensate": condensate,
+     "liquid_crystals": liquid_crystals}[fixture]()
