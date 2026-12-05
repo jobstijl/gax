@@ -882,6 +882,20 @@ mod tests {
         assert!(s.expected.iter().all(|w| *w > 0.0));
     }
 
+    /// numga 6e6dbaa4's scenario checks of the wave, over its 180 frames: the free lattice, every
+    /// site dragged alike, keeps its total displacement (1e-12), and the wave decays, the
+    /// bonds' squared extensions summing to less at the last frame than at the first.
+    #[test]
+    fn the_wave_keeps_its_centre_and_decays() {
+        let wave = lattice_wave(WAVE_FRAMES, WAVE_STEPS_PER_FRAME, TIME_STEP);
+        let last = wave.frames.len() - 1;
+        let centre = |k: usize| (&wave.frames[k].0 - &wave.reference).sum();
+        let moved = (centre(last) - centre(0)).norm();
+        assert!(moved < 1e-12, "{moved:e}");
+        let stretched = |k: usize| wave.frames[k].1.iter().map(|e| e * e).sum::<f64>();
+        assert!(stretched(last) < stretched(0));
+    }
+
     #[test]
     fn a_frame_draws() {
         gax_numga_examples::app::assert_draws_with(super::draw, &super::scenes(), 1.0);
