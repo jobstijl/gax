@@ -19,8 +19,11 @@
 //! The animation shows numga's two: light pulses going out to a receding reflector and back, the
 //! clock reading each emission and reception; and the reconstruction of the middle echo (radar
 //! time and range, every recovered reflection on the reflector's worldline) while the whole
-//! experiment is boosted about its middle and translated.
+//! experiment is boosted about its middle and translated, the boost swelling and falling back
+//! over a cosine-eased loop of 196 frames (numga `6e6dbaa4`; at `35797de` 99 even steps, played
+//! out and back).
 
+use gax_numga_examples::signal::frame;
 use gax_numga_examples::{
     Align, Anim, Axes, Canvas, Light, Marker, Point2, Rect, backdrop, caption, palette, run_with,
 };
@@ -125,7 +128,7 @@ mod ranging {
         pub ranges: Vec<f64>,
     }
 
-    pub fn reconstruct(
+    pub fn radar_assignment(
         emitted: &[Event],
         received: &[Event],
         clock: Vector,
@@ -156,7 +159,11 @@ mod ranging {
     /// first and last echoes: an inertial reflector makes the reception time an affine
     /// function of the emission time.
     #[cfg_attr(not(test), allow(dead_code))] // numga's check of the inference
-    pub fn infer_motion(emitted: &[Event], received: &[Event], clock: Vector) -> (f64, f64, f64) {
+    pub fn reflector_motion(
+        emitted: &[Event],
+        received: &[Event],
+        clock: Vector,
+    ) -> (f64, f64, f64) {
         let (first, last) = (0, emitted.len() - 1);
         let stretch = (clock & (received[last] - received[first])).s()
             / (clock & (emitted[last] - emitted[first])).s();
@@ -209,7 +216,7 @@ mod ranging {
         }
     }
 
-    pub fn exchange() -> Exchange {
+    pub fn pulse_exchange() -> Exchange {
         let placement = placement(DISTANCE, VELOCITY);
         let target = placement >> x();
         let emitted: Vec<Event> = (0..PULSES)
@@ -233,7 +240,17 @@ mod ranging {
         }
     }
 
-    /// The motion of the experiment at `fraction` of the way through the frames: a boost about
+    /// The frames of the moving-frames loop, and how far the motion has gone at each: a cosine
+    /// eased loop, nothing at frame 0, the whole of it at the middle frame, nothing again after
+    /// the last (numga's `boosted_frames`).
+    pub const BOOST_FRAMES: usize = 196;
+    pub fn boost_fraction(frame: usize) -> f64 {
+        gax_numga_examples::signal::haversine(
+            core::f64::consts::TAU * frame as f64 / BOOST_FRAMES as f64,
+        )
+    }
+
+    /// The motion of the experiment at `fraction` of the way to the full boost: a boost about
     /// the experiment's middle event, then a translation.
     pub fn frame_motion(experiment: &Exchange, fraction: f64) -> Unit<Even> {
         let middle = (t() & (experiment.emitted[0] + experiment.received[PULSES - 1])).s() / 2.0;
@@ -248,9 +265,8 @@ mod ranging {
 
 use ranging::*;
 
-/// The loop: numga's frames, 99 of 40 ms, the exchange twice while the frames go out and back.
-const FRAMES: usize = 99;
-const SECONDS: f32 = 7.92;
+/// The loop: numga's moving frames, 196 of 40 ms, and the exchange twice in that time.
+const SECONDS: f32 = 7.84;
 /// The diagrams' windows (x, then t), numga's.
 const EXCHANGE_WINDOW: [[f32; 2]; 2] = [[-1.55, 4.8], [-0.65, 8.75]];
 const FRAME_WINDOW: [[f32; 2]; 2] = [[-4.0, 6.0], [-2.65, 10.15]];
@@ -262,7 +278,7 @@ struct Scenes {
 
 fn scenes() -> Scenes {
     Scenes {
-        exchange: exchange(),
+        exchange: pulse_exchange(),
     }
 }
 
@@ -401,7 +417,7 @@ fn draw_reconstruction(c: &mut Canvas, rect: Rect, s: &Exchange, motor: gax::Uni
     draw_axes(c, &ax, FRAME_WINDOW);
     let s = s.moved(motor);
     let clock = motor >> t();
-    let found = reconstruct(
+    let found = radar_assignment(
         &s.emitted,
         &s.received,
         clock,
@@ -490,10 +506,8 @@ fn draw(c: &mut Canvas, s: &Scenes, t: f32) {
     let finish = (ranging::t() & s.exchange.received[PULSES - 1]).s();
     let exchange_phase = f64::from((2.0 * loop_phase).rem_euclid(1.0));
     let now = first - 0.3 + (finish + 0.7 - (first - 0.3)) * exchange_phase;
-    // The frames out and back.
-    let out_and_back = 1.0 - (2.0 * loop_phase - 1.0).abs();
-    let step = (out_and_back * (FRAMES - 1) as f32).round() as usize;
-    let fraction = step as f64 / (FRAMES - 1) as f64;
+    // The moving frames: the boost swells to the whole of it and falls back.
+    let fraction = boost_fraction(frame(loop_phase, BOOST_FRAMES));
     let body = Rect::new(0.0, h * 0.14, w, h);
     let left = body.column(0, 2).inset(16.0, 22.0, 16.0, 10.0);
     let right = body.column(1, 2).inset(16.0, 22.0, 16.0, 10.0);
@@ -519,6 +533,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::ranging::*;
+    use gax::ApproxEq;
 
     const ATOL: f64 = 1e-9;
 
@@ -555,7 +570,7 @@ mod tests {
                 assert!((t() & (received[k] - reflected[k])).s() > 0.0);
             }
 
-            let found = reconstruct(&emitted, &received, t(), origin(), time(), across());
+            let found = radar_assignment(&emitted, &received, t(), origin(), time(), across());
             for (k, hit) in reflected.iter().enumerate() {
                 assert!(vanishes(found.located[k] - *hit));
                 assert!((t() & (found.located[k] - found.simultaneous[k])).s().abs() <= ATOL);
@@ -563,7 +578,7 @@ mod tests {
                 assert!((found.ranges[k] - (x() & *hit).s()).abs() <= ATOL);
             }
             let (inferred_stretch, inferred_velocity, initial) =
-                infer_motion(&emitted, &received, t());
+                reflector_motion(&emitted, &received, t());
             assert!((inferred_stretch - stretch).abs() <= ATOL);
             assert!((inferred_velocity - velocity).abs() <= ATOL);
             assert!((initial - distance).abs() <= ATOL);
@@ -574,7 +589,7 @@ mod tests {
     /// event's relations and every clock reading.
     #[test]
     fn common_frame_change_preserves_events_and_clock_readings() {
-        let s = exchange();
+        let s = pulse_exchange();
         let motion = (xw() * 0.4 - tw() * 0.3).exp() * (xt() * -0.4).exp();
         let target_placement = xw().exp() * (xt() * (0.25f64.atanh() / 2.0)).exp();
         let check = |moved: &dyn Fn(Event) -> Event, slice: &dyn Fn(Vector) -> Vector| {
@@ -595,7 +610,7 @@ mod tests {
                 assert!(vanishes(returned[k] - moved(s.received[k])));
                 assert!(((clock & returned[k]).s() - (t() & s.received[k]).s()).abs() <= ATOL);
             }
-            let found = reconstruct(
+            let found = radar_assignment(
                 &sent,
                 &returned,
                 clock,
@@ -607,7 +622,7 @@ mod tests {
                 assert!(vanishes(found.located[k] - *at));
                 assert!((found.ranges[k] - (x() & s.reflected[k]).s()).abs() <= ATOL);
             }
-            let (stretch, velocity, distance) = infer_motion(&sent, &returned, clock);
+            let (stretch, velocity, distance) = reflector_motion(&sent, &returned, clock);
             assert!((stretch - 5.0 / 3.0).abs() <= ATOL);
             assert!((velocity - 0.25).abs() <= ATOL);
             assert!((distance - 2.0).abs() <= ATOL);
@@ -618,22 +633,38 @@ mod tests {
         check(&|e| mirrored >> e, &|v| mirrored >> v);
     }
 
-    /// numga's notebook check: the scenario's reflections are located, at the velocity sent.
+    /// The scenario's checks (numga's `main`, at its 1e-10): the light travels on null lines,
+    /// the reflections are located, at the velocity and the range sent; and in the fully
+    /// boosted frame, the middle one of the loop, the radar times and ranges are the rest
+    /// frame's.
     #[test]
     fn the_scenario_locates_its_reflections() {
-        let s = exchange();
-        let found = reconstruct(&s.emitted, &s.received, t(), origin(), time(), across());
+        const TOLERANCE: f64 = 1e-10;
+        let s = pulse_exchange();
         for k in 0..PULSES {
-            assert!(vanishes(found.located[k] - s.reflected[k]));
+            for ray in [
+                s.emitted[k] & s.reflected[k],
+                s.reflected[k] & s.received[k],
+            ] {
+                assert!(ray.gp(ray).s().abs() < TOLERANCE);
+            }
         }
-        let (_, velocity, _) = infer_motion(&s.emitted, &s.received, t());
-        assert!((velocity - 0.25).abs() <= ATOL);
-        // And in every moved frame.
-        for fraction in [0.0, 0.5, 1.0] {
-            let motor = frame_motion(&s, fraction);
+        let found = radar_assignment(&s.emitted, &s.received, t(), origin(), time(), across());
+        for k in 0..PULSES {
+            assert!(found.located[k].max_abs_diff(&s.reflected[k]) < TOLERANCE);
+        }
+        let (_, velocity, range) = reflector_motion(&s.emitted, &s.received, t());
+        assert!((velocity - VELOCITY).abs() < TOLERANCE);
+        assert!((range - DISTANCE).abs() < TOLERANCE);
+        // The loop starts at rest and its middle frame is the whole motion.
+        assert_eq!(boost_fraction(0), 0.0);
+        assert_eq!(boost_fraction(BOOST_FRAMES / 2), 1.0);
+        // And in the moved frames: at rest, halfway and at the full boost.
+        for frame in [0, BOOST_FRAMES / 4, BOOST_FRAMES / 2] {
+            let motor = frame_motion(&s, boost_fraction(frame));
             let moved = s.moved(motor);
             let clock = motor >> t();
-            let found = reconstruct(
+            let seen = radar_assignment(
                 &moved.emitted,
                 &moved.received,
                 clock,
@@ -642,7 +673,9 @@ mod tests {
                 motor >> across(),
             );
             for k in 0..PULSES {
-                assert!(vanishes(found.located[k] - moved.reflected[k]));
+                assert!(seen.located[k].max_abs_diff(&moved.reflected[k]) <= ATOL);
+                assert!((seen.times[k] - found.times[k]).abs() < TOLERANCE);
+                assert!((seen.ranges[k] - found.ranges[k]).abs() < TOLERANCE);
             }
         }
     }
