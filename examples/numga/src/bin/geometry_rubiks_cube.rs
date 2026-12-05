@@ -514,6 +514,12 @@ mod tests {
         let back = solution.iter().fold(scrambled, |c, m| apply(&c, *m));
         assert_eq!(back, solved);
         assert!(solution.len() <= scramble.len());
+        // numga's check since `6e6dbaa4`: the animation ends, after the scramble and the
+        // solution, on the solved cube's corners.
+        let moves = [scramble.clone(), solution.clone()].concat();
+        let (last_corners, _) = super::pose(&moves, moves.len(), 0.0);
+        let (_, solved_corners, _) = super::solved();
+        assert_eq!(last_corners, solved_corners);
         let scene = (scramble, solution);
         for t in [0.3, 5.75] {
             gax_numga_examples::app::assert_draws_with(super::draw, &scene, t);
