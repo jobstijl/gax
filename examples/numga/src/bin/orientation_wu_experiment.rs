@@ -45,9 +45,9 @@ mod wu {
     /// The decay's asymmetry: minus one for cobalt-60, times the electrons' speed over light's,
     /// taken as 0.6, measured against the lab's handedness `x ^ y ^ z`.
     pub const DECAY_ASYMMETRY: f64 = -0.6;
-    /// The directions around the plane holding the spin's axis, the last closing the loop on
-    /// the first.
-    pub const DIRECTIONS: usize = 181;
+    /// The directions around the plane holding the spin's axis, evenly round it (numga
+    /// `6e6dbaa4`; up to `35797de` a 181st repeated the first).
+    pub const DIRECTIONS: usize = 180;
 
     /// The decay's asymmetry.
     pub fn asymmetry() -> Asymmetry {
@@ -78,7 +78,7 @@ mod wu {
 
     /// The rate of electrons along a unit direction: that of unpolarized nuclei, one, departed
     /// from by the asymmetry times the spin's pairing with the direction.
-    pub fn rate(asymmetry: Asymmetry, spin: Spin, direction: Direction) -> f64 {
+    pub fn emission_rate(asymmetry: Asymmetry, spin: Spin, direction: Direction) -> f64 {
         1.0 + (asymmetry * (spin & direction)).s()
     }
 
@@ -87,7 +87,7 @@ mod wu {
     pub struct Experiment {
         /// Each case's spin.
         pub spins: [Spin; 3],
-        /// The directions around the plane, the last closing the loop on the first.
+        /// The directions around the plane.
         pub directions: Vec<Direction>,
         /// The rate along each direction, `[case][direction]`.
         pub rates: [Vec<f64>; 3],
@@ -99,17 +99,17 @@ mod wu {
     pub fn case_rate(case: usize, direction: Direction) -> f64 {
         let (asymmetry, spin, mirror) = (asymmetry(), spin(), mirror());
         match case {
-            0 => rate(asymmetry, spin, direction),
-            1 => rate(asymmetry, spin, mirror >> direction),
-            _ => rate(asymmetry, mirror >> spin, direction),
+            0 => emission_rate(asymmetry, spin, direction),
+            1 => emission_rate(asymmetry, spin, mirror >> direction),
+            _ => emission_rate(asymmetry, mirror >> spin, direction),
         }
     }
 
     /// numga's scenario: the three cases along each direction around the plane.
-    pub fn experiment() -> Experiment {
+    pub fn wu_comparison() -> Experiment {
         let spin = spin();
         let directions: Vec<Direction> = (0..DIRECTIONS)
-            .map(|k| core::f64::consts::TAU * k as f64 / (DIRECTIONS - 1) as f64)
+            .map(|k| core::f64::consts::TAU * k as f64 / DIRECTIONS as f64)
             .map(direction)
             .collect();
         let rates = [0, 1, 2].map(|case| directions.iter().map(|d| case_rate(case, *d)).collect());
@@ -174,10 +174,11 @@ fn electrons(k: usize, t: f32, reach: f32) -> Vec<Point2> {
 /// streaming out at time `t`.
 fn case_panel(c: &mut Canvas, rect: Rect, ex: &Experiment, k: usize, t: f32, reach: f32) {
     let ax = Axes::equal(rect, ORIGIN2, reach);
-    let curve: Vec<Point2> = ex
-        .directions
-        .iter()
-        .zip(&ex.rates[k])
+    // The curve's loop, closed on its first direction.
+    let around = ex.directions.iter().zip(&ex.rates[k]);
+    let curve: Vec<Point2> = around
+        .clone()
+        .chain(around.take(1))
         .map(|(d, r)| planar(d.gp(*r)))
         .collect();
     ax.dashed(
@@ -254,7 +255,7 @@ fn draw(c: &mut Canvas, ex: &Experiment, t: f32) {
 fn main() {
     run_with(
         Anim::new("wu experiment", SECONDS).size(960, 540),
-        experiment,
+        wu_comparison,
         draw,
     );
 }
@@ -264,17 +265,18 @@ mod tests {
     use super::wu::*;
     use gax_numga_examples::testing::{close, larger, near};
 
-    /// numga's test: around the circle the rate averages to that of unpolarized nuclei (the
-    /// closing sample repeats the first), the mirror image is the original read backwards, and
-    /// the mirrored apparatus differs from the mirror image by more than one somewhere.
+    /// numga's test: around the circle the rate averages to that of unpolarized nuclei, the
+    /// mirror image is the original read backwards from its first direction, and the mirrored
+    /// apparatus differs from the mirror image by more than one somewhere.
     #[test]
-    fn emission_and_its_mirror_image() {
-        let ex = experiment();
+    fn emission_and_mirror_image() {
+        let ex = wu_comparison();
         let [original, image, built] = &ex.rates;
-        let mean = original[..DIRECTIONS - 1].iter().sum::<f64>() / (DIRECTIONS - 1) as f64;
+        assert_eq!(original.len(), DIRECTIONS);
+        let mean = original.iter().sum::<f64>() / DIRECTIONS as f64;
         assert!(close(mean, 1.0, 1e-12), "{mean}");
-        for (i, r) in image.iter().zip(original.iter().rev()) {
-            assert!(close(*i, *r, 1e-12));
+        for (k, i) in image.iter().enumerate() {
+            assert!(close(*i, original[(DIRECTIONS - k) % DIRECTIONS], 1e-12));
         }
         let largest = built
             .iter()
@@ -288,23 +290,26 @@ mod tests {
     /// original sends them mostly downward, against its spin, the mirrored apparatus upward.
     #[test]
     fn the_decay_law_holds_an_intrinsic_constant() {
-        let ex = experiment();
+        let ex = wu_comparison();
         let [_, image, built] = &ex.rates;
         let (m, spin) = (mirror(), spin());
         for ((d, i), b) in ex.directions.iter().zip(image).zip(built) {
-            let mirrored_law = rate(m >> asymmetry(), m >> spin, *d);
+            let mirrored_law = emission_rate(m >> asymmetry(), m >> spin, *d);
             assert!(close(mirrored_law, *i, 1e-12));
             assert!(close(b + i, 2.0, 1e-12));
         }
-        let [original_down, original_up] = [-up(), up()].map(|d| rate(asymmetry(), spin, d));
-        let [built_down, built_up] = [-up(), up()].map(|d| rate(asymmetry(), m >> spin, d));
+        let [original_down, original_up] =
+            [-up(), up()].map(|d| emission_rate(asymmetry(), spin, d));
+        let [built_down, built_up] =
+            [-up(), up()].map(|d| emission_rate(asymmetry(), m >> spin, d));
         assert!(original_down > original_up && built_up > built_down);
     }
 
-    /// numga's numbers: the spins `[1, -1, -1]` along `z`, the directions and the rates.
+    /// numga's numbers: the spins `[1, -1, -1]` along `z`, the directions and the rates (two
+    /// degrees apart at both revisions, so the samples keep their places).
     #[test]
     fn rates_are_numgas() {
-        let ex = experiment();
+        let ex = wu_comparison();
         for (spin, z) in ex.spins.iter().zip([1.0, -1.0, -1.0]) {
             assert!(near(*spin, Spin::new(0.0, 0.0, z), 1e-12), "{spin:?}");
         }
@@ -356,6 +361,6 @@ mod tests {
 
     #[test]
     fn a_frame_draws() {
-        gax_numga_examples::app::assert_draws_with(super::draw, &experiment(), 1.0);
+        gax_numga_examples::app::assert_draws_with(super::draw, &wu_comparison(), 1.0);
     }
 }
