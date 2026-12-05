@@ -19,7 +19,7 @@ where `mul_add` is used. Instead, each of them has a computed error bound.
 | 2, `Unit` | kernels reduced modulo `u ~u = 1`, made homogeneous again | equal to the plain sandwich for a unit `u`; for a drifted `u`, equal up to a uniform scale (see "Drift") |
 | 3 | user kernels traced in `build.rs` (ADR-010) | as tier 2, for the program the tracer emitted |
 | a derivative, forward | jets (`gax::jet`, ADR-039, ADR-043; the assembled sums of ADR-067 are jets term by term) | the value has the bits of the plain function; each derivative is the program of the product rule on the same kernels, and exact over `Fp` |
-| a derivative, in reverse | the tape (`gax::tape`, ADR-068) | the value has the jets' bits; each derivative is within `4 (d + 2) ε A` of the forward one, `A` the sum over all chains of operations of the products of their derivatives' sizes and `d` the longest chain; exact over `Fp` (see "Reverse mode") |
+| a derivative, in reverse | the tape (`gax::tape`, ADR-068) | the value has the jets' bits; each derivative is within `4 (d + 2) ε A` of the forward one, `A` the sum over all chains of operations of the products of their derivatives' sizes and `d` the longest chain; through a direct solve of `n` unknowns (one call, ADR-079) within `64 n ε κ` of the largest derivative; exact over `Fp` (see "Reverse mode") |
 
 **The bound.** Every emitted kernel is a straight-line program whose DAG the generator has.
 `Program::error_bound(mag, u)` propagates a first-order bound through it:
@@ -142,8 +142,30 @@ summation only.
   signs, and the longest chain counts a call as one operation. A rule that records a call
   states its own bound. (The generated adjoint kernels of ADR-070, which were such calls,
   were deleted in Phase 16.)
+* **Through a direct solve** (ADR-079: a map's `solve`, `SparseMap::solve_direct`, a kept
+  factorization's `solve`) the tape holds one call and not the elimination. The
+  factorization runs on the same numbers in the same order with or without the rule, so the
+  solution, and the value of the function, keep the jets' bits (tested). The derivative is
+  no longer the elimination's chains: for the solution's adjoint `w` it is one more
+  substitution through the transposed factors, `λ = A⁻ᵀ w`, and the products `−λᵢ xⱼ` on
+  the map's entries. That is the solver's forward error on the transposed system, where the
+  jets and the recorded elimination carry the derivative through the elimination's own
+  operations with an error of the same kind. **The bound:** each derivative is within
+  `64 n ε κ∞(A)` times the largest derivative of the jets' and of the recorded
+  elimination's, `n` the unknowns of the solve ("Solvers" has the same constant for the
+  solution). Tested (`tests/solve_rules.rs`): sparse maps of 12 to 80 unknowns and dense
+  ones of 4, at conditions from 2 to `3·10⁷`; what is seen is under `2 ε κ` (1.5 through
+  the sparse factorization, 0.4 through the dense one), and a smaller part of `ε κ` as the
+  condition grows. The sweep on absolute values (`gradient_with_bound`) passes through a
+  solve's call with the call's signs, as through any recorded call. A singular map is reported as
+  in floats (`factor`, `try_solve_direct`, `try_solve`); a map's `solve`, which gives
+  non-finite coefficients there, gives non-finite derivatives along the map's entries
+  with them. `field::hessian_at_equilibrium` takes a solve by the kept factors for every
+  coefficient of the field: its cells are within `10⁻¹²` of the largest cell of the Hessian
+  through the solve, by jets of jets and by the tape, on well-conditioned responses (tested).
 * **Exact where nothing rounds.** Over `Fp` the tape's derivative is the jets', for every
-  product, sandwich, cast and unary operation of every standard algebra (laws.md, law T).
+  product, sandwich, cast and unary operation of every standard algebra, and a solve's rule
+  is the recorded elimination's derivative (laws.md, law T).
 * **Special points.** The functions of `Real` have the jets' derivatives at zeros,
   infinities and NaN (every one tested at 18 arguments, the functions of two variables at
   every pair: the same numbers, and NaN where the jets have NaN). `select_lt` passes the

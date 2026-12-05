@@ -1394,8 +1394,19 @@ assert_eq!(curvature.couplings_len(), 20 * 20);
 evaluation per site and per pair of sites: for a field of a few sites (fewer than about eight
 for the gradient, a dozen for the Hessian), for coefficient types without a tape (SIMD lanes,
 complex numbers), and inside another derivative on the tape. On the energy of a lattice of 19
-dipoles through its dense solve (38 inputs), the gradient takes 0.39 ms on the tape and 2.7 ms
-forward, the Hessian 22 ms and 79 ms.
+dipoles through its dense solve (38 inputs), the gradient takes 0.22 ms on the tape and 2.7 ms
+forward, the Hessian 11 ms and 79 ms.
+
+A direct solve inside the function (a map's `solve`, `SparseMap::solve_direct`, the `solve` of
+a factorization kept from `factor`) is one call on the tape and not its elimination: the
+factorization runs on the numbers alone, and the sweep takes the solve's derivative by its
+implicit rule, one more substitution through the transposed factors and a pass over the map's
+cells (ADR-079). The function is written as before; the lattice's gradient took 0.36 ms with
+the elimination recorded. Where the solve settles inner unknowns `p` of an energy `F(x, p)`
+(the dipoles, at `∂F/∂p = 0`), the Hessian of the energy at that equilibrium is
+`∂²F/∂x² − Jᵀ R⁻¹ J`, and `field::hessian_at_equilibrium(&held, &lu, residual, &x)` builds it
+from the factorization `lu` that solved for `p`, the Hessian `held` with `p` fixed and the
+residual `x ↦ ∂F/∂p`: 0.63 ms on the lattice, where the tape's columns factor 38 times.
 
 Which to take:
 

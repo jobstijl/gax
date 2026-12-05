@@ -462,8 +462,8 @@ where
 /// which gives `J` a block of columns at a time; each column is solved by `response`
 /// (`x.len() · A::N` substitutions), and the blocks of `Jᵀ R⁻¹ J` are the columns' pairings
 /// with the solved ones. Against [`hessian`] of `E` through the solve, which sweeps the tape
-/// once per coefficient of `x`, this is 8 times faster on a lattice of 19 dipoles
-/// (docs/performance.md, "Derivatives through a direct solve").
+/// and factors once per coefficient of `x`, this is 17 times faster on a lattice of 19
+/// dipoles (docs/performance.md, "Derivatives through a direct solve").
 ///
 /// The residual pairs with the inner unknowns coefficient by coefficient: its coefficient
 /// `k` at a site is the derivative of `F` along coefficient `k` of `p` there, as the forms

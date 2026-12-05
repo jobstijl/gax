@@ -4060,8 +4060,9 @@ experiment as it was.*
     above of the adjoints that are kernels the algebra has stand without the code.
 
 ## ADR-071: Beyond the tape as built: rules for solvers, checkpoints, coloured Hessians, lanes (a proposal)
-*Status: proposed (Phase 15, WP7). Design only: nothing here is built. Each piece is sized on
-the derivatives ADR-066 put in class 3 and on the ports' own loops and solves.*
+*Status: proposed (Phase 15, WP7). Design only, but for section 1's direct solves and its
+second-order function, which ADR-079 built (Phase 16). Each piece is sized on the derivatives
+ADR-066 put in class 3 and on the ports' own loops and solves.*
 
 * **What the tape of ADR-068 lacks.** It records scalar operations (and, in ADR-070's
   experiment, a kernel as one call), so a factorization inside a function is recorded
@@ -4070,6 +4071,12 @@ the derivatives ADR-066 put in class 3 and on the ports' own loops and solves.*
   knows. Four extensions, each independent of the others.
 
 ### 1. Solvers by their implicit rules
+
+*Built this far (ADR-079, Phase 16): the table's first row, the direct solves, with a call
+of its own kind beside ADR-070's, and the second-order function as
+`field::hessian_at_equilibrium`. ADR-079 lists what differed from the design below and what
+was measured: the gradient 1.6 times faster, not 3; the Hessian at the time of the port's
+by hand. The other rows are not built.*
 
 * **A rule is one call with its own pullback, and the call is built.** ADR-070's experiment
   put it on the tape: beside the entries (two derivatives, three operands, unchanged) a list
@@ -4661,6 +4668,131 @@ generated code changes.*
   bivectors and one boost plane and no further kind (`tests/macro_algebras.rs`): it did not
   compile before, and `(2 + e14) e12 (2 − e14) = 5 e12 + 4 e24` exactly.
 
+## ADR-079: A direct solve is one call of the tape, by its implicit rule; the Hessian at a solved equilibrium
+*Status: built (Phase 16, WP7). It builds section 1 of ADR-071 for the direct solves and the
+second-order function that section named. The iterative solves, `lstsq`, `inverse` and `eigh`
+have no rule. Law T gains the rule's cases.*
+
+* **The problem.** A factorization inside a function on the tape was recorded operation by
+  operation (ADR-071): electrostriction's energy took 54 234 entries, two thirds of them the
+  elimination of a 38 × 38 system, and the tape's Hessian factored once per column, 35 times
+  the time of the chain rule the port wrote by hand.
+* **A rule's call.** Beside ADR-070's call of a kernel, whose interface is as it was, the
+  tape has a second kind of call. Its marker entry is `u32::MAX − 2`; it has a *block* of
+  its own in the tape's side lists (the entry numbers of its inputs, numbers it keeps,
+  integers it keeps) and may *share* a block with other calls; its outputs are leaves, as a
+  kernel's are; and its pullback is a function `Rule::pull(shared, own, w, back)` over any
+  `Coef`, which the sweep calls on a scratch vector and scatters to the inputs. A solver
+  reaches it through hidden items of `Coef`, as ADR-070's kernels reach theirs:
+  `RECORDS_RULES` (true for `Var` only), `rules()`, `unrecorded()` (the number without its
+  history), `keep(inputs, values, integers)` (a shared block) and `recorded_rule::<R>` (a
+  call). No public `tape::rule`, as ADR-071 said.
+* **The solves.** `SparseMap::factor` (and so `solve_direct`, `try_solve_direct`, a block
+  map's) on tape values takes the map's entries as they were assembled, factors their
+  numbers without their history, in the same code and so with the same pivots and the same
+  bits, and keeps the factors in a shared block: the columns' and rows' orders, `L` and `U`
+  with their patterns, the pivots as reciprocals, and where each entry of the map sits.
+  Every `solve` by those factors (`SparseLu::solve`, `BlockLu::solve`) is one call: the
+  substitutions on the numbers, the right-hand side's entries as inputs, the solution kept.
+  A map's `solve` and `try_solve` (`SquareMap`, the dense LU) do the same, a call per
+  column of a right-hand side with slots. The pullback of a solution's adjoint `w` is
+  `λ = A⁻ᵀ w` through the transposed factors, which is the right-hand side's adjoint, and
+  `−λᵢ xⱼ` on every entry the map has at row `i` and column `j`: one transposed solve and
+  one pass over the cells. It uses the ring's operations only, so it runs unchanged over
+  `ℤ/p` and on the dual numbers of `tape::hvp` and `field::hessian`. An entry that is zero
+  at the point is an entry (law T's case), an entry given twice gets its derivative twice,
+  and a factorization of constants solved against constants records nothing.
+* **`f32` and `f64` code is the same code path, by construction.** Each hook is behind
+  `if const { T::RECORDS_RULES }`, false for every coefficient type but `Var`: the float
+  path is the old body under a new name (`eliminate`, `substitute`) and an `Option` that is
+  `None`. Nothing is compared bit by bit against a copy of the old code; the solvers' own
+  tests (`solver_lanes`, the fixtures) pass unchanged, and one test asserts that floats keep
+  no block and that `solve` is the substitution, bit for bit. On the tape the value of a
+  function through a solve has the jets' bits with the rule and without it (tested).
+* **The Hessian at an equilibrium: `field::hessian_at_equilibrium(held, response, residual,
+  x)`.** For an energy `F(x, p)` whose inner unknowns `p` sit where `∂F/∂p = 0`, the Hessian
+  of `x ↦ F(x, p(x))` is `∂²F/∂x² − Jᵀ R⁻¹ J` with `R = ∂²F/∂p²` and `J = ∂(∂F/∂p)/∂x`. The
+  function takes the explicit part as a map (`held`: the caller has it from `hessian_of_sum`
+  or `field::hessian` with `p` held), the factorization that solved for `p` (a `SparseLu`:
+  nothing is factored again) and the residual `x ↦ ∂F/∂p` with `p` held as a function on
+  jets. It evaluates the residual once per site of `x` on jets along that site (the columns
+  of `J`), solves each column by the factors, and pairs: the upper triangle, mirrored, so
+  the softening is symmetric to the last bit. It is in `gax::field` beside `hessian` and
+  `hessian_of_sum` because it returns what they return, a `SparseMap` of forms on two sites,
+  and is named for what the result is. The explicit part is an argument and not a second
+  closure because a closure has one coefficient type and the fastest explicit part is the
+  caller's sum of local terms: a generic `F` would be differentiated twice by 38 sweeps of
+  the tape, 5.8 ms on the port, nine times the whole function's time. ADR-071 called it
+  `field::hessian_through(solve)`; a solve is not what it takes.
+* **What differed from ADR-071's design.**
+  * The rule has a marker and lists of its own beside the kernels' call, not the `Call`
+    entry itself, and its own constant, `RECORDS_RULES`, not `RECORDS_CALLS`: a kernel's
+    call is fixed in size by its type and the rules are independent of whether the
+    experiment of ADR-070 stays. The call entry's interface and `gax-gen`'s emitted calls
+    are untouched.
+  * A factorization and its solves are separate calls that share a block, where the table
+    of ADR-071 had one call with the factors in its side list: a kept factorization solves
+    many right-hand sides, and `Ā` sums over all of them.
+  * The factors are computed in the tape's own value type, on numbers without history, not
+    on the plain numbers: `Coef` has no associated plain type, and the same generic code
+    then runs with the same bits. The pullback reads them as plain numbers from the side
+    list. (The estimate that the factorization "vectorizes on plain numbers" does not
+    hold: a tape value is a number and an entry's index.)
+  * `Fp` is not `Real` and the solvers pivot by size, so "over `Fp`, exactly" needed a
+    type for the tests alone that orders `ℤ/p` by its representatives.
+  * A switch, `tape::set_rules` (hidden, per thread): the recorded elimination is the
+    oracle of the exact tests and the "before" of the timing, in one binary.
+* **Singular maps** are reported as in floats, with the rule and without: `factor` returns
+  `Singular` and keeps nothing, `try_solve_direct` and `try_solve` return `None`,
+  `solve_direct` panics. A map's `solve`, which gives non-finite coefficients for a
+  singular map, gives non-finite derivatives along the map's entries with them (the kept
+  reciprocal of a zero pivot is infinite): never a finite number that is not the derivative.
+* **Checked** (law T; numerics.md, "Reverse mode"). Over `ℤ/p`, exactly, against the
+  elimination recorded operation by operation, at first and second order: the sparse
+  factorization with three solves, an entry zero at the point in six places, a doubled and
+  a constant entry; the dense one with rows exchanged; the call itself (stale blocks, a
+  full tape, constants). In `f64` against the jets and the recorded elimination: the jets'
+  bits for the value, and the gradient within `64 n ε κ` of the largest derivative
+  (seen: under `2 ε κ`, at conditions up to `3·10⁷`); second derivatives; singular maps;
+  and `hessian_at_equilibrium` against `hessian_forward` and `hessian` through the solve.
+* **Measured** on electrostriction (19 dipoles, 38 inputs, a dense 38 × 38 response), old and
+  new interleaved in the port's test binary, the 1-minute load 1.15 to 1.39 at the start
+  (performance.md, "Derivatives through a direct solve"). One recording of the energy is
+  14 965 entries and 0.63 MB where it was 54 252 and 2.17 MB. The gradient through the solve
+  takes 216 to 225 µs where the recorded elimination takes 348 to 358 µs: 1.6 times faster
+  (1.59 to 1.63). The Hessian by `hessian_at_equilibrium` takes 633 to 695 µs where the
+  port's rule by hand takes 673 to 745 µs: 0.93 of it (0.92 to 0.95; the mirrored triangle
+  is half the pairings). The tape's own Hessian, a factorization per column, takes 10.7 to
+  10.9 ms where it took 20.5 to 20.8 ms.
+* **H5: the first half refuted, the second confirmed.** The gradient is not at a third of
+  the recorded one's time. The entries fell to 28 %, as ADR-071 estimated, but the time
+  cannot follow them: the energy's value alone takes 82 µs in `f64`, 80 µs of it the sparse
+  LU of the dense system, which the rule still runs once, on tape values without history
+  at the same cost; a third of the recorded time would be 1.45 values. With the rule the
+  gradient is 2.7 values (4.4 without). The Hessian is within 2 times of the port's by
+  hand: it is faster, and the port's rule by hand is replaced by the library's
+  (`Lattice::derivatives`; the one by hand stays in the port's tests as a check and as the
+  timing's "before"). A Newton step takes 771 µs, 645 µs of it the derivatives.
+* **Left.**
+  * No rule for the iterative solves, `lstsq`, `inverse`, `eigh` (no port differentiates
+    through one), nor for `Pairing::solve`, which is recorded as before. `SparseMap::eigh`'s
+    shift-and-invert factors through `factor` and so takes the rule on tape values; that
+    path has no test.
+  * What bounds the gradient now is the factorization itself: the sparse LU takes 80 µs on
+    a dense 38 × 38 system, whose 18 000 multiply-subtract pairs a dense elimination would
+    do in a fraction of that (an estimate, not measured). A dense path in `factor` for a
+    full pattern would help floats and the tape alike.
+  * A map of a few coefficients (a 4 × 4 `solve`) records one call of 5 entries where the
+    elimination took some 50; whether the call's fixed costs (a block per factorization, a
+    scratch per sweep) make it slower there was not timed. No size threshold was built.
+  * `tape::gradient_with_bound` does not bound the rounding through a solve's call (it
+    passes through with the call's signs); the bound through a solve is the stated
+    `64 n ε κ`, tested and not computed per call.
+  * `hessian_at_equilibrium` takes a `SparseLu`; a block system's factorization or a dense
+    map's as the response has no form yet, and the response must be symmetric (an energy's).
+  * No public `tape::rule`: a port with a fixed-point iteration or a root find of its own
+    still records it.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
@@ -4716,4 +4848,5 @@ Stated before the work (`.claude/briefs/phase-16.md`), with what was found.
 | H2 | The 23 new examples need at most 8 new gax features, and at least half of them need none | **the count confirmed, the half refuted by a little** | ADR-073, the survey's sections 7 and 8. Six things are lacking and one of them is in gax itself (numga's product triangulations in numga's order); it is needed by 11 examples, so 10 of 23 need nothing, not 12 |
 | H3 | Upstream's pairing change is the one sign ADR-066 derived, `(−1)ᵏ` for an element made from a gradient by `.adjugate()` of an extrinsic kind of grade `k` in an even dimension, and no port's number moves for another reason of the pairings | **confirmed, with one addition** | ADR-073, the survey's sections 4 and 5, numga run at both revisions. The sign is that one, in even dimensions only. The trace of two inputs changed on the same condition (an intrinsic first input); no port calls it in an even dimension. `dot` of intrinsic values changed too, and gax keeps `metric`. 14 of the ports' 89 calls change sign, in five ports (ADR-075) |
 | H4 | On Phase 15's tools: electrostriction's private assembly replaced by `hessian_of_sum` stays within 1.2 times of its own time; multiview's second-order tests run on a default 2 MB test thread through `tape::hvp` and are no slower; odometry with an exact Jacobian from `jacobian_of_terms` converges in no more iterations than with its truncated one | **confirmed in all three** | `docs/performance.md`, "The ports on Phase 15's tools". Electrostriction's Newton step takes 783 to 790 µs on three `hessian_of_sum` calls where its own assembly took 742 to 748 µs (1.06; the derivatives alone 1.11). Multiview's coupled-Newton test takes its Hessian by twelve `tape::hvp` calls, passes on a 128 KiB stack in release and takes 3.4 to 4.4 ms where the nested jets took 4.1 to 4.5 ms on 256 MiB. Odometry converges at the same rate with either Jacobian (one step meets numga's criterion, seven reach rounding); the exact one ends 8.8e-4 and 3.0e-4 of a standard deviation from numga's optimum and costs 1.26 to 1.3 times a step. Beyond the hypothesis: elastica moved to `gradient_of_sum` at 15 times the time of its forces by hand, because those were not the energy's derivative (they differ in the fourth order, not the second as Phase 15 wrote: 1.3e-3 of the largest forque on its cord); the shells keep their forces by hand, 4.4 times faster than two `gradient_of_sum` calls, which are their test now |
+| H5 | A rule for the direct solves brings electrostriction's gradient through its solve to a third of the recorded one's time (0.39 ms), and a second-order rule that factors once brings its Hessian within 2 times of the port's by hand (0.6 ms; the tape takes 22 ms) | **the first half refuted: 1.6 times, not 3; the second confirmed: 0.93 of the port's by hand** | ADR-079, `docs/performance.md`, "Derivatives through a direct solve". Old and new interleaved in the port's test binary, the 1-minute load 1.15 to 1.39 at the start. The gradient: 216 to 225 µs by the rule where the recorded elimination takes 348 to 358 µs (1.59 to 1.63), on 14 965 entries where there were 54 252. It cannot reach a third: the energy's value alone is 82 µs, 80 µs of it the sparse LU of the dense 38 × 38 system, which the rule still runs once. The Hessian: 633 to 695 µs by `field::hessian_at_equilibrium` where the port's rule by hand takes 673 to 745 µs (0.92 to 0.95), so the port's is replaced and stays as a test; the tape's own Hessian by the rule takes 10.7 to 10.9 ms where it took 20.5 to 20.8 ms |
 | H6 | With the maps applied (`of`) and the sandwiches of maps as calls, a camera's misfit under `adjoint kernels;` is at least 3 times faster than on the plain tape (1.4 times in Phase 15) | **refuted: 1.96 times** | ADR-070, its last bullet; `docs/performance.md`, "Adjoint kernels". Both were built as calls per slot entry, each adjoint proved when it was generated, and old and new timed in turn in one binary, three repeats started at loads 1.42, 1.33 and 1.35: 9.57 µs for the tape's 18.75 µs at 6 inputs (1.955 to 1.963), 75.2 µs for 150.4 µs at 48 (1.998 to 2.002); 1 054 entries for 3 184. The chains keep 5.6 and 13.4 times. The module grew to 1.89 (PGA3D) and 3.04 times (CGA3D), a build of PGA3D's kinds to 3.4 to 3.7 times. By the brief's rule the experiment is deleted: the statement, the generator's module, the tests and the bench. The tape's call entry stays for the rule of the direct solves |

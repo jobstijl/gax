@@ -576,7 +576,7 @@ Generated per algebra from the kinds that have a Hodge dual (ADR-009, amended 20
 * [sym] On blades of complementary grades, `a ^ b == (a & b) I`, with `I` the product of the
   basis vectors (metric free), in the algebras with a pseudoscalar kind.
 
-### T. Reverse mode is forward mode (`tape_derivatives`, `tests/tape.rs`)
+### T. Reverse mode is forward mode (`tape_derivatives`, `tests/tape.rs`, `tests/solve_rules.rs`)
 
 The tape of ADR-068 (`gax::tape`) and the jets of ADR-043 compute the same derivative. For a
 polynomial kernel that is an identity of polynomials, and it is checked exactly; for the
@@ -605,7 +605,39 @@ functions of `Real` it holds up to the rounding of two different orders of summa
   compare equal to zero, the tape's gradient and Hessian are the forward ones
   (`through_a_solver_that_skips_zeros`; with equality by value alone the gradient is wrong
   and the test fails). `Var`'s equality is the jets': equal values and equal derivatives,
-  which the tape can only know of one entry or of two constants.
+  which the tape can only know of one entry or of two constants. The solve is there one call
+  with its rule (next), whose pass over the map's cells reaches the ones that are zero at
+  the point; the test runs it recorded operation by operation as well.
+* [sample] A direct solve on the tape is one call with its implicit rule (ADR-079), and the
+  rule is the derivative of the elimination recorded operation by operation, exactly over
+  `ℤ/p`, at first order and at second (the gradient, and the Hessian on a uniform step):
+  through the sparse factorization, three solves by one factorization with recorded
+  entries, a recorded right-hand side and a constant one, an entry that is zero at the
+  point (six places in turn), an entry given in two parts and a constant entry; through the
+  dense one, two solves by one factorization with rows exchanged (gax-core's unit tests
+  `the_rule_is_the_recorded_elimination_exactly` and
+  `the_rule_of_a_dense_solve_is_the_recorded_elimination_exactly`, and
+  `rules_under_second_derivatives_and_exactly` for the call itself). `Fp` has no order and
+  the solvers pivot by size, so the tests run on a type of their own that orders `ℤ/p` by
+  its representatives: any nonzero pivot is exact there.
+* [prop] In `f64` (`tests/solve_rules.rs`), through `SparseMap::solve_direct`, three solves
+  by a kept factorization, a block system's solve and a map's `solve` and `try_solve`: the
+  value has the jets' bits with the rule and without it, and the gradient is within
+  `64 n ε κ` of the largest derivative from the jets' and from the recorded elimination's
+  (`n` unknowns, `κ = ‖A‖∞ ‖A⁻¹‖∞`; numerics.md, "Reverse mode"), on maps of conditions up
+  to `3·10⁷`. `field::hessian` and `field::hvp` through the solve are the jets of jets' and
+  the recorded elimination's within rounding.
+* [prop] A singular map is reported on the tape as it is in floats, with the rule and
+  without it: a sparse one is `Singular` from `factor`, `None` from `try_solve_direct`
+  (the derivative is then that of the branch the function takes) and a panic from
+  `solve_direct`; a dense one is `None` from `try_solve`, and from `solve` the non-finite
+  value it is in floats, with derivatives along the map's entries that are not finite
+  either: never a finite number that is not the derivative.
+* [prop] `field::hessian_at_equilibrium`, the Hessian of an energy whose inner unknowns a
+  solve has settled, from that solve's factorization (`∂²F/∂x² − Jᵀ R⁻¹ J`), is
+  `field::hessian_forward` and `field::hessian` of the energy through the solve within
+  rounding, cell for cell, and symmetric to the last bit; the gradient with the unknowns
+  held is the gradient through the solve (`the_hessian_at_an_equilibrium`).
 * [prop] A function recorded as one call with its own pullback (the tape's call entry,
   ADR-071, section 1) gives the gradient that its operations recorded one by one give, in
   `f64` the same numbers on products of complex numbers, under second derivatives, and exactly

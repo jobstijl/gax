@@ -1269,3 +1269,55 @@ for the others, which ran while other builds waited.
   replaced the central differences of the forces' test (they agree to 1e-12).
 * **Odometry's cost is the matrix-free information product**, four `SparseMap::of` calls
   where the port had loops (175 to 214 µs), more than the exact Jacobian (214 to 223 µs).
+
+### Derivatives through a direct solve (WP7, ADR-079)
+
+A direct solve on the tape is one call with its implicit rule (ADR-079), and
+`field::hessian_at_equilibrium` takes the Hessian of an energy at a solved equilibrium from
+the solve's factorization. Measured on `electromagnetism_electrostriction` (19 dipoles, 38
+inputs; the response couples every pair, so its factorization is a dense 38 × 38 LU), at the
+strongest field's equilibrium, in the port's test binary
+(`time_the_derivatives_through_the_solve`, `--ignored`; release, no `-C target-cpu`; Ryzen 7
+5800X, rustc 1.99.0, built under the 12 GB cap with four jobs). Old and new run in one
+binary, interleaved: seven batches of each in turn (200 calls a batch, 3 for the tape's
+Hessians), the best batch kept, and that three times over; the "old" gradient and the "old"
+tape Hessian are the same code with the rules switched off (`tape::set_rules(false)`), the
+"old" Hessian is the port's rule written out by hand, kept in its tests. The timing waits
+for a 1-minute load under 1.5 before it starts and prints it: 1.15 at the start of this run
+and 1.20 to 1.22 at the end of each repeat. An earlier run of the first six columns, started
+at a load of 1.39 (1.33 to 1.36 during), is the second line of each row.
+
+| What | Old (three repeats) | New (three repeats) | Old over new |
+|---|---|---|---|
+| the gradient of the energy through the solve, `field::gradient` | 357.4, 357.5, 356.8 µs (the elimination recorded) | 220.2, 224.7, 220.2 µs (the rule) | 1.62, 1.59, 1.62 |
+| | 351.7, 349.1, 348.4 µs | 216.4, 215.8, 218.7 µs | 1.63, 1.62, 1.59 |
+| the Hessian at the equilibrium | 744.5, 676.9, 675.9 µs (the port's rule by hand) | 694.7, 635.0, 632.5 µs (`field::hessian_at_equilibrium`) | 1.07, 1.07, 1.07 (new over old: 0.93, 0.94, 0.94) |
+| | 684.1, 673.4, 681.7 µs | 632.6, 641.7, 634.2 µs | 1.08, 1.05, 1.07 (0.92, 0.95, 0.93) |
+| the Hessian through the solve by the tape's columns, `field::hessian` | 20.53, 20.64, 20.62 ms (the elimination recorded) | 10.86, 10.93, 10.94 ms (the rule) | 1.89, 1.89, 1.88 |
+| | 20.69, 20.77, 20.78 ms | 10.73, 10.80, 10.85 ms | 1.93, 1.92, 1.92 |
+| one recording of the energy | 54 252 entries, 2.17 MB | 14 965 entries, 0.63 MB | 3.6 |
+
+Beside them, in the same run: the energy's value in `f64` 82.1, 81.6, 82.3 µs, of which the
+dipoles' solve (the factorization and one substitution) 80.5, 80.2, 80.0 µs; the Hessian of
+the energy with the dipoles held, by the tape's columns, 5.76, 5.76, 5.75 ms; a Newton step
+771 µs, of which its derivatives 645 µs (best of 7 × 200, load 1.15).
+
+* **H5, the gradient: refuted.** 1.6 times faster (1.59 to 1.63), not 3. The entries fall to
+  28 %, but the function's own value is 82 µs and nearly all of it is the factorization,
+  which the rule runs once, on tape values without history, at the cost it has in `f64`:
+  the gradient is now 2.7 values (4.4 with the elimination recorded), and a third of the
+  recorded time would be 1.45 values. What is left of the 220 µs is the 15 000 entries of
+  the response's cells and of the elastic energy (some 100 µs at the tape's 6.5 ns an
+  entry) and the rule's own work (the factors copied to the tape, the transposed solve, the
+  pass over 1 444 entries): some 40 µs.
+* **H5, the Hessian: confirmed.** `hessian_at_equilibrium` takes 0.93 of the time of the
+  port's rule by hand (0.92 to 0.95): both evaluate the response on jets once per site and
+  solve 38 columns by the one factorization, and the library's pairs the upper triangle
+  only. It is 17 times faster than the tape's Hessian by the rule, which factors once per
+  column, and 32 times faster than the tape's with the elimination recorded. The port takes
+  it; the rule by hand is its test.
+* **Why the explicit part is an argument.** The energy with the dipoles held, differentiated
+  twice by the tape's columns, takes 5.8 ms: nine times the whole of
+  `hessian_at_equilibrium` with the explicit part from three `hessian_of_sum` calls.
+* **The sparse LU is the cost that is left**, here as in the larger ports: 80 µs for a dense
+  system of 38 unknowns.
