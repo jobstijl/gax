@@ -1204,3 +1204,32 @@ crate uses) takes 2 to 3.5 minutes at four jobs.
   3.4 µs by hand, 19.9 µs as the tape's gradient of the potential energy and 26.9 µs by
   jets (`gradient_forward`); the energy alone takes 0.71 µs. The tape and the jets are the
   tests of the hand-written ones.
+
+### The ports on Phase 15's tools (WP6)
+
+Each in its own test binary (release), before and after, by the agent that made the change;
+the load was 1.3 to 1.5 for electrostriction (best of 7×200, interleaved) and not recorded
+for the others, which ran while other builds waited.
+
+| Port | What | Before | After | Ratio | Kept? |
+|---|---|---|---|---|---|
+| `electromagnetism_electrostriction` (38 inputs; 42 bonds, 19 tethers, 171 pairs) | a Newton step | 742 to 748 µs (its own `Assembly`; 598 to 600 µs of it the derivatives) | 783 to 790 µs (three `hessian_of_sum` calls; 665 to 670 µs) | 1.06 (derivatives 1.11) | migrated |
+| `estimation_multiview` (12 directions at second order through a 4×4 solve per landmark) | the coupled-Newton test | 4.08, 4.48, 4.26 ms (nested jets on a 256 MiB thread) | 4.37, 3.39, 4.04 ms (twelve `tape::hvp`; passes on 128 KiB) | 1 | migrated |
+| `estimation_odometry` (108 inputs) | a Gauss-Newton step, the planar lap | 173 to 178 µs (loops by hand, the Jacobian without the logarithm's derivative) | 223 µs (`jacobian_of_terms`, exact; 214 µs with numga's Jacobian in the same sparse maps) | 1.26 | migrated; numga's Jacobian is a test |
+| | the spatial lap | 54 to 58 µs | 74 µs (60 µs) | 1.3 | |
+| | the linearization alone | 5.5 µs and 2.7 µs | 13.5 µs and 15.2 µs | 2.5 and 5.6 | |
+| `mechanics_elastica` (30 segments, 31 joints) | a step of the cord | 3.4 µs (forques written out) | 49.8 µs (`gradient_of_sum` of an energy per joint) | 15× slower | migrated: the written-out forques are not the energy's derivative |
+| `mechanics_shells` (disc: 367 vertices, 1 056 edges, 1 014 hinges) | the forces | 0.21 ms (by hand) | 0.93 ms (two `gradient_of_sum` calls) | 4.4× slower | by hand kept; the gradient is their test |
+| (strip: 127, 324, 270) | | 0.056 ms | 0.25 ms | 4.4× slower | |
+
+* **Elastica's forces by hand differed from the energy's gradient in the fourth order**
+  (`ad⁴/720`; the third-order term vanishes), not in the second as Phase 15 wrote: 1.8e-3 of
+  the load at a joint turned about a radian, 16 times less at half the turn, 1.3e-3 of the
+  largest forque on the pulled cord, whose points move by up to 6.8e-6. numga writes the
+  same series, so the checks against numga's numbers run the cord under the written-out
+  forques (kept as a test, equal to numga's to 2e-14) and bound the scene against that run.
+  The scene's 2 800 steps take 0.14 s where they took 0.01 s.
+* **The shells run 4 000 force calls**: 0.5 s by hand, 2.4 s by the gradient. The gradient
+  replaced the central differences of the forces' test (they agree to 1e-12).
+* **Odometry's cost is the matrix-free information product**, four `SparseMap::of` calls
+  where the port had loops (175 to 214 µs), more than the exact Jacobian (214 to 223 µs).

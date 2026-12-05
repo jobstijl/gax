@@ -344,7 +344,8 @@ On the branch `phase-16`, not merged: the owner reviews first. Surveyed 2026-12-
   - [ ] tests (32): `beltrami_fields`, `eddy_brake`, `second_harmonic`; `camera_fit`, `multiview`, `odometry`; `wing`; `bezier`, `projection`; `g2_rolling`, `isospectral_drums`, `triality`; `area_transport`, `composite_strip`, `foucault`, `hanging_chain`, `inertia`, `robot_arm`, `seismic_waves`; `kitaev_wire`, `superconductivity`; `dirac`, `gps`, `impulse`; `connections`, `developability`, `dirac_waves`, `minimal_surfaces`, `qem`, `spin_transformations`, `weighted_dual`; `property_charts`
   - [ ] renames: `mechanics_tippe_top` to `mechanics_hollow_top`, `hubbard_dimer`'s names; `electromagnetism_maxwell` kept or dropped
   - [ ] the ports whose numbers move with the pairings, against the oracle
-- [ ] WP6 to WP8 (Phase 15's tools in the ports; rules for solves; adjoint kernels with maps applied)
+- [x] WP6, the ports on Phase 15's tools (H4 confirmed; `docs/performance.md`): electrostriction on three `hessian_of_sum` calls (1.06 times its own assembly); multiview's coupled-Newton test by `tape::hvp`, without the 256 MiB stack; odometry's Jacobian by `jacobian_of_terms`, exact (numga's kept as a test; 1.26 to 1.3 times a step); elastica by `gradient_of_sum` (15 times its forques by hand, which were not the energy's derivative: fourth order, not second as written under Phase 15); the shells keep their forces by hand (4.4 times faster), the gradient their test.
+- [ ] WP7 and WP8 (a rule for the direct solves; adjoint kernels with maps applied)
 - Findings:
   - Meshes that pass through scipy upstream (`shapes.sphere`, `delaunay`, `convex_boundary`, the polytopes, the Delaunay disks) cannot be matched by construction: per-vertex numbers compare only through a fixture.
   - Not taken from numga 2.0, with the reason in ADR-073: `Cubical`, `MultiChain`, `ChainMap` (no example uses them), `to_dense`, a field of maps as a diagonal, cached factors, `dot` by orientation.
