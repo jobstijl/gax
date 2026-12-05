@@ -31,8 +31,8 @@ use gax_numga_examples::scene3::{Scene3, panel3};
 use gax_numga_examples::shared::simplicial;
 use gax_numga_examples::signal::frame;
 use gax_numga_examples::{
-    Anim, Axes, Camera, Canvas, Lens, Light, ORIGIN3, Point2, Point3, Rect, backdrop, caption,
-    label_under, palette, par_map, run_with,
+    Anim, Axes, Camera, Canvas, Dir3, Lens, Light, ORIGIN3, Point2, Point3, Rect, backdrop,
+    caption, label_under, palette, par_map, run_with,
 };
 use scenes::*;
 
@@ -214,8 +214,7 @@ fn draw_surface(
                 .fold(f64::NEG_INFINITY, f64::max)
                 .floor() as i64;
             if low <= high {
-                let n = surface.normals.site(f) * 0.004;
-                let lift = Point3::direction(n.e1() as f32, n.e2() as f32, n.e3() as f32);
+                let lift = (surface.normals.site(f) * 0.004).dir3();
                 let raised = at.map(|p| p + lift);
                 for k in low..=high {
                     lines.extend(level_on(raised, levels, k as f64));

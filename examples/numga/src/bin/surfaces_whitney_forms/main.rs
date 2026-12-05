@@ -360,7 +360,7 @@ fn arrows(c: &mut Canvas, ax: &Axes, field: &[(Point, Plane)], reach: f64, l: Li
     let longest = field.iter().map(|(_, w)| w.norm()).fold(0.0, f64::max);
     for &(p, w) in field {
         let d = w * (reach / longest);
-        let tail = at(p) - Point2::direction(0.45 * d.e1() as f32, 0.45 * d.e2() as f32);
+        let tail = at(p) - d.dir2().gp(0.45);
         arrow(c, ax, tail, [d.e1(), d.e2()], 1.4, 6.0, l);
     }
 }
