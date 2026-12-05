@@ -741,6 +741,14 @@ pub mod tests {
             assert!(read(t(), tangent) < 0.0);
             assert!(turned.event.max_abs_diff(&(rotation >> ray.event)) < ROUND_OFF);
             assert!(turned.momentum.max_abs_diff(&(rotation >> ray.momentum)) < ROUND_OFF);
+            // The screen turns with the camera (numga `6e6dbaa4`, which reads the screen's
+            // first direction; here both).
+            let screen = camera_screen(*ray, orientation, hole);
+            let turned_screen = camera_screen(*turned, rotation * orientation, rotated_hole);
+            for across in [Screen::new(1.0, 0.0), Screen::new(0.0, 1.0)] {
+                let expected = rotation >> screen.of(across);
+                assert!(turned_screen.of(across).max_abs_diff(&expected) < ROUND_OFF);
+            }
         }
         // The central pixel looks at the hole, in the static camera's rest frame.
         let centre = rays[size[0] * size[1] / 2];

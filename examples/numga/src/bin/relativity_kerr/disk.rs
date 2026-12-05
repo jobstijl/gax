@@ -225,7 +225,11 @@ pub struct Crossing<S> {
     pub weight: f64,
 }
 
-/// An escaped ray: its direction, and the share of its pixel's light left for the sky.
+/// An escaped ray: its direction, and the share of its pixel's light left for the sky. The
+/// direction is the tangent of the ray as it is traced, into the past and so out towards the
+/// place on the sky the light came from, as at numga `35797de` and in numga's shader. numga's
+/// `plumbing.resolve` at `6e6dbaa4` negates it and so reads the sky's antipode, unlike its own
+/// shader; the port does not follow.
 #[derive(Clone, Copy, Debug)]
 pub struct Escape {
     pub direction: D,
