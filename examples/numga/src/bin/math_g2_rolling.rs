@@ -21,6 +21,12 @@
 //! The animation draws numga's three scenes side by side, ray traced on the canvas: the ball
 //! rolling two rolls through the product of its ends, three rolls back to its starting contact,
 //! and that route moved by split G₂, with the routes inked on the sphere.
+//!
+//! The tests are numga's at `6e6dbaa4`, at the tolerances of `35797de` where those were finer.
+//! Rolling is checked there by a finite law, on every frame of the three routes: between two
+//! placements the attitude turns by the fourth power of the turn that carries the one contact
+//! to the other. The check by central differences that it replaced (no slip, no twist) stays
+//! as the port's own.
 
 use gax_numga_examples::{
     Anim, Camera, Canvas, Lens, Light, ORIGIN3, Point2, Point3, Rect, backdrop, caption,
@@ -70,7 +76,7 @@ mod rolling {
 
     /// The split-octonion product: the even parts multiply by the geometric product, the odd
     /// parts enter in the opposite order, reversal supplying their conjugation.
-    pub fn multiply(first: Octonion, second: Octonion) -> Octonion {
+    pub fn split_product(first: Octonion, second: Octonion) -> Octonion {
         let (a, b) = (first.cast::<Rotor>(), first.cast::<Odd>());
         let (c, d) = (second.cast::<Rotor>(), second.cast::<Odd>());
         (a * c + d * b.reverse()).cast::<Multivector>()
@@ -84,7 +90,7 @@ mod rolling {
 
     /// The product of two configurations.
     pub fn product(first: State, second: State) -> Octonion {
-        multiply(octonion(first), octonion(second))
+        split_product(octonion(first), octonion(second))
     }
 
     /// The half turn in the plane square to a contact direction, of the attitude's own
@@ -101,7 +107,7 @@ mod rolling {
     /// A unit contact direction and an attitude as one null configuration: the half turn less
     /// the reflection in the plane square to the contact, through the centre, after the
     /// attitude.
-    pub fn encode(contact: Point, attitude: Rotor) -> State {
+    pub fn configuration(contact: Point, attitude: Rotor) -> State {
         let mirror: Plane = contact.hodge();
         half_turn(contact).cast::<Nonscalar>() - (mirror * attitude).cast::<Nonscalar>()
     }
@@ -112,12 +118,12 @@ mod rolling {
     }
 
     /// The representative whose contact lies on the positive side of the plane `hemisphere`.
-    pub fn lift(state: State, hemisphere: Plane) -> State {
+    pub fn hemisphere_lift(state: State, hemisphere: Plane) -> State {
         normalize(state.gp((hemisphere & contact_of(state)).s()))
     }
 
     /// The contact direction and attitude of a configuration.
-    pub fn decode(state: State) -> (Point, Rotor) {
+    pub fn contact_and_attitude(state: State) -> (Point, Rotor) {
         let state = normalize(state);
         let contact = contact_of(state);
         let mirror: Plane = contact.hodge();
@@ -150,7 +156,7 @@ mod rolling {
     /// Two intermediate configurations between ends that need three rolls, the first as near as
     /// the rolls allow to a contact at `preferred`: one roll from the start, square to the finish
     /// in the split pairing (so at most two rolls from it), and the product of the two the second.
-    pub fn three_rolls(start: State, finish: State, preferred: Point) -> (State, State) {
+    pub fn three_roll_waypoints(start: State, finish: State, preferred: Point) -> (State, State) {
         let reachable = annihilator(start);
         let remaining: Scalar<(Nonscalar,)> = finish.conjugate().scalar_product(reachable);
         let preference = half_turn(preferred).cast::<Nonscalar>();
@@ -161,11 +167,11 @@ mod rolling {
 
     /// Multiplication by `a` on the left and on the right, as maps on split octonions.
     fn left(a: Octonion) -> OctonionMap {
-        OctonionMap::from_images(core::array::from_fn(|j| multiply(a, unit(j))))
+        OctonionMap::from_images(core::array::from_fn(|j| split_product(a, unit(j))))
     }
 
     fn right(a: Octonion) -> OctonionMap {
-        OctonionMap::from_images(core::array::from_fn(|j| multiply(unit(j), a)))
+        OctonionMap::from_images(core::array::from_fn(|j| split_product(unit(j), a)))
     }
 
     /// An infinitesimal product-preserving map, assembled from multiplication actions and
@@ -187,6 +193,22 @@ mod rolling {
     /// roll.
     pub fn roll(start: State, finish: State, fraction: f64) -> State {
         normalize(start.gp(1.0 - fraction) + finish.gp(fraction))
+    }
+
+    /// The ball's placements along a route, frame by frame: each end held for `hold` frames,
+    /// and between them `steps` configurations along every roll, its two ends included (so a
+    /// stop where two rolls join comes twice).
+    #[cfg_attr(not(test), allow(dead_code))] // numga's check of the rolling law on every frame
+    pub fn route_motion(stops: &[State], steps: usize, hold: usize) -> Vec<(Point, Rotor)> {
+        let ends = [stops[0], stops[stops.len() - 1]].map(contact_and_attitude);
+        let rolls = stops.windows(2).flat_map(|pair| {
+            (0..steps).map(move |k| {
+                let fraction = k as f64 / (steps - 1) as f64;
+                contact_and_attitude(roll(pair[0], pair[1], fraction))
+            })
+        });
+        let held = |end| core::iter::repeat_n(end, hold);
+        held(ends[0]).chain(rolls).chain(held(ends[1])).collect()
     }
 
     /// The contact on top, `z`, and on the side, `x`.
@@ -212,12 +234,17 @@ mod rolling {
     pub const ATTITUDE_ANGLE: f64 = -2.4;
     /// How far the symmetry moves the route.
     pub const SYMMETRY_AMOUNT: f64 = 0.12;
+    /// numga's frames: the steps of each roll, and the frames each end of a route is held.
+    #[cfg_attr(not(test), allow(dead_code))] // numga's check of the rolling law on every frame
+    pub const STEPS: usize = 41;
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub const HOLD_FRAMES: usize = 13;
 
     /// numga's two-roll route: the product of the ends supplies the waypoint.
     pub fn two_roll_route() -> Vec<State> {
-        let start = encode(top(), upright());
-        let finish = encode(side(), turned(-ATTITUDE_ANGLE));
-        let waypoint = lift(
+        let start = configuration(top(), upright());
+        let finish = configuration(side(), turned(-ATTITUDE_ANGLE));
+        let waypoint = hemisphere_lift(
             product(start, finish).cast::<Nonscalar>(),
             Vector::new(1.0, 0.0, 0.0),
         );
@@ -227,14 +254,14 @@ mod rolling {
     /// numga's three-roll route back to the top with a turned attitude, its waypoints on the
     /// positive side of `x`.
     pub fn three_roll_route() -> Vec<State> {
-        let start = encode(top(), upright());
-        let finish = encode(top(), turned(-ATTITUDE_ANGLE));
+        let start = configuration(top(), upright());
+        let finish = configuration(top(), turned(-ATTITUDE_ANGLE));
         let hemisphere = Vector::new(1.0, 0.0, 0.0);
-        let (first, second) = three_rolls(start, finish, hemisphere.hodge());
+        let (first, second) = three_roll_waypoints(start, finish, hemisphere.hodge());
         vec![
             start,
-            lift(first, hemisphere),
-            lift(second, hemisphere),
+            hemisphere_lift(first, hemisphere),
+            hemisphere_lift(second, hemisphere),
             finish,
         ]
     }
@@ -281,7 +308,9 @@ impl Route {
                 (0..SAMPLES)
                     .map(|k| {
                         let f = k as f64 / (SAMPLES - 1) as f64;
-                        direction(rolling::decode(rolling::roll(pair[0], pair[1], f)).0)
+                        direction(
+                            rolling::contact_and_attitude(rolling::roll(pair[0], pair[1], f)).0,
+                        )
                     })
                     .collect()
             })
@@ -296,7 +325,9 @@ impl Route {
         let moving = ((share - HOLD) / (1.0 - 2.0 * HOLD)).clamp(0.0, 1.0) * legs as f32;
         let leg = (moving as usize).min(legs - 1);
         let fraction = f64::from(moving - leg as f32);
-        rolling::decode(self.stops[leg].gp(1.0 - fraction) + self.stops[leg + 1].gp(fraction))
+        rolling::contact_and_attitude(
+            self.stops[leg].gp(1.0 - fraction) + self.stops[leg + 1].gp(fraction),
+        )
     }
 }
 
@@ -471,10 +502,29 @@ mod tests {
     use super::rolling::*;
     use gax::ApproxEq;
     use gax_numga_examples::rng::{Draw, rng};
+    use gax_numga_examples::testing::larger;
 
     /// Every coefficient of a split octonion within `tolerance` of zero.
     fn vanishes(x: Octonion, tolerance: f64) -> bool {
-        x.c.iter().all(|c| c.abs() < tolerance)
+        x.abs_diff_eq(&gax::kind::zero(), tolerance)
+    }
+
+    /// How far a list of placements is from rolling, numga's finite law since `6e6dbaa4`: from
+    /// one placement to the next the ball's attitude turns by four times the turn that carries
+    /// the one contact to the other (a ball of radius one on a sphere of radius three), exactly,
+    /// however far apart the two are. The largest squared norm of `turn⁴ attitude - next`, which
+    /// numga bounds by 1e-10 (it is 1e-30 here, and 6e-4 with the third power).
+    fn rolling_defect(placements: &[(Point, Rotor)]) -> f64 {
+        placements
+            .windows(2)
+            .map(|pair| {
+                let ((contact, attitude), (next_contact, next_attitude)) = (pair[0], pair[1]);
+                let orbit_turn: Rotor =
+                    (upright() + next_contact.hodge() * contact.hodge()).normalized();
+                let ball_turn = orbit_turn * orbit_turn * orbit_turn * orbit_turn;
+                (ball_turn * attitude - next_attitude).norm_squared()
+            })
+            .fold(0.0, larger)
     }
 
     /// A split octonion of normal coefficients.
@@ -489,27 +539,31 @@ mod tests {
         let mut r = rng(8);
         for _ in 0..8 {
             let (a, b) = (random(&mut r), random(&mut r));
-            let p = multiply(a, b);
+            let p = split_product(a, b);
             let error = pairing(p, p) - pairing(a, a) * pairing(b, b);
             assert!(error.abs() < 1e-10, "{error}");
-            let twice = multiply(multiply(a, a), b) - multiply(a, multiply(a, b));
+            let twice =
+                split_product(split_product(a, a), b) - split_product(a, split_product(a, b));
             assert!(vanishes(twice, 1e-10));
         }
     }
 
-    /// numga's second test: ends two rolls apart pair to zero, their product (nonzero) is the
-    /// waypoint, one roll from each end; and the finish decodes to its contact and attitude.
+    /// numga's second test: ends two rolls apart pair to zero, their product (nonzero), lifted
+    /// to the side of `x`, is the waypoint, one roll from each end; and the finish gives back
+    /// its contact and attitude.
     #[test]
     fn product_finds_the_two_roll_waypoint() {
-        let start = encode(top(), upright());
-        let finish = encode(side(), turned(1.2));
-        let waypoint = normalize(product(start, finish).cast::<Nonscalar>());
+        let start = configuration(top(), upright());
+        let finish = configuration(side(), turned(1.2));
+        let waypoint = hemisphere_lift(
+            product(start, finish).cast::<Nonscalar>(),
+            Vector::new(1.0, 0.0, 0.0),
+        );
         assert!(pairing(octonion(start), octonion(finish)).abs() < 1e-12);
-        let size: f64 = product(start, finish).c.iter().map(|c| c * c).sum();
-        assert!(size > 0.01);
+        assert!(product(start, finish).norm_squared() > 0.01);
         assert!(vanishes(product(start, waypoint), 1e-12));
         assert!(vanishes(product(waypoint, finish), 1e-12));
-        let (contact, attitude) = decode(finish);
+        let (contact, attitude) = contact_and_attitude(finish);
         assert!(contact.approx_eq(&side(), 1e-12));
         assert!(attitude.approx_eq(&turned(1.2), 1e-12));
     }
@@ -519,9 +573,9 @@ mod tests {
     /// of three rolls has every step one roll, and its stops unit contacts and attitudes.
     #[test]
     fn kernel_and_product_find_three_rolls_for_independent_endpoints() {
-        let start = encode(top(), upright());
-        let finish = encode(top(), turned(1.2));
-        let (first, second) = three_rolls(start, finish, side());
+        let start = configuration(top(), upright());
+        let finish = configuration(top(), turned(1.2));
+        let (first, second) = three_roll_waypoints(start, finish, side());
         let reachable = annihilator(start);
         assert!(pairing(octonion(start), octonion(finish)).abs() > 0.1);
         let rank = reachable.svdvals().iter().filter(|s| **s > 1e-10).count();
@@ -534,24 +588,31 @@ mod tests {
             assert!(vanishes(product(a, b), 1e-12));
         }
         for s in [start, first, second, finish] {
-            let (contact, attitude) = decode(s);
+            let (contact, attitude) = contact_and_attitude(s);
             assert!((contact.norm_squared() - 1.0).abs() < 1e-12);
             assert!((attitude.norm_squared() - 1.0).abs() < 1e-12);
         }
     }
 
-    /// numga's fourth test: the derivation's cube vanishes; its exponential preserves the
-    /// product of any two configurations (the product's scalar kept); and both the route and the
-    /// moved route roll physically: the centre, at radius four, moves as the rotation carries
-    /// the contact point (no slip), and the rotation has no part about the contact (no twist).
-    #[test]
-    fn split_g2_deformation_preserves_products_and_physical_rolling() {
-        let start = encode(top(), upright());
-        let finish = encode(top(), turned(1.2));
-        let (first, second) = three_rolls(start, finish, side());
+    /// The three-roll route of numga's fourth test, the derivation from its start and `x`, and
+    /// the symmetry that moves the route: the derivation's exponential.
+    fn route_and_symmetry() -> ([State; 4], StateMap, StateMap) {
+        let start = configuration(top(), upright());
+        let finish = configuration(top(), turned(1.2));
+        let (first, second) = three_roll_waypoints(start, finish, side());
         let x = Vector::new(1.0, 0.0, 0.0);
         let generator = derivation(octonion(start), x.cast::<Multivector>());
-        let map = symmetry(generator, 0.12);
+        let stops = [start, first, hemisphere_lift(second, x), finish];
+        (stops, generator, symmetry(generator, 0.12))
+    }
+
+    /// numga's fourth test: the derivation's cube vanishes; its exponential preserves the
+    /// product of any two configurations (the product's scalar kept); and both the route and the
+    /// moved route roll physically, by the finite law, from each placement to the next of
+    /// numga's four along every roll (its bound, 1e-10 on the squared norm).
+    #[test]
+    fn split_g2_deformation_preserves_products_and_physical_rolling() {
+        let (stops, generator, map) = route_and_symmetry();
         let cube = generator.of(generator.of(generator));
         assert!(cube.approx_eq(&StateMap::zero(), 1e-12));
 
@@ -566,15 +627,29 @@ mod tests {
             assert!(vanishes(mapped - moved, 1e-11));
         }
 
+        for transform in [Nonscalar::slot(), map] {
+            let placements = route_motion(&stops.map(|s| transform.of(s)), 4, 1);
+            let defect = rolling_defect(&placements);
+            assert!(defect < 1e-10, "{defect}");
+        }
+    }
+
+    /// The same two routes roll in the small: the centre, at radius four, moves as the rotation
+    /// carries the contact point (no slip), and the rotation has no part about the contact (no
+    /// twist), by central differences along every roll. (The port's own: numga's test until
+    /// `6e6dbaa4`, where the finite law replaced it.)
+    #[test]
+    fn the_routes_neither_slip_nor_twist() {
+        let (stops, _, map) = route_and_symmetry();
         let step = 1e-5;
         for transform in [Nonscalar::slot(), map] {
-            let stops = [start, first, lift(second, x), finish].map(|s| transform.of(s));
+            let stops = stops.map(|s| transform.of(s));
             for pair in stops.windows(2) {
                 for k in 0..5 {
                     let f = 0.15 + 0.7 * k as f64 / 4.0;
-                    let (contact, attitude) = decode(roll(pair[0], pair[1], f));
-                    let (c0, a0) = decode(roll(pair[0], pair[1], f - step));
-                    let (c1, a1) = decode(roll(pair[0], pair[1], f + step));
+                    let (contact, attitude) = contact_and_attitude(roll(pair[0], pair[1], f));
+                    let (c0, a0) = contact_and_attitude(roll(pair[0], pair[1], f - step));
+                    let (c1, a1) = contact_and_attitude(roll(pair[0], pair[1], f + step));
                     let contact_rate = (c1 - c0).gp(1.0 / (2.0 * step));
                     let attitude_rate = (a1 - a0).gp(1.0 / (2.0 * step));
                     let rotation = (attitude_rate * attitude.reverse())
@@ -582,7 +657,7 @@ mod tests {
                         .gp(2.0);
                     let slip = contact_rate.gp(4.0) - rotation.commutator(contact);
                     let twist = rotation.scalar_product(contact).s();
-                    assert!(slip.c.iter().all(|c| c.abs() < 1e-5), "{slip:?}");
+                    assert!(slip.abs_diff_eq(&gax::kind::zero(), 1e-5), "{slip:?}");
                     assert!(twist.abs() < 1e-5, "{twist}");
                 }
             }
@@ -597,12 +672,12 @@ mod tests {
         let hemisphere = Vector::new(1.0, 0.0, 0.0);
         let finish_attitude = turned(1.2);
         let route = |m: &dyn Fn(Point) -> Point, r: &dyn Fn(Rotor) -> Rotor, h: Vector| {
-            let start = encode(m(top()), r(upright()));
-            let two = encode(m(side()), r(finish_attitude));
-            let three = encode(m(top()), r(finish_attitude));
-            let middle = lift(product(start, two).cast::<Nonscalar>(), h);
-            let (first, second) = three_rolls(start, three, h.hodge());
-            [middle, first, lift(second, h)].map(decode)
+            let start = configuration(m(top()), r(upright()));
+            let two = configuration(m(side()), r(finish_attitude));
+            let three = configuration(m(top()), r(finish_attitude));
+            let middle = hemisphere_lift(product(start, two).cast::<Nonscalar>(), h);
+            let (first, second) = three_roll_waypoints(start, three, h.hodge());
+            [middle, first, hemisphere_lift(second, h)].map(contact_and_attitude)
         };
         let plain = route(&|p| p, &|r| r, hemisphere);
         let mirrored = route(&|p| mirror >> p, &|r| mirror >> r, mirror >> hemisphere);
@@ -612,14 +687,21 @@ mod tests {
         }
     }
 
-    /// The scenario's checks: neighbouring stops of every route multiply to zero; and a frame
-    /// draws.
+    /// The scenario's checks: every stop of every route is null in the split pairing, and
+    /// neighbouring stops multiply to zero; the three routes roll by the finite law on every
+    /// frame numga records (41 steps a roll, each end held 13 frames); and a frame draws. (That
+    /// the scenario's generator has no cube is the fourth test's: it is the same generator.)
     #[test]
     fn every_route_rolls_and_a_frame_draws() {
         for route in [two_roll_route(), three_roll_route(), moved_route()] {
+            for stop in &route {
+                assert!(pairing(octonion(*stop), octonion(*stop)).abs() < 1e-10);
+            }
             for pair in route.windows(2) {
                 assert!(vanishes(product(pair[0], pair[1]), 1e-10));
             }
+            let defect = rolling_defect(&route_motion(&route, STEPS, HOLD_FRAMES));
+            assert!(defect < 1e-10, "{defect}");
         }
         let scenes = super::Scenes::new();
         gax_numga_examples::app::assert_draws_with(super::draw, &scenes, 4.0);
