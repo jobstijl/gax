@@ -655,12 +655,14 @@ mod tests {
         assert!((3.8f64 * 3.8..4.2 * 4.2).contains(&ratio), "{ratio}");
     }
 
-    /// numga's `test_precession_is_mirror_covariant`: mirroring the condensate, its occupation
-    /// planes and its pairing correlation with it (the pairing's input pulled back through the
-    /// mirror), mirrors its motion. The pseudospins are intrinsic, so the mirror turns them as
-    /// the patches of their planes, opposite to plain vectors.
+    /// numga's `test_precession_and_ground_state_are_mirror_covariant`: mirroring the
+    /// condensate, its occupation planes and its pairing correlation with it (the pairing's
+    /// input pulled back through the mirror), mirrors its motion, and its ground state found
+    /// from the mirrored seed (the head's addition, at its 1e-10 after ten alignments). The
+    /// pseudospins are intrinsic, so the mirror turns them as the patches of their planes,
+    /// opposite to plain vectors.
     #[test]
-    fn the_precession_is_mirror_covariant() {
+    fn the_precession_and_the_ground_state_are_mirror_covariant() {
         let q = quench(QUENCH_RATIO);
         let model = &q.after;
         let mirrors = [
@@ -677,17 +679,51 @@ mod tests {
             let moved = mirrored.rate(&q.initial.map(|s| mirror >> s));
             let want = rate.map(|r| mirror >> r);
             assert!(largest((moved - want).iter()) < ROUND_OFF, "{mirror:?}");
+            let ground = mirrored.equilibrium(mirror >> yz(), 10);
+            let want = model.equilibrium(yz(), 10).map(|s| mirror >> s);
+            assert!(largest((ground - want).iter()) < 1e-10, "{mirror:?}");
         }
     }
 
-    /// The energy stays as the condensate rings (not one of numga's tests: its midpoint rule's
-    /// promise).
+    /// The head's `test_invariants_and_collective_phase_zero_mode` and its `main`'s checks, over
+    /// the whole quench: the energy stays as the condensate rings (the midpoint rule's promise;
+    /// within 1e-4 at every record, the head's, and within 1e-5 of its size from the first to
+    /// the last, the port's own from before), the mean occupation stays (1e-12), and every
+    /// spin stays a half long (1e-3; 1e-5 over the first frame, the test's two records). The
+    /// run starts from a self-consistent ground state (1e-12), and the ground state of the
+    /// quenched pairing lies below it in energy.
     #[test]
-    fn the_quench_keeps_the_energy() {
+    fn the_quench_keeps_energy_occupation_and_spin_length() {
         let q = quench(QUENCH_RATIO);
-        let start = q.after.energy(&q.history[0]);
-        let last = q.after.energy(q.history.last().expect("records"));
+        let model = &q.after;
+        let energies: Vec<f64> = q.history.iter().map(|s| model.energy(s)).collect();
+        let (start, last) = (energies[0], energies[energies.len() - 1]);
         assert!((last - start).abs() < 1e-5 * start.abs(), "{start} {last}");
+        let drift = energies
+            .iter()
+            .fold(0.0, |m, e| larger(m, (e - start).abs()));
+        assert!(drift < 1e-4, "{drift}");
+        assert!((energies[1] - start).abs() < 1e-5);
+        assert!(model.energy(&q.equilibrium) < start);
+
+        let occupation = |spins: &Spins| spins.map(|s| xy() & s).mean().s();
+        let filled = occupation(&q.history[0]);
+        let moved = (q.history.iter()).fold(0.0, |m, s| larger(m, (occupation(s) - filled).abs()));
+        assert!(moved < 1e-12, "{moved}");
+
+        let stretch =
+            |spins: &Spins| (spins.iter()).fold(0.0, |m, s| larger(m, (s.norm() - 0.5).abs()));
+        assert!(stretch(&q.history[1]) < 1e-5);
+        let stretched = q.history.iter().fold(0.0, |m, s| larger(m, stretch(s)));
+        assert!(stretched < 1e-3, "{stretched}");
+
+        // One more alignment against the gap the spins make leaves them where they are.
+        let before = Condensate {
+            dispersion: energy_levels(LEVELS, CUTOFF),
+            pairing: coherence_pairing(COUPLING),
+        };
+        let aligned = before.equilibrium(before.gap(&q.initial), 1);
+        assert!(largest((aligned - q.initial.clone()).iter()) < 1e-12);
     }
 
     #[test]
