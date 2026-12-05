@@ -1,0 +1,122 @@
+"""Fixtures from numga's meshed fluids and quantum examples of its 2.0, for the ports in
+examples/numga.
+
+Each fixture is printed to stdout, a line `<key> <numbers…>` per list; run from anywhere, with
+the venv of the numga revision named and the path of its clone (the examples are not installed
+with the package):
+
+    NUMGA_REV=<commit> NUMGA_CLONE=<clone> python -I numga_fluids_quantum_fixtures.py mhd_sphere \
+        > examples/numga/src/bin/fluids_mhd_sphere/fixture.txt
+
+mhd_sphere: the sphere of one split (42 vertices, the port's `shapes::sphere(1)` vertex for
+vertex) with the scenario's viscosity, resistivity and time step: the dual areas, the initial
+vorticity and flux, the stream function and the current of the initial state, its rate, the
+state after one Runge-Kutta step, and the kinetic and magnetic energies of the two states.
+numga's test of this example asserts only that a frame was drawn, so this is the port's check
+against numga.
+
+skyrmions: the torus of 4 by 4 sites (the port's `shapes::flat_torus(4, 4)`): the raw normal
+draws and the smoothed unit spins made of them (numpy's stream is not the port's, so the port
+starts from these), the carriers, the energy, the effective field and the triangles' charges of
+those spins in the crystal's field, and the spins after one cold rotor step under the
+scenario's drift. Coefficients in numga's blade order, which is gax's: a spin on `x y z`, a
+field on `yz zx xy`, a rotor on `1 yz zx xy`.
+
+superfluid: the squared sound speeds of the open liquid and of the powder at the eight
+tabulated temperatures (ascending, two each); the cavity of 5 by 3 vertices of numga's test:
+its dual areas, the thermometer and the barometer (their readings of unit mass and unit
+entropy), and the states of the heat pulse and of the steady heater after 14 and 28 steps, each
+vertex's mass and entropy read by `m &` and `s &`.
+"""
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.environ["NUMGA_CLONE"])
+
+
+def line(key, values) -> None:
+    values = np.asarray(getattr(values, "kernel", values), dtype=float).reshape(-1)
+    print(key, *[f"{float(v):.17g}" for v in values])
+
+
+def mhd_sphere() -> None:
+    from numga import stack
+    from examples.fluids.mhd_sphere import core, scenarios
+
+    topology, vertices = scenarios.sphere(1)
+    surface = core.surface(topology, vertices)
+    initial = scenarios.initial_state(surface, vertices)
+    states = stack(tuple(core.evolution(
+        surface, initial, scenarios.viscosity, scenarios.resistivity, scenarios.dt, 1)))
+    kinetic, magnetic = scenarios.energies(surface, states)
+    rate = core.rate(surface, initial, scenarios.viscosity, scenarios.resistivity)
+    line("dual_areas", topology.incidence[2, 0].mean(axis=0).adjugate() * surface.patches.antinorm())
+    line("initial_vorticity", initial[0])
+    line("initial_flux", initial[1])
+    line("stream", core.stream_function(surface, initial[0]))
+    line("current", core.laplacian(surface, initial[1]))
+    line("rate_vorticity", rate[0])
+    line("rate_flux", rate[1])
+    line("stepped_vorticity", states[1][0])
+    line("stepped_flux", states[1][1])
+    line("kinetic", kinetic)
+    line("magnetic", magnetic)
+
+
+def skyrmions() -> None:
+    from examples.quantum.skyrmions import core, scenarios
+
+    mv = core.mv
+    topology, vertices, bonds, periods, carriers = scenarios.torus_lattice(n_axis_sites=4)
+    V, E, F = topology.n_elements
+    # `scenarios.smoothed_noise`, with its draws kept.
+    noise = np.random.default_rng(scenarios.seed).normal(size=(V, 3))
+    spins = scenarios.smoothed_noise(topology, scenarios.n_smoothing, scenarios.seed)
+    applied = scenarios.crystal_field * core.film
+    states = list(core.dynamics(
+        topology, bonds, carriers, spins,
+        core.film * np.full(2, scenarios.crystal_field),
+        scenarios.current_direction * np.full(2, scenarios.drift_speed),
+        np.full(2, scenarios.time_step), scenarios.damping, 0.0, 1, scenarios.seed))
+    line("noise", noise)
+    line("spins", spins)
+    line("carriers", carriers)
+    line("energy", core.energy(topology, carriers, applied, spins))
+    line("effective_field", core.effective_field(topology, carriers, applied, spins))
+    line("charges", core.charges(topology, spins))
+    line("stepped", states[1])
+
+
+def superfluid() -> None:
+    from itertools import islice
+
+    from examples.fluids.superfluid import core, scenarios
+
+    mv = core.mv
+    bulk, powder = scenarios.sound_curves()
+    line("bulk_sounds", bulk)
+    line("powder_sounds", powder)
+    topology, coordinates, powder_triangles, pulse_profile = scenarios.cavity_scene(5, 3)
+    vertices = (core.origin + mv(core.Upright, coordinates).dual()).field()
+    areas, gradients, dual_areas = core.triangle_geometry(topology, vertices)
+    line("dual_areas", dual_areas)
+    stiffness = scenarios.liquid_stiffnesses()[scenarios.cavity_index]
+    parcels, masses = scenarios.fluid_components()
+    thermometer = stiffness(core.entropy)
+    barometer = stiffness(parcels[scenarios.cavity_index].sum(axis=-1))
+    line("thermometer", [(thermometer & core.mass).to_array(), (thermometer & core.entropy).to_array()])
+    line("barometer", [(barometer & core.mass).to_array(), (barometer & core.entropy).to_array()])
+    for name, run in (("pulse", scenarios.heat_pulse), ("heater", scenarios.steady_heater)):
+        states = islice(run(topology, vertices, powder_triangles, pulse_profile), 3)
+        for frame, state in enumerate(states):
+            line(f"{name}{frame}_mass", (mv.m & state).to_array())
+            line(f"{name}{frame}_entropy", (mv.s & state).to_array())
+
+
+if __name__ == "__main__":
+    fixture = sys.argv[1]
+    print(f"# numga {os.environ.get('NUMGA_REV', 'unknown')}: {fixture}, by "
+          "docs/research/experiments/numga_fluids_quantum_fixtures.py")
+    {"mhd_sphere": mhd_sphere, "skyrmions": skyrmions, "superfluid": superfluid}[fixture]()
