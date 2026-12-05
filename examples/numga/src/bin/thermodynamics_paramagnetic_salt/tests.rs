@@ -25,7 +25,10 @@ fn fixture() -> Fixture {
 fn off(mine: impl IntoIterator<Item = f64>, oracle: &[f64], scale: impl Fn(f64) -> f64) -> f64 {
     let mine: Vec<f64> = mine.into_iter().collect();
     assert_eq!(mine.len(), oracle.len());
-    let differences = mine.iter().zip(oracle).map(|(a, b)| (a - b).abs() / scale(*b));
+    let differences = mine
+        .iter()
+        .zip(oracle)
+        .map(|(a, b)| (a - b).abs() / scale(*b));
     differences.fold(0.0, larger)
 }
 
@@ -177,8 +180,7 @@ fn the_ideal_cycle_is_numgas() {
 fn the_slab_is_numgas() {
     let fixture = fixture();
     let (sheet, lattice) = crystal(5, 4);
-    let places = (sheet.vertices.iter())
-        .flat_map(|p| [(x() & p).s(), (y() & p).s()]);
+    let places = (sheet.vertices.iter()).flat_map(|p| [(x() & p).s(), (y() & p).s()]);
     assert!(off(places, fixture.numbers("places"), |_| 1.0) < 1e-15);
     let faces: Vec<[usize; 3]> = fixture
         .rows("simplices")

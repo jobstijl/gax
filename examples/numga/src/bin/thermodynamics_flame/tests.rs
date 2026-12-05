@@ -190,7 +190,8 @@ fn the_full_disc_burns() {
     let flame = flame_on(&topology, &places, DT);
     let area = flame.dual_areas.sum().s();
     assert!(flame.dual_areas.iter().all(|cell| cell.s() > 0.0));
-    assert!(area < 28.0 * 28.0 * core::f64::consts::PI && area > 0.9999 * 28.0 * 28.0 * 3.14159);
+    let disc_area = 28.0 * 28.0 * core::f64::consts::PI;
+    assert!(area < disc_area && area > 0.9999 * disc_area);
     let parcels: Field<Point> = hot_spot(&places).into_iter().map(parcel).collect();
     let before = enthalpy(&flame, &parcels);
     let assembled = start.elapsed();

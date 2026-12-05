@@ -92,7 +92,9 @@ fn isofield(field: Magnetic, temperatures: &[f64]) -> Vec<(State, Potential)> {
     let states = temperatures
         .iter()
         .map(|&t| salt.equilibrium_state(field, Scalar::new(t)));
-    states.map(|state| (state, salt.potentials(state))).collect()
+    states
+        .map(|state| (state, salt.potentials(state)))
+        .collect()
 }
 
 /// numga's `corners`: the entropies and the temperatures of the ideal cycle's four corners, a
@@ -105,10 +107,7 @@ pub fn corners() -> ([Scalar; 4], [Scalar; 4]) {
     };
     let high = entropy_at(HIGHEST_FIELD, BATH_TEMPERATURE);
     let low = entropy_at(LOWEST_FIELD, LOAD_TEMPERATURE);
-    let (bath, load) = (
-        Scalar::new(BATH_TEMPERATURE),
-        Scalar::new(LOAD_TEMPERATURE),
-    );
+    let (bath, load) = (Scalar::new(BATH_TEMPERATURE), Scalar::new(LOAD_TEMPERATURE));
     ([low, high, high, low], [bath, bath, load, load])
 }
 
@@ -152,16 +151,15 @@ pub fn equation_of_state() -> Vec<(State, Potential)> {
     let states = linspace(0.0, LARGEST_SHARE, N_SHARES)
         .into_iter()
         .map(|shares| spin() * (MOMENT * shares) + entropy() * spin_entropy(shares));
-    states.map(|state| (state, salt.potentials(state))).collect()
+    states
+        .map(|state| (state, salt.potentials(state)))
+        .collect()
 }
 
 /// numga's `slab`: the crystal as a grid of `n_along` by `n_across` vertices, the vertex at
 /// column `i` and row `j` numbered `i * n_across + j`.
 pub fn slab(n_along: usize, n_across: usize) -> Sheet {
-    let axes = [
-        linspace(0.0, LENGTH, n_along),
-        linspace(0.0, 1.0, n_across),
-    ];
+    let axes = [linspace(0.0, LENGTH, n_along), linspace(0.0, 1.0, n_across)];
     let (topology, places) = box2([&axes[0], &axes[1]]);
     let faces: Vec<[usize; 3]> = topology.simplices(2).map(|f| [f[0], f[1], f[2]]).collect();
     let places = places.iter().map(pga2d::Point::from_vector);
@@ -260,8 +258,8 @@ pub fn refrigerator(n_along: usize, n_across: usize) -> (Sheet, Lattice, Vec<Fra
 
 /// The slab's total entropy at a frame: the vertices' entropies per spin over their cells.
 pub fn total_entropy(lattice: &Lattice, frame: &Frame) -> Scalar {
-    let cells = frame
-        .states
-        .zip_with(&lattice.dual_areas, |x, cell| cell * (temperature_unit() & x));
+    let cells = frame.states.zip_with(&lattice.dual_areas, |x, cell| {
+        cell * (temperature_unit() & x)
+    });
     cells.sum()
 }

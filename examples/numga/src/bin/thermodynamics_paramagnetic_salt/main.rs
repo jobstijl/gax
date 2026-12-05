@@ -123,12 +123,8 @@ impl Scene {
         };
         let (entropies, temperatures) = corners();
         let eos = equation_of_state();
-        let cycle = (0..5).map(|k| {
-            Point2::xy(
-                temperatures[k % 4].s() as f32,
-                entropies[k % 4].s() as f32,
-            )
-        });
+        let cycle =
+            (0..5).map(|k| Point2::xy(temperatures[k % 4].s() as f32, entropies[k % 4].s() as f32));
         Scene {
             spins: (frames.iter())
                 .map(|frame| salt.drawn_spins(&frame.states, &draws))
@@ -168,7 +164,9 @@ fn slab_panel(c: &mut Canvas, rect: Rect, sc: &Scene, index: usize) {
         Point2::xy(x1, y1),
         Point2::xy(x0, y1),
     ];
-    ax.fill(c, &gap, palette::GREEN, 0.3 * strength.sqrt() as f32);
+    #[allow(clippy::disallowed_methods)] // a tone curve, not a length: a weak field stays visible
+    let glow = 0.3 * strength.sqrt() as f32;
+    ax.fill(c, &gap, palette::GREEN, glow);
     let rim: Vec<[Point2; 2]> = (0..4).map(|k| [gap[k], gap[(k + 1) % 4]]).collect();
     ax.stroke(c, &rim, 1.2, palette::GREEN.faded(0.7));
     let temperature = |v: usize| (frame.potentials.site(v) & entropy()).s() as f32;
@@ -237,7 +235,11 @@ fn draw(c: &mut Canvas, sc: &Scene, t: f32) {
     slab_panel(c, slab, sc, index);
     chart_panel(c, screen.part(0.69, 0.17, 0.97, 0.55), sc, index);
     state_panel(c, screen.part(0.69, 0.68, 0.97, 0.9), sc, index);
-    let phase = phase_ends().iter().filter(|&&end| end < index).count().min(5);
+    let phase = phase_ends()
+        .iter()
+        .filter(|&&end| end < index)
+        .count()
+        .min(5);
     let frame = &sc.frames[index];
     let n = frame.potentials.len() as f64;
     let mean = (frame.potentials.iter())

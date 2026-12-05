@@ -109,13 +109,11 @@ pub fn flame_on(topology: &Topology<3>, places: &Field<pga2d::Point>, dt: f64) -
     )
 }
 
+/// The parcels and the reaction rates of each frame.
+pub type Frames = Vec<(Field<Point>, Field<Scalar>)>;
+
 /// The parcels and the reaction rates at `n_frames` instants `n_stride` steps apart.
-pub fn burning(
-    flame: &Flame,
-    parcels: Field<Point>,
-    n_frames: usize,
-    n_stride: usize,
-) -> Vec<(Field<Point>, Field<Scalar>)> {
+pub fn burning(flame: &Flame, parcels: Field<Point>, n_frames: usize, n_stride: usize) -> Frames {
     let mut parcels = parcels;
     let mut frames = Vec::with_capacity(n_frames);
     for frame in 0..n_frames {
@@ -133,11 +131,7 @@ pub fn flame_states(
     n_rings: usize,
     n_frames: usize,
     n_stride: usize,
-) -> (
-    Topology<3>,
-    Field<pga2d::Point>,
-    Vec<(Field<Point>, Field<Scalar>)>,
-) {
+) -> (Topology<3>, Field<pga2d::Point>, Frames) {
     let (topology, places) = disc(n_rings);
     let flame = flame_on(&topology, &places, DT);
     let parcels = hot_spot(&places).into_iter().map(parcel).collect();
