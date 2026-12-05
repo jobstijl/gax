@@ -59,7 +59,7 @@ mod caustics {
 
     /// The surface position above a place, the unit plane of the surface there and the
     /// transmitted direction, for vertical illumination.
-    pub fn rays<T: Real>(
+    pub fn refracted_rays<T: Real>(
         place: Place<T>,
         waves: &Waves,
         index_ratio: f64,
@@ -93,13 +93,13 @@ mod caustics {
 
     /// The place on the receiver, at the given depth below the water, where the ray from the
     /// water above a place lands.
-    pub fn receiver<T: Real>(
+    pub fn receiver_landing<T: Real>(
         place: Place<T>,
         waves: &Waves,
         depth: f64,
         index_ratio: f64,
     ) -> Place<T> {
-        let (surface, _, outgoing) = rays(place, waves, index_ratio);
+        let (surface, _, outgoing) = refracted_rays(place, waves, index_ratio);
         // The distance along the ray down to the receiver, at height minus the depth.
         let distance = (T::from_f64(-depth) - (z::<T>() & surface).s()) / (z::<T>() & outgoing).s();
         (surface + outgoing * distance).cast::<intrinsic::Tilt>()
@@ -112,7 +112,7 @@ mod caustics {
         depth: f64,
         index_ratio: f64,
     ) -> (Place, intrinsic::Tilt<(intrinsic::Tilt,)>) {
-        gax::jet::jacobian(|p| receiver(p, waves, depth, index_ratio), place)
+        gax::jet::jacobian(|p| receiver_landing(p, waves, depth, index_ratio), place)
     }
 
     // --- scenes
@@ -332,7 +332,7 @@ fn landings(water: &[Vec<Place>], time: f64) -> Vec<Place> {
     let waves = waves_at(time);
     par_map(water, |row| {
         row.iter()
-            .map(|p| receiver(*p, &waves, DEPTH, INDEX_RATIO))
+            .map(|p| receiver_landing(*p, &waves, DEPTH, INDEX_RATIO))
             .collect::<Vec<_>>()
     })
     .into_iter()
@@ -388,21 +388,22 @@ fn scenes() -> Scenes {
         -SECTION_HALFWIDTH + 2.0 * SECTION_HALFWIDTH * k as f64 / (n - 1) as f64
     };
     let surface = (0..N_SECTION)
-        .map(|k| section(rays(place(along(k, N_SECTION), 0.0), &ripple, INDEX_RATIO).0))
+        .map(|k| section(refracted_rays(place(along(k, N_SECTION), 0.0), &ripple, INDEX_RATIO).0))
         .collect();
     let floor = up::<f64>() * DEPTH;
     // Each ray comes straight down from the incident height to where it crosses the surface,
     // and on to the receiver.
     let path = |p: Place, end: Direction| {
-        let (at, _, _) = rays(p, &ripple, INDEX_RATIO);
+        let (at, _, _) = refracted_rays(p, &ripple, INDEX_RATIO);
         let from = at + up::<f64>() * (INCIDENT_HEIGHT - (z::<f64>() & at).s());
         [section(from), section(at), section(end)]
     };
     let fan = (0..N_FAN)
         .map(|k| {
             let p = place(along(k, N_FAN), 0.0);
-            let end =
-                receiver(p, &ripple, DEPTH, INDEX_RATIO).cast::<intrinsic::Bivector>() - floor;
+            let end = receiver_landing(p, &ripple, DEPTH, INDEX_RATIO)
+                .cast::<intrinsic::Bivector>()
+                - floor;
             path(p, end)
         })
         .collect();
@@ -550,9 +551,9 @@ mod tests {
         let waves = three_waves();
         let incoming = -up::<f64>();
         for p in places() {
-            let (surface, plane, outgoing) = rays(p, &waves, 0.75);
-            let landing =
-                receiver(p, &waves, 2.5, 0.75).cast::<intrinsic::Bivector>() - up::<f64>() * 2.5;
+            let (surface, plane, outgoing) = refracted_rays(p, &waves, 0.75);
+            let landing = receiver_landing(p, &waves, 2.5, 0.75).cast::<intrinsic::Bivector>()
+                - up::<f64>() * 2.5;
             let normal = plane.dual();
             assert!((plane.norm_squared() - 1.0).abs() < ROUND_OFF);
             assert!((outgoing.norm_squared() - 1.0).abs() < ROUND_OFF);
@@ -592,8 +593,8 @@ mod tests {
             for angle in [0.2, 0.9, 1.8] {
                 let xy = Vector::new(1.0, 0.0, 0.0) ^ Vector::new(0.0, 1.0, 0.0);
                 let d = ((xy * (-angle / 2.0)).exp() >> place(1.0, 0.0)).cast::<intrinsic::Tilt>();
-                let forward = receiver(p + d * step, &waves, 2.5, 0.75);
-                let backward = receiver(p - d * step, &waves, 2.5, 0.75);
+                let forward = receiver_landing(p + d * step, &waves, 2.5, 0.75);
+                let backward = receiver_landing(p - d * step, &waves, 2.5, 0.75);
                 let measured = (forward - backward) * (1.0 / (2.0 * step));
                 let error = local.of(d) - measured;
                 assert!(error.c.iter().all(|c| c.abs() < 1e-6), "{error:?}");
@@ -608,7 +609,7 @@ mod tests {
         let paths = three_paths();
         let waves = ripple();
         for p in &paths {
-            let landing = receiver(*p, &waves, DEPTH, INDEX_RATIO);
+            let landing = receiver_landing(*p, &waves, DEPTH, INDEX_RATIO);
             assert!(landing.c.iter().all(|c| c.abs() < 1e-6), "{landing:?}");
         }
         assert!((paths[0] + paths[2]).c.iter().all(|c| c.abs() < ROUND_OFF));
