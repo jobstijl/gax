@@ -139,7 +139,7 @@ mod epipolar {
     /// masses a unit from its centre along each axis, each moving by its commutator with the
     /// twist, and the energy the twist paired with their summed momenta, numga's
     /// `Twist & (body & body.commutator(Twist)).sum()`.
-    pub fn kinetic() -> Scalar<(Line, Line)> {
+    pub fn kinetic_energy() -> Scalar<(Line, Line)> {
         let mut momentum: intrinsic::Line<(Line,)> = intrinsic::Line::zero();
         for axis in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]] {
             for sign in [1.0, -1.0] {
@@ -162,7 +162,7 @@ mod epipolar {
     /// flattest mode is the unobservable scale, which moves camera 2 along the baseline; the
     /// cutoff drops it by its curvature per unit energy, and the step has no component along it
     /// in that energy, so near the solution the baseline keeps its length.
-    pub fn step(rays_1: &[L], rays_2: &[L], motor: M) -> M {
+    pub fn pose_step(rays_1: &[L], rays_2: &[L], motor: M) -> M {
         let mut h: Scalar<(Line, Line)> = Scalar::zero();
         let mut rhs: Scalar<(Line,)> = Scalar::zero();
         for (r1, r2) in rays_1.iter().zip(rays_2) {
@@ -173,16 +173,17 @@ mod epipolar {
             rhs -= res * j;
         }
         let to_camera_2 = motor << Line::slot();
-        let energy = kinetic().of_both(to_camera_2, to_camera_2);
+        let energy = kinetic_energy().of_both(to_camera_2, to_camera_2);
         let step = h.lstsq_in(rhs, energy, 1e-4);
         step.gp(0.5).exp() * motor
     }
 
     /// The world points implied by the rays at a motor. `ray & Point` is the plane through a
     /// ray and an unknown point, and its square, by the metric, the point's squared distance
-    /// from the ray; the two quadrics summed are least at the reconstructed point: the least
-    /// finite mode against the point weight, which does not measure directions, as in numga.
-    pub fn triangulate(rays_1: &[L], rays_2: &[L], motor: M) -> Vec<Point> {
+    /// from the ray; the reconstructed point is the vertex of the two quadrics summed. A dyad
+    /// on the point's weight pins the scale without moving the vertex, so it is one solve, as
+    /// in numga.
+    pub fn triangulated_points(rays_1: &[L], rays_2: &[L], motor: M) -> Vec<Point> {
         let weight = Plane::infinity() & Point::slot();
         rays_1
             .iter()
@@ -192,8 +193,8 @@ mod epipolar {
                 let b = (motor >> *r2) & Point::slot();
                 // The metric square of each plane form (`a | a`, written as a method call: clippy's
                 // `eq_op` rejects an operator with equal operands).
-                let (_, modes) = (a.dot(a) + b.dot(b)).eigh_semidefinite(weight * weight);
-                modes[0].unitized()
+                let distances = a.dot(a) + b.dot(b);
+                (distances + weight * weight).solve(weight).unitized()
             })
             .collect()
     }
@@ -203,7 +204,7 @@ mod epipolar {
         let mut motors = vec![motor];
         for _ in 0..iterations {
             let last = *motors.last().expect("a motor");
-            motors.push(step(rays_1, rays_2, last));
+            motors.push(pose_step(rays_1, rays_2, last));
         }
         motors
     }
@@ -238,9 +239,9 @@ mod epipolar {
     }
 
     /// Two cameras view a house; from their noisy images recover the relative pose and the
-    /// house. Sensor noise of 0.0015 (about 1.5 pixels on a 1000 pixel sensor) displaces each
-    /// image point within the screen.
-    pub fn epipolar(noise: f64, seed: u64) -> Scene {
+    /// house by `steps` Gauss-Newton steps. Sensor noise of 0.0015 (about 1.5 pixels on a 1000
+    /// pixel sensor) displaces each image point within the screen.
+    pub fn epipolar_scene(noise: f64, steps: usize, seed: u64) -> Scene {
         let landmarks = house_landmarks();
         let (true_motor, start) = true_motors();
         let image_1 = image(&landmarks);
@@ -254,7 +255,7 @@ mod epipolar {
         };
         let (noisy_1, noisy_2) = (jitter(&image_1), jitter(&image_2));
         let (rays_1, rays_2) = (rays(&noisy_1), rays(&noisy_2));
-        let motors = reconstruct(&rays_1, &rays_2, start, ITERATIONS);
+        let motors = reconstruct(&rays_1, &rays_2, start, steps);
         Scene {
             landmarks,
             image_1,
@@ -280,16 +281,16 @@ mod epipolar {
             .fold(0.0, larger)
     }
 
-    /// The baseline from camera 1 to camera 2 at a motor, a line.
-    pub fn baseline(motor: M) -> L {
-        Point::origin() & (motor >> Point::origin())
+    /// The baseline at a motor: the displacement from camera 1 to camera 2, the difference of
+    /// two unit points, a direction. (A line joining the centres until numga `6e6dbaa4`; the
+    /// same angles and lengths.)
+    pub fn baseline(motor: M) -> Point {
+        (motor >> Point::origin()).unitized() - Point::origin()
     }
 
-    /// The angle, in radians, between the true and recovered baselines: between the
-    /// directions from camera 1 to camera 2 (the difference of two unit points).
+    /// The angle, in radians, between the true and recovered baselines.
     pub fn baseline_error(est: M, truth: M) -> f64 {
-        let towards = |motor: M| (motor >> Point::origin()).unitized() - Point::origin();
-        towards(est).angle_between(towards(truth))
+        baseline(est).angle_between(baseline(truth))
     }
 
     /// A unit point scaled about camera 1 by `scale`.
@@ -302,8 +303,8 @@ mod epipolar {
     /// norm.
     #[allow(clippy::disallowed_methods)] // the root of a mean square, a statistic
     pub fn rms_error(scene: &Scene, motor: M) -> f64 {
-        let scale = baseline(scene.true_motor).norm() / baseline(motor).norm();
-        let points = triangulate(&scene.rays_1, &scene.rays_2, motor);
+        let scale = baseline(scene.true_motor).ideal_norm() / baseline(motor).ideal_norm();
+        let points = triangulated_points(&scene.rays_1, &scene.rays_2, motor);
         let sum: f64 = points
             .iter()
             .zip(&scene.landmarks)
@@ -332,7 +333,7 @@ const SEED: u64 = 37;
 
 /// The scenario drawn, at its noise and seed.
 fn scene() -> Scene {
-    epipolar(NOISE, SEED)
+    epipolar_scene(NOISE, ITERATIONS, SEED)
 }
 
 /// A quarter turn about `x` for display: the cameras look along `z` with `y` down; the view
@@ -423,7 +424,7 @@ fn draw_scene(c: &mut Canvas, rect: Rect, s: &Scene, motor: M, step: usize, t: f
         scene.seg(truth[a], truth[b], 1.4, palette::GRID.faded(0.8));
     }
     let scale = baseline(s.true_motor).norm() / baseline(motor).norm();
-    let points: Vec<Point> = triangulate(&s.rays_1, &s.rays_2, motor)
+    let points: Vec<Point> = triangulated_points(&s.rays_1, &s.rays_2, motor)
         .into_iter()
         .map(|p| shown(scaled(p, scale)))
         .collect();
@@ -532,10 +533,11 @@ mod tests {
     /// baseline's scale, in numga's 4 steps: the axis planes and the baseline within numga's
     /// cosine of 1e-6 (an angle of 1.4e-3; here 1e-3 and the camera centre to 1e-4), and the
     /// house within numga's 1e-3 RMS (each landmark within 1e-2). The steps reproduce numga's
-    /// RMS errors, 4.4e-5 after three and 5.2e-9 after four.
+    /// RMS errors, 4.4e-5 after three and 5.2e-9 after four. (The port's own since numga
+    /// dropped the test at `6e6dbaa4`.)
     #[test]
     fn reconstruct_from_noise_free_images() {
-        let s = epipolar(0.0, 1);
+        let s = epipolar_scene(0.0, ITERATIONS, 1);
         let est = *s.motors.last().expect("a motor");
         assert_eq!(s.motors.len(), ITERATIONS + 1);
         assert!(rotation_error(est, s.true_motor) < 1e-3);
@@ -544,14 +546,28 @@ mod tests {
         assert!((rms_error(&s, s.motors[3]) - 4.446e-5).abs() < 1e-7);
         let c_true = s.true_motor >> Point::origin();
         let c_est = est >> Point::origin();
-        let scale =
-            (c_true - Point::origin()).ideal_norm() / (c_est - Point::origin()).ideal_norm();
+        let scale = baseline(s.true_motor).ideal_norm() / baseline(est).ideal_norm();
         let d = scaled(c_est, scale).max_abs_diff(&c_true);
         assert!(d < 1e-4, "{c_est:?} {c_true:?}");
-        let points = triangulate(&s.rays_1, &s.rays_2, est);
+        let points = triangulated_points(&s.rays_1, &s.rays_2, est);
         for (p, l) in points.iter().zip(&s.landmarks) {
             assert!(scaled(*p, scale).max_abs_diff(l) < 1e-2);
         }
+    }
+
+    /// numga's test since `6e6dbaa4`: on the noisy scene one Gauss-Newton step from the pure
+    /// translation leaves the axis planes and the baseline within numga's cosine of 0.9 of
+    /// the truth (an angle of 0.451) and lowers the house's RMS error.
+    #[test]
+    fn one_step_reconstructs() {
+        let s = epipolar_scene(super::NOISE, 1, super::SEED);
+        let [start, stepped] = s.motors[..] else {
+            panic!("the start and one step");
+        };
+        assert!(rotation_error(stepped, s.true_motor) < 0.45);
+        assert!(baseline_error(stepped, s.true_motor) < 0.45);
+        let (before, after) = (rms_error(&s, start), rms_error(&s, stepped));
+        assert!(after < before, "{before} -> {after}");
     }
 
     /// The true pose is numga's: a turn by 14 degrees as numga's twist `zx` and the translation
@@ -593,7 +609,7 @@ mod tests {
     #[test]
     fn the_checks_hold_loosely_for_any_seed() {
         for seed in 0..16 {
-            let s = epipolar(super::NOISE, seed);
+            let s = epipolar_scene(super::NOISE, ITERATIONS, seed);
             let est = *s.motors.last().expect("a motor");
             assert!(
                 rotation_error(est, s.true_motor) < 2f64.to_radians(),
