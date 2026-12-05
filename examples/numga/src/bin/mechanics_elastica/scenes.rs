@@ -198,6 +198,15 @@ pub fn cord() -> Cord {
 /// cord following by its dynamics. The coil's axis is the direction of its turn; the handset
 /// moves along it, keeping its turn.
 pub fn pulled() -> Vec<Vec<Frame>> {
+    pulled_by(rod::joint_forques)
+}
+
+/// A rule for the forques the joints put on the frames: [`rod::joint_forques`], and in the
+/// tests numga's, written out.
+pub type JointForques = fn(&[Frame], Frame, Stiffness, f64) -> Vec<F>;
+
+/// [`pulled`] under the given rule for the joints' forques.
+pub fn pulled_by(joint_forques: JointForques) -> Vec<Vec<Frame>> {
     let cord = cord();
     let (_, mut frames) = coil(CORD_PIECES);
     let mut rates = vec![L::zero(); CORD_PIECES];
@@ -211,15 +220,8 @@ pub fn pulled() -> Vec<Vec<Frame>> {
             frames[CORD_PIECES + 1] =
                 Motor::translation(Point::direction(out * axis.e20(), 0.0, out * axis.e01()))
                     * handset;
-            rod::moving(
-                &mut frames,
-                &mut rates,
-                cord.joint,
-                cord.stiff,
-                cord.step,
-                &cord.segment,
-                TIME_STEP,
-            );
+            let joints = joint_forques(&frames, cord.joint, cord.stiff, cord.step);
+            rod::moving(&mut frames, &mut rates, &joints, &cord.segment, TIME_STEP);
         }
     }
     scene

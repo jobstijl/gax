@@ -14,9 +14,12 @@
 //! In motion (the telephone cord), the rod is a chain of short rigid segments with mass, each
 //! joined to the next by an elastic joint whose rest placement is the rod's own shape. A
 //! joint's deviation from rest is a line; its energy is a quadratic form of that line, and the
-//! load it puts on its two segments is the derivative of that energy, the stiffness applied to
-//! the deviation through the derivative of the exponential. Each segment moves under the loads
-//! of its two joints, its weight and some damping, by Euler's equations for a rigid body.
+//! forque it puts on each of its two segments is minus the derivative of that energy by the
+//! segment's motion, taken on the energy itself (`gax::field::gradient_of_sum`, a term per
+//! joint; numga writes it out, the stiffness applied to the deviation through the derivative
+//! of the exponential cut off after its second order, a thousandth of the forque off where
+//! the pulled cord's joints turn by a radian). Each segment moves under the forques of its two
+//! joints, its weight and some damping, by Euler's equations for a rigid body.
 //!
 //! In the notation of Kirchhoff's rod theory the cross-sections' turn per unit length is
 //! `κ = B⁻¹ m`, with `B` the rigidities and `m` the moment carried, and the frames solve
@@ -432,9 +435,11 @@ mod tests {
     }
 
     /// numga's `test_moving_cord_keeps_its_energy`: kicked, with no weight and no damping, the
-    /// cord's kinetic and elastic energy together stay put, the joint loads being the derivative
-    /// of the joints' energy. The kick is `rand`'s draw, not numpy's; the energy drifts in
-    /// proportion to the time step, and the tolerance tests the time steps.
+    /// cord's kinetic and elastic energy together stay put, the joints' forques being the
+    /// derivative of the joints' energy. The kick is `rand`'s draw, not numpy's; the energy
+    /// drifts in proportion to the time step (4e-3 here, 2e-5 at a 256th of the step, under
+    /// numga's written-out forques the same to five places: the kicked coil's joints deviate
+    /// little), and the tolerance tests the time steps.
     #[test]
     fn moving_cord_keeps_its_energy() {
         let cord = cord();
@@ -464,16 +469,8 @@ mod tests {
         };
         let start = energy(&frames, &rates);
         for _ in 0..200 {
-            let dt = TIME_STEP / 4.0;
-            moving(
-                &mut frames,
-                &mut rates,
-                cord.joint,
-                cord.stiff,
-                cord.step,
-                &free,
-                dt,
-            );
+            let joints = joint_forques(&frames, cord.joint, cord.stiff, cord.step);
+            moving(&mut frames, &mut rates, &joints, &free, TIME_STEP / 4.0);
         }
         let drift = energy(&frames, &rates) / start - 1.0;
         assert!(drift.abs() < 3e-2, "{drift}");
@@ -485,21 +482,96 @@ mod tests {
     #[test]
     fn telephone_cord_hardly_stretches_or_shears() {
         let cord = cord();
-        let largest = pulled()
-            .iter()
-            .flat_map(|frames| {
-                frames.windows(2).map(|pair| {
-                    let d = deviation(cord.joint, pair[0], pair[1]) * cord.step.recip();
-                    [d.e01(), d.e02(), d.e03()]
-                        .map(f64::abs)
-                        .into_iter()
-                        .fold(0.0, larger)
+        let largest_shift = |scene: Vec<Vec<Frame>>| {
+            scene
+                .iter()
+                .flat_map(|frames| {
+                    frames.windows(2).map(|pair| {
+                        let d = deviation(cord.joint, pair[0], pair[1]) * cord.step.recip();
+                        [d.e01(), d.e02(), d.e03()]
+                            .map(f64::abs)
+                            .into_iter()
+                            .fold(0.0, larger)
+                    })
                 })
-            })
-            .fold(0.0, larger);
+                .fold(0.0, larger)
+        };
+        let largest = largest_shift(pulled());
         assert!(largest < 0.1, "{largest}");
-        // numga's largest, at its frame 43, the last joint.
-        assert!((largest - 0.07298043582540033).abs() < 1e-8, "{largest}");
+        // numga's largest, at its frame 43, the last joint, under its forques written out; the
+        // energy's gradient moves it in the sixth place.
+        let numgas = largest_shift(pulled_by(joint_forques_by_hand));
+        assert!((numgas - 0.07298043582540033).abs() < 1e-8, "{numgas}");
+        let moved = (largest - numgas).abs();
+        assert!(moved < 1e-5, "{moved:e}");
+    }
+
+    /// The largest coefficient among loads.
+    fn largest(loads: impl Iterator<Item = F>) -> f64 {
+        loads.flat_map(|f| f.c).map(f64::abs).fold(0.0, larger)
+    }
+
+    /// How far the joints' forques by the energy's gradient are from numga's, written out, as a
+    /// share of the largest.
+    fn off_numgas(frames: &[Frame], cord: &Cord) -> f64 {
+        let exact = joint_forques(frames, cord.joint, cord.stiff, cord.step);
+        let written = joint_forques_by_hand(frames, cord.joint, cord.stiff, cord.step);
+        largest(exact.iter().zip(&written).map(|(a, b)| *a - *b)) / largest(written.into_iter())
+    }
+
+    /// The joints' forques are minus the gradient of the joints' energy
+    /// (`gax::field::gradient_of_sum`), where numga writes the derivative out through the
+    /// exponential's derivative to its second order. On one joint the two differ by the series'
+    /// next term, `ad⁴ / 720` of the load: halving the deviation divides their difference, as a
+    /// share of the load, by 2⁴. On the pulled cord, whose joints turn by up to a radian from
+    /// their rest, that is a thousandth of the largest forque.
+    #[test]
+    fn joint_forques_are_numgas_to_the_fourth_order() {
+        let cord = cord();
+        let mut draw = rng(1);
+        let [a, b, c, x, y, z] = [(); 6].map(|_| 0.5 * draw.normal());
+        let deviation = Line::new(a, b, c, x, y, z);
+        let off = |scale: f64| {
+            let after = cord.joint * (deviation * (scale / 2.0)).exp();
+            off_numgas(&[Line::zero().exp(), after], &cord)
+        };
+        let (whole, half) = (off(1.0), off(0.5));
+        assert!(whole > 1e-6 && whole < 1e-2, "{whole:e}");
+        assert!((whole / half - 16.0).abs() < 2.0, "{whole:e} {half:e}");
+        let on_the_cord = pulled()
+            .iter()
+            .map(|frames| off_numgas(frames, &cord))
+            .fold(0.0, larger);
+        assert!(on_the_cord > 1e-4 && on_the_cord < 3e-3, "{on_the_cord:e}");
+    }
+
+    /// The time of a step of the cord (30 segments, 31 joints), its joints' forques written out
+    /// and by the energy's gradient:
+    /// `cargo test --release --bin mechanics_elastica -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a timing, a few seconds"]
+    fn time_of_a_cord_step() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let cord = cord();
+        let out = pulled()[35].clone();
+        let rounds = 20_000;
+        let time = |name: &str, forques: JointForques| {
+            let mut frames = out.clone();
+            let mut rates = vec![Line::zero(); CORD_PIECES];
+            let start = Instant::now();
+            for _ in 0..rounds {
+                let joints = forques(black_box(&frames), cord.joint, cord.stiff, cord.step);
+                moving(&mut frames, &mut rates, &joints, &cord.segment, TIME_STEP);
+            }
+            let per_step = start.elapsed() / rounds;
+            println!("TIME a cord step, the joints' forques {name}: {per_step:.2?}");
+            black_box(frames);
+        };
+        time("written out", joint_forques_by_hand);
+        time("by gradient_of_sum", joint_forques);
+        time("written out", joint_forques_by_hand);
+        time("by gradient_of_sum", joint_forques);
     }
 
     /// Numbers from numga: the quarter curl's end, the thrusts and chords of the plate and its
@@ -542,7 +614,13 @@ mod tests {
             0.766085524412596,
         ];
         assert!(apart(helix, numga) < 1e-12);
-        let scene = pulled();
+        // The cord under numga's forques, written out; the scene's, under the energy's gradient,
+        // stays within a few millionths of it.
+        let (scene, exact) = (pulled_by(joint_forques_by_hand), pulled());
+        let moved = (scene.iter().flatten().zip(exact.iter().flatten()))
+            .map(|(a, b)| apart(place(*a), place(*b)))
+            .fold(0.0, larger);
+        assert!(moved < 2e-5, "{moved:e}");
         let numga = [
             (
                 20,
@@ -577,8 +655,11 @@ mod tests {
             ),
         ];
         for (frame, first, middle) in numga {
-            assert!(apart(place(scene[frame][1]), first) < 1e-10, "{frame}");
-            assert!(apart(place(scene[frame][20]), middle) < 1e-10, "{frame}");
+            let miss = larger(
+                apart(place(scene[frame][1]), first),
+                apart(place(scene[frame][20]), middle),
+            );
+            assert!(miss < 1e-10, "{frame}: {miss:e}");
         }
         let drawn = between(&scene[69], DRAWN_BETWEEN);
         assert_eq!(drawn.len(), 125);
@@ -587,13 +668,15 @@ mod tests {
             0.009342463289897058,
             -0.02238118867912779,
         ];
-        assert!(apart(place(drawn[1]), numga) < 1e-12);
+        let miss = apart(place(drawn[1]), numga);
+        assert!(miss < 1e-12, "{miss:e}");
         let numga = [
             0.1214224539892217,
             -0.08155056612580668,
             -0.01423173534689752,
         ];
-        assert!(apart(place(drawn[50]), numga) < 1e-10);
+        let miss = apart(place(drawn[50]), numga);
+        assert!(miss < 1e-10, "{miss:e}");
     }
 
     #[test]

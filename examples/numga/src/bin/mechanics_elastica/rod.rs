@@ -5,9 +5,10 @@
 //! an extrinsic line: the motor `exp(l / 2)` turns about the line (a meet of planes) and shifts
 //! along it, as numga reads it (gax's twist is that line's half).
 
-use gax::Unit;
+use gax::field::{Field, gradient_of_sum};
 use gax::motions::{Motions, Pga3d};
 use gax::pga3d::{Forque, Line, Motor, Plane, Point};
+use gax::{Real, Unit};
 
 /// A point of space.
 pub type P = Point;
@@ -17,6 +18,8 @@ pub type L = Line;
 pub type F = Forque;
 /// The placement of a cross-section.
 pub type Frame = Unit<Motor>;
+/// A placement over other coefficients: the jets a derivative is taken on.
+pub type FrameOf<T> = Unit<Motor<(), T>>;
 /// A compliance, `Line <- Forque`: a load to the motion per unit length it causes; and a
 /// mobility, a momentum to its rate.
 pub type Compliance = Line<(Forque,)>;
@@ -131,22 +134,84 @@ pub fn segment_inertia(mass: f64, length: f64, radius: f64) -> Stiffness {
 
 /// A joint's deviation from its rest placement: the line whose motion carries the rest
 /// placement onto the relative placement of the frames it joins.
-pub fn deviation(rest: Frame, before: Frame, after: Frame) -> L {
-    (rest.reverse() * before.reverse() * after).log() * 2.0
+pub fn deviation<T: Real>(rest: FrameOf<T>, before: FrameOf<T>, after: FrameOf<T>) -> Line<(), T> {
+    (rest.reverse() * before.reverse() * after).log() * T::from_f64(2.0)
 }
 
-/// The load each joint between neighbouring frames puts on the frame after it, in the world:
-/// its stiffness applied to its deviation from rest, through the derivative of the
-/// exponential (to its second order, `1 - ad / 2 + ad² / 12` with `ad = [d, ·]`), so that the
-/// load is the derivative of the joint's energy.
-pub fn joint_loads(frames: &[Frame], rest: Frame, stiff: Stiffness, step: f64) -> Vec<F> {
+/// A placement with its coefficients lifted.
+fn lifted<T: Real>(frame: Frame) -> FrameOf<T> {
+    Unit::new_unchecked(frame.into_inner().map_coefs(T::from_f64))
+}
+
+/// The elastic energy of a joint of length `step` between two frames: half its load, the
+/// stiffness applied to its deviation from rest per unit length, paired with that deviation,
+/// over its length.
+pub fn joint_energy<T: Real>(
+    rest: Frame,
+    stiff: Stiffness,
+    step: f64,
+    before: FrameOf<T>,
+    after: FrameOf<T>,
+) -> T {
+    let d = deviation(lifted(rest), before, after);
+    (stiff.map_coefs(T::from_f64).of(d) & d).s() * T::from_f64(0.5 / step)
+}
+
+/// The forque the joints put on every frame, in the frame itself: minus the derivative of the
+/// joints' energy by the frame's own motion. The energy is a sum of terms, each joint's a
+/// function of its two frames (`gax::field::gradient_of_sum`), here of the motions `m` that
+/// carry them on, `frame exp(-m / 2)`, as a step of [`moving`] carries a frame by its rate.
+/// The gradient at no motion is a form on motions, and the forque is the load whose pairing
+/// with a motion is minus that form: the work it does is the energy the joints give up.
+///
+/// numga writes the derivative out, the stiffness applied to the deviation and carried through
+/// the exponential's derivative to its second order, `1 - ad / 2 + ad² / 12`
+/// (`joint_forques_by_hand`, kept for the tests); the terms left out start at `ad⁴ / 720`, a
+/// thousandth of the load where the pulled cord's joints turn by a radian (the test
+/// `joint_forques_are_numgas_to_the_fourth_order`).
+pub fn joint_forques(frames: &[Frame], rest: Frame, stiff: Stiffness, step: f64) -> Vec<F> {
+    let joints: Vec<[usize; 2]> = (1..frames.len()).map(|k| [k - 1, k]).collect();
+    let still = Field::<L>::zeros(frames.len());
+    let (_, slope) = gradient_of_sum(
+        &joints,
+        |j, [before, after]| {
+            let (before, after) = (moved(frames[j], before), moved(frames[j + 1], after));
+            joint_energy(rest, stiff, step, before, after)
+        },
+        &still,
+    );
+    let pairing = Forque::slot() & Line::slot();
+    slope.iter().map(|form| -pairing.solve(form)).collect()
+}
+
+/// A frame carried on by a motion of its own, as a time step carries it by its rate times the
+/// step.
+fn moved<T: Real>(frame: Frame, motion: Line<(), T>) -> FrameOf<T> {
+    lifted(frame) * (motion * T::from_f64(-0.5)).exp()
+}
+
+/// numga's joint forques, written out: the load each joint between neighbouring frames puts on
+/// the frame after it, its stiffness applied to its deviation from rest, through the derivative
+/// of the exponential to its second order, `1 - ad / 2 + ad² / 12` with `ad = [d, ·]`, moved
+/// into the world; a frame feels the load of the joint before it less that of the joint after
+/// it. The reference [`joint_forques`] is tested and timed against.
+#[cfg(test)]
+pub fn joint_forques_by_hand(frames: &[Frame], rest: Frame, stiff: Stiffness, step: f64) -> Vec<F> {
     let load = |pair: &[Frame]| {
         let d = deviation(rest, pair[0], pair[1]);
         let load = stiff.of(d * step.recip());
         let load = load - d.commutator(load) * 0.5 + d.commutator(d.commutator(load)) / 12.0;
         pair[1] >> load
     };
-    frames.windows(2).map(load).collect()
+    let loads: Vec<F> = frames.windows(2).map(load).collect();
+    let last = frames.len() - 1;
+    (0..=last)
+        .map(|k| match k {
+            0 => frames[0] << -loads[0],
+            k if k == last => frames[k] << loads[k - 1],
+            k => frames[k] << (loads[k - 1] - loads[k]),
+        })
+        .collect()
 }
 
 /// What a segment is: its inertia and the inverse, its weight (a direction of space, as long
@@ -159,25 +224,27 @@ pub struct Segment {
     pub damping: f64,
 }
 
-/// One time step of the segments between the first and last frame, which are held: each rate
-/// changes by the forque on its segment (the loads of its two joints, its weight, a line
-/// straight down through its centre, and its damping, against its momentum), less the
-/// gyroscopic turn of its momentum by the rate; each frame then moves by its rate.
+/// One time step of the segments between the first and last frame, which are held, under the
+/// joints' forques on the frames ([`joint_forques`]): each rate changes by the forque on its
+/// segment (its two joints', its weight, a line straight down through its centre, and its
+/// damping, against its momentum), less the gyroscopic turn of its momentum by the rate; each
+/// frame then moves by its rate.
 pub fn moving(
     frames: &mut [Frame],
     rates: &mut [L],
-    rest: Frame,
-    stiff: Stiffness,
-    step: f64,
+    joints: &[F],
     segment: &Segment,
     time_step: f64,
 ) {
-    let loads = joint_loads(frames, rest, stiff, step);
     let inner = frames.len() - 1;
-    for ((frame, rate), load) in frames[1..inner].iter_mut().zip(rates).zip(loads.windows(2)) {
+    for ((frame, rate), joint) in frames[1..inner]
+        .iter_mut()
+        .zip(rates)
+        .zip(&joints[1..inner])
+    {
         let momentum = segment.inertia.of(*rate);
         let weight = centre() & (*frame << segment.weight);
-        let forque = (*frame << (load[0] - load[1])) + weight - momentum * segment.damping;
+        let forque = *joint + weight - momentum * segment.damping;
         *rate += segment
             .mobility
             .of(forque - Pga3d::coadjoint(momentum, *rate))
