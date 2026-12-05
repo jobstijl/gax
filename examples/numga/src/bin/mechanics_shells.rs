@@ -733,8 +733,9 @@ mod tests {
 
     /// numga's scenario checks: the disc has left its plane and settled close to its grown
     /// lengths; the strip has left its plane too, neither layer's curvature winning along its
-    /// whole length; in both the forces inside the sheet balance, their lines adding up to no
-    /// force and no moment.
+    /// whole length; both have shed energy; in both the forces inside the sheet balance, their
+    /// lines adding up to no force and no moment (numga 35797de's bound; the head's is a million
+    /// times looser). The strain is bounded in the median (35797de) and in the mean (6e6dbaa4).
     #[test]
     fn the_sheets_buckle_and_their_forces_balance() {
         let s = super::scenes();
@@ -749,6 +750,7 @@ mod tests {
             let spread = heights.iter().copied().fold(f64::MIN, larger)
                 - heights.iter().copied().fold(f64::MAX, f64::min);
             assert!(spread > rise, "{spread}");
+            assert!(r.energies[r.energies.len() - 1] < r.energies[0]);
         }
         let settled = &s.disc.frames[s.disc.frames.len() - 1];
         let mut strain: Vec<f64> = simplicial_lengths(&s.disc.sheet.mesh, settled, 1.0)
@@ -759,6 +761,8 @@ mod tests {
         strain.sort_by(f64::total_cmp);
         let median = strain[strain.len() / 2];
         assert!(median < 0.02, "{median}");
+        let mean = strain.iter().sum::<f64>() / strain.len() as f64;
+        assert!(mean < 0.02, "{mean}");
     }
 
     #[test]
