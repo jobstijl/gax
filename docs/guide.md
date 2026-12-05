@@ -1001,6 +1001,35 @@ in `pga3d`, `sta`, `stap`, `cga3d`, `csta`; `pga2d` in `pga3d`, `stap`; `pga3d` 
 `sta2d` in `sta`, `stap`, `csta`; `sta` in `stap`, `csta`; `cga2d` in `cga3d`, `csta`; `cga3d` in
 `csta`.
 
+An algebra of your own (section 9) holds a standard one by a statement of its declaration:
+`subalgebra vga3d;` where its generators have the standard algebra's names (`e1, e2, e3`), and
+`subalgebra vga3d as [ex, ey, ez];` where they have others, listed in the standard algebra's
+order. The macro then writes the same inclusions into the declared kinds, by the same rule and
+after the same proofs, and refuses a statement whose generators are not this algebra's, have
+other inner products here, or are not orthogonal to its other generators. `gax` needs the
+standard algebra's feature.
+
+```rust
+# #[cfg(all(feature = "macros", feature = "vga3d"))] {
+use gax::{ApproxEq, vga3d};
+
+gax::algebra! {
+    algebra sphere "The algebra of the unit sphere, R(3,1).";
+    basis ex = 1, ey = 1, ez = 1, ew = -1;
+    subalgebra vga3d as [ex, ey, ez];
+    versor Vector = [ex, ey, ez, ew];
+    kind Bivector = [eyz, ezx, exy, exw, eyw, ezw];
+}
+
+let (v, w) = (vga3d::Vector::new(1.0, -2.0, 0.5), vga3d::Vector::new(0.0, 1.0, 3.0));
+let image: sphere::Vector = v.include(); // no `w`
+assert_eq!(image, sphere::Vector::new(1.0, -2.0, 0.5, 0.0));
+// The plane of two vectors of space is the plane of their images.
+let plane: sphere::Bivector = (v ^ w).include();
+assert!(plane.approx_eq(&(image ^ w.include::<sphere::Vector>()), 1e-15));
+# }
+```
+
 A Euclidean vector as a position is the inclusion followed by the dual, and has names of its
 own: `pga3d::Point::from_vector(v)` is the point of weight one at the tip of the `vga3d` vector `v` (the
 dual of `e0` plus `v`'s `OriginPlane`), `Point::along(v)` the direction along it, and back

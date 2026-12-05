@@ -26,6 +26,7 @@ pub mod schemes;
 pub mod slp;
 pub mod spec;
 pub mod split;
+pub mod standard;
 pub mod sym;
 pub mod symbolic;
 pub mod table;

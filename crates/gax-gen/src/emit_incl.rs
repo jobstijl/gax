@@ -1,5 +1,6 @@
 //! Inclusions between the standard algebras by generator names (numga's `from_subalgebra`,
-//! ADR-057), as `FromSubalgebra` impls.
+//! ADR-057), as `FromSubalgebra` impls; and of a standard algebra in one declared with
+//! `algebra!`, where its declaration says `subalgebra` ([`emit_subalgebra`]).
 //!
 //! An algebra contains another when every generator of the smaller one is among its own, by
 //! name, with the same inner products (`pga2d`'s `e0, e1, e2` are `pga3d`'s). A value of the
@@ -44,19 +45,84 @@ pub type KindImages = Vec<(String, bool, String)>;
 /// The inclusion of `src` in `tgt`, where every generator of `src` is one of `tgt`'s by name,
 /// with the same inner products with the others.
 pub fn inclusion<'a>(src: &'a AlgebraSpec, tgt: &'a AlgebraSpec) -> Option<Inclusion<'a>> {
-    let (sa, ta) = (&src.algebra, &tgt.algebra);
+    inclusion_as(src, tgt, src.algebra.basis_suffixes())
+}
+
+/// The inclusion of `src` in `tgt` with `src`'s generators named `generators` in `tgt` (their
+/// suffixes, in `src`'s order): by other names than their own for an algebra declared with
+/// `subalgebra .. as [..]`.
+pub fn inclusion_as<'a>(
+    src: &'a AlgebraSpec,
+    tgt: &'a AlgebraSpec,
+    generators: &[char],
+) -> Option<Inclusion<'a>> {
+    let index = generator_indices(&src.algebra, &tgt.algebra, generators).ok()?;
+    Some(Inclusion { src, tgt, index })
+}
+
+/// For each generator of `sa`, the index of the generator of `ta` that it is, given the
+/// suffixes it goes by there.
+///
+/// # Errors
+/// Where `ta` is not larger, a generator is not one of `ta`'s or is named twice, two of them
+/// have another inner product in `ta` than in `sa`, or one of them is not orthogonal to a
+/// generator of `ta` that `sa` has not; the message says which. The last holds between every
+/// pair of standard algebras; an inclusion needs it because an intrinsic value's image is its
+/// wedge with the other generators, which the laws of [`LAWS`] with an intrinsic operand take
+/// for a geometric product (`tests::held_generators_are_orthogonal_to_the_others`).
+pub fn generator_indices(
+    sa: &crate::algebra::Algebra,
+    ta: &crate::algebra::Algebra,
+    generators: &[char],
+) -> Result<Vec<usize>, String> {
     if sa.dim() >= ta.dim() {
-        return None;
+        return Err(format!(
+            "an algebra of {} generators does not hold one of {}",
+            ta.dim(),
+            sa.dim()
+        ));
+    }
+    if generators.len() != sa.dim() {
+        return Err(format!(
+            "{} generators are named, of {}",
+            generators.len(),
+            sa.dim()
+        ));
     }
     let names = ta.basis_suffixes();
-    let index: Vec<usize> = sa
-        .basis_suffixes()
-        .iter()
-        .map(|c| names.iter().position(|d| d == c))
-        .collect::<Option<_>>()?;
-    let keeps_metric = (0..sa.dim())
-        .all(|i| (0..sa.dim()).all(|j| sa.metric()[i][j] == ta.metric()[index[i]][index[j]]));
-    keeps_metric.then_some(Inclusion { src, tgt, index })
+    let mut index = Vec::with_capacity(generators.len());
+    for c in generators {
+        let i = names
+            .iter()
+            .position(|d| d == c)
+            .ok_or_else(|| format!("e{c} is not a generator of this algebra"))?;
+        if index.contains(&i) {
+            return Err(format!("e{c} is named twice"));
+        }
+        index.push(i);
+    }
+    let own = sa.basis_suffixes();
+    for i in 0..sa.dim() {
+        for j in i..sa.dim() {
+            let (here, there) = (sa.metric()[i][j], ta.metric()[index[i]][index[j]]);
+            if here != there {
+                return Err(format!(
+                    "e{} · e{} is {here} there and e{} · e{} is {there} here",
+                    own[i], own[j], generators[i], generators[j]
+                ));
+            }
+        }
+        for (k, other) in names.iter().enumerate() {
+            let product = ta.metric()[index[i]][k];
+            if !index.contains(&k) && product != 0 {
+                return Err(format!(
+                    "e{} · e{other} is {product}: a generator held from the smaller algebra must be orthogonal to the others",
+                    generators[i]
+                ));
+            }
+        }
+    }
+    Ok(index)
 }
 
 /// The products an inclusion keeps, `ι(a ∘ b) == ι(a) ∘ ι(b)`, by the operands' orientations
@@ -223,14 +289,12 @@ impl Inclusion<'_> {
     }
 }
 
-/// Emit the `FromSubalgebra` impls of one inclusion, gated on both algebras' features, after
-/// proving [`LAWS`], the sandwiches and the duals for every pair of source kinds.
-///
-/// Returns the code and, per source kind and orientation (`true` intrinsic), the target kind.
+/// Prove [`LAWS`], the sandwiches and the duals of an inclusion for every pair of source
+/// kinds, exactly.
 ///
 /// # Errors
 /// If a law fails (a bug in the derivation: the laws hold for every inclusion).
-pub fn emit_inclusion(inc: &Inclusion<'_>) -> Result<(String, KindImages), String> {
+pub fn prove(inc: &Inclusion<'_>) -> Result<(), String> {
     let (src, tgt) = (inc.src, inc.tgt);
     let (sm, tm) = (src.name.as_str(), tgt.name.as_str());
     for &(op, left, right) in LAWS {
@@ -266,11 +330,79 @@ pub fn emit_inclusion(inc: &Inclusion<'_>) -> Result<(String, KindImages), Strin
             x.name
         ));
     }
+    Ok(())
+}
+
+/// Emit the `FromSubalgebra` impls of one inclusion between standard algebras, gated on both
+/// algebras' features, after proving its laws ([`prove`]).
+///
+/// Returns the code and, per source kind and orientation (`true` intrinsic), the target kind.
+///
+/// # Errors
+/// If a law fails (a bug in the derivation: the laws hold for every inclusion).
+pub fn emit_inclusion(inc: &Inclusion<'_>) -> Result<(String, KindImages), String> {
+    prove(inc)?;
+    let (sm, tm) = (inc.src.name.as_str(), inc.tgt.name.as_str());
     let mut out = String::new();
     let _ = writeln!(
         out,
         "/// The inclusion of `{sm}` in `{tm}` by generator names.\n#[cfg(all(feature = \"{sm}\", feature = \"{tm}\"))]\nmod {sm}_in_{tm} {{\n    use crate::{{Coef, Slots, __private::SlotArr}};\n"
     );
+    let kinds = impls(
+        inc,
+        &mut out,
+        "crate",
+        &format!("crate::{sm}::oriented"),
+        &format!("crate::{tm}::oriented"),
+    );
+    out.push_str("}\n\n");
+    Ok((out, kinds))
+}
+
+/// Emit the `FromSubalgebra` impls of a `subalgebra` statement, for the module of an algebra
+/// declared with `algebra!`: from the kinds of the standard algebra, `gx::{name}::oriented`
+/// (the user's `gax` needs that algebra's feature), into the declared ones, after proving the
+/// inclusion's laws ([`prove`]) as for a pair of standard algebras.
+///
+/// # Errors
+/// If the statement names no inclusion (the parser checks that it does), or a law fails.
+pub fn emit_subalgebra(
+    tgt: &AlgebraSpec,
+    statement: &crate::spec::Subalgebra,
+) -> Result<String, String> {
+    let (sm, tm) = (statement.name.as_str(), tgt.name.as_str());
+    let src = crate::standard::spec(sm)
+        .ok_or_else(|| format!("`subalgebra {sm}`: not a standard algebra"))?;
+    let index = generator_indices(&src.algebra, &tgt.algebra, &statement.generators)
+        .map_err(|e| format!("`subalgebra {sm}`: {e}"))?;
+    let inc = Inclusion {
+        src: &src,
+        tgt,
+        index,
+    };
+    prove(&inc)?;
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
+        "/// The inclusion of `{sm}` in `{tm}` by generator names (`subalgebra {sm}`).\nmod {sm}_in_{tm} {{\n    use super::gx;\n    use super::gx::{{Coef, Slots, __private::SlotArr}};\n"
+    );
+    impls(
+        &inc,
+        &mut out,
+        "gx",
+        &format!("gx::{sm}::oriented"),
+        "super::oriented",
+    );
+    out.push_str("}\n");
+    Ok(out)
+}
+
+/// The impls of an inclusion, one per source kind and orientation with a target kind holding
+/// its image, written to `out` with the paths given: `core` of the `gax` crate, `sp` and `tp`
+/// of the modules holding the source's and the target's kinds. Returns, per source kind and
+/// orientation (`true` intrinsic), the target kind.
+fn impls(inc: &Inclusion<'_>, out: &mut String, core: &str, sp: &str, tp: &str) -> KindImages {
+    let (src, sm, tm) = (inc.src, inc.src.name.as_str(), inc.tgt.name.as_str());
     let mut kinds = Vec::new();
     for a in &src.kinds {
         for intrinsic in [false, true] {
@@ -294,14 +426,13 @@ pub fn emit_inclusion(inc: &Inclusion<'_>) -> Result<(String, KindImages), Strin
             };
             let _ = write!(
                 out,
-                "    impl<S: Slots, T: Coef> crate::FromSubalgebra<crate::{sm}::oriented::{an}<S, T, crate::{o}>> for crate::{tm}::oriented::{bn}<S, T, crate::{o}> {{\n        /// The inclusion of `{sm}` in `{tm}` by generator names: {what} (ADR-057).\n        #[inline(always)]\n        fn from_subalgebra(x: crate::{sm}::oriented::{an}<S, T, crate::{o}>) -> Self {{\n            let a = x.c.map(SlotArr::<S, T>);\n            crate::{tm}::oriented::{bn}::from_coeffs([{}])\n        }}\n    }}\n\n",
+                "    impl<S: Slots, T: Coef> {core}::FromSubalgebra<{sp}::{an}<S, T, {core}::{o}>> for {tp}::{bn}<S, T, {core}::{o}> {{\n        /// The inclusion of `{sm}` in `{tm}` by generator names: {what} (ADR-057).\n        #[inline(always)]\n        fn from_subalgebra(x: {sp}::{an}<S, T, {core}::{o}>) -> Self {{\n            let a = x.c.map(SlotArr::<S, T>);\n            {tp}::{bn}::from_coeffs([{}])\n        }}\n    }}\n\n",
                 exprs.join(", ")
             );
             kinds.push((an.clone(), intrinsic, bn.clone()));
         }
     }
-    out.push_str("}\n\n");
-    Ok((out, kinds))
+    kinds
 }
 
 /// The inclusions among `specs`: every ordered pair where one holds the other's generators.
@@ -476,6 +607,86 @@ mod tests {
         // x e20 + y e01 + w e12 to x e032 + y e013 + 0 e021 + w e123, signs included.
         assert_eq!(b.name, "Point");
         assert_eq!(reads, [Some((0, 1)), Some((1, 1)), None, Some((2, 1))]);
+    }
+
+    /// `subalgebra` in a declared algebra: the same rule with the generators as listed, the
+    /// impls from the standard algebra's kinds (in `gx`) into the module's own.
+    #[test]
+    fn a_declared_algebra_holds_a_standard_one() {
+        let r31 = AlgebraSpec::parse(
+            r#"algebra r31 "R(3,1)."; basis ex = 1, ey = 1, ez = 1, ew = -1;
+            subalgebra vga3d as [ex, ey, ez];
+            versor Vector = [ex, ey, ez, ew];
+            kind Bivector = [eyz, ezx, exy, exw, eyw, ezw];
+            kind Trivector = [eyzw, ezxw, exyw, exyz];
+            kind Pseudoscalar = [exyzw];
+            versor Even = [1, eyz, ezx, exy, exw, eyw, ezw, exyzw];"#,
+        )
+        .unwrap();
+        let vga3d = crate::standard::spec("vga3d").unwrap();
+        let inc = inclusion_as(&vga3d, &r31, &r31.subalgebras[0].generators).unwrap();
+        prove(&inc).unwrap();
+        let images: Vec<String> = vga3d
+            .kinds
+            .iter()
+            .map(|k| {
+                let image = |i| inc.kind_image(k, i).map_or("-", |(b, _)| b.name.as_str());
+                format!("{} {} {}", k.name, image(false), image(true))
+            })
+            .collect();
+        assert_eq!(
+            images,
+            [
+                "Scalar Scalar Vector",
+                "Vector Vector Bivector",
+                "Bivector Bivector Trivector",
+                "Pseudoscalar Trivector Pseudoscalar",
+                "Paravector Multivector Multivector",
+                "Rotor Even Multivector",
+                "Odd Multivector Even",
+                "Multivector Multivector Multivector",
+                "Horizontal Vector Bivector",
+                "Tilt Bivector Trivector",
+            ],
+            "per kind, its image extrinsic and intrinsic"
+        );
+        let vector = vga3d.kinds.iter().find(|k| k.name == "Vector").unwrap();
+        // A vector keeps its blades, x ex + y ey + z ez, and intrinsic its complement.
+        let (_, reads) = inc.kind_image(vector, false).unwrap();
+        assert_eq!(reads, [Some((0, 1)), Some((1, 1)), Some((2, 1)), None]);
+        let code = emit_subalgebra(&r31, &r31.subalgebras[0]).unwrap();
+        assert!(code.starts_with("/// The inclusion of `vga3d` in `r31`"));
+        assert!(code.contains(
+            "impl<S: Slots, T: Coef> gx::FromSubalgebra<gx::vga3d::oriented::Vector<S, T, gx::Extrinsic>> for super::oriented::Vector<S, T, gx::Extrinsic> {"
+        ));
+        assert!(!code.contains("crate::"));
+    }
+
+    /// Why a held generator must be orthogonal to the others: with `e1 · e3 = 1` in an algebra
+    /// holding `vga2d`'s `e1, e2`, the geometric product of an extrinsic value with an
+    /// intrinsic one is not kept (`ι(1) = e3` intrinsic, and `e1 e3 = e1 ∧ e3 + 1`), so the
+    /// rule refuses the pair before any proof runs.
+    #[test]
+    fn held_generators_are_orthogonal_to_the_others() {
+        let vga2d = spec("vga2d");
+        let skew = AlgebraSpec::parse(
+            r#"algebra skew "s"; basis e1 = 1, e2 = 1, e3 = 1; metric e1 e3 = 1;"#,
+        )
+        .unwrap();
+        let e = generator_indices(&vga2d.algebra, &skew.algebra, &['1', '2']).unwrap_err();
+        assert!(e.contains("e1 · e3 is 1"), "{e}");
+        assert!(inclusion(&vga2d, &skew).is_none());
+        let unchecked = Inclusion {
+            src: &vga2d,
+            tgt: &skew,
+            index: vec![0, 1],
+        };
+        let e = prove(&unchecked).unwrap_err();
+        assert!(e.contains("does not keep Gp"), "{e}");
+        // With the third generator orthogonal the same pair is an inclusion.
+        let flat =
+            AlgebraSpec::parse(r#"algebra flat "f"; basis e1 = 1, e2 = 1, e3 = 0;"#).unwrap();
+        prove(&inclusion(&vga2d, &flat).unwrap()).unwrap();
     }
 
     /// What is left out of [`LAWS`] fails in some pair of algebras, as laws.md says: the join of

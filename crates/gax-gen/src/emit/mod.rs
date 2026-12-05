@@ -373,7 +373,16 @@ pub fn try_emit(
         e.gpu_types(gate);
     }
     e.epilogue();
-    Ok((qualify(&e.out), e.stats))
+    let mut code = qualify(&e.out);
+    // `subalgebra vga3d;`: the inclusions of the standard algebras this one holds (ADR-057),
+    // in modules of their own that name the core items themselves.
+    for statement in &spec.subalgebras {
+        code.push_str(
+            &crate::emit_incl::emit_subalgebra(spec, statement)
+                .map_err(crate::algebra::AlgebraError)?,
+        );
+    }
+    Ok((code, e.stats))
 }
 
 /// Names of `gax-core` items that generated code refers to; a kind must not use them.

@@ -16,6 +16,10 @@
 //! * `kind` declares a typed subspace with its blade layout; `versor` does the same and also
 //!   generates the fused sandwich kernels with it as the versor.
 //! * `alias` declares a type alias for an existing kind.
+//! * `subalgebra vga3d;` names a standard algebra whose generators are among this one's, with
+//!   the same inner products; `subalgebra vga3d as [ex, ey, ez];` where they go by other names
+//!   here, listed in the standard algebra's order. Its values then include into this
+//!   algebra's kinds (`FromSubalgebra`, ADR-057; `crate::emit_incl`).
 //!
 //! The format is designed to survive Rust tokenization, so the proc macro can pass its input
 //! through `TokenStream::to_string()`.
@@ -77,6 +81,17 @@ impl Alias {
     }
 }
 
+/// A standard algebra this one holds, declared by `subalgebra` (ADR-057 for a declared algebra):
+/// its values include into this algebra's kinds by generator names (`gax::FromSubalgebra`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Subalgebra {
+    /// The standard algebra's module name (`vga3d`).
+    pub name: String,
+    /// For each of its generators, in its own order, the suffix of this algebra's generator
+    /// that it is: its own name, or the one given by `as [..]`.
+    pub generators: Vec<char>,
+}
+
 /// The name of the orientation type of `intrinsic` (or extrinsic) values: `Intrinsic` or
 /// `Extrinsic` (ADR-051).
 pub fn orientation_name(intrinsic: bool) -> &'static str {
@@ -108,6 +123,8 @@ pub struct AlgebraSpec {
     /// `adjoint kernels;`: a product or a sandwich called on tape values is one entry of the
     /// tape, with a generated adjoint (ADR-070, an experiment).
     pub adjoint_kernels: bool,
+    /// `subalgebra vga3d;`: the standard algebras whose values include into this one's kinds.
+    pub subalgebras: Vec<Subalgebra>,
 }
 
 /// Which coefficient types take a scheme of fewer multiplications, for the products of an
@@ -315,6 +332,7 @@ impl AlgebraSpec {
         let mut matrix_products = MatrixProducts::Off;
         let mut schemes = Schemes::Off;
         let mut adjoint_kernels = false;
+        let mut raw_subalgebras: Vec<(String, Option<Vec<char>>)> = Vec::new();
         while let Some(tok) = p.next() {
             let Tok::Ident(word) = tok else {
                 return Err(AlgebraError(format!(
@@ -474,6 +492,34 @@ impl AlgebraSpec {
                     p.expect_punct(';')?;
                     adjoint_kernels = true;
                 }
+                // `subalgebra vga3d;`, `subalgebra vga3d as [ex, ey, ez];`: a standard algebra
+                // whose generators are among this one's, by name or as listed (ADR-057).
+                "subalgebra" => {
+                    let name = p.ident()?;
+                    let mut generators = None;
+                    if p.eat_ident("as") {
+                        p.expect_punct('[')?;
+                        let mut list = Vec::new();
+                        loop {
+                            list.push(basis_suffix(&p.ident()?)?);
+                            match p.next() {
+                                Some(Tok::Punct(',')) => {}
+                                Some(Tok::Punct(']')) => break,
+                                other => {
+                                    return Err(AlgebraError(format!(
+                                        "expected `,` or `]`, found {other:?}"
+                                    )));
+                                }
+                            }
+                        }
+                        generators = Some(list);
+                    }
+                    p.expect_punct(';')?;
+                    if raw_subalgebras.iter().any(|(n, _)| *n == name) {
+                        return Err(AlgebraError(format!("duplicate `subalgebra {name}`")));
+                    }
+                    raw_subalgebras.push((name, generators));
+                }
                 other => return Err(AlgebraError(format!("unknown declaration `{other}`"))),
             }
         }
@@ -606,6 +652,10 @@ impl AlgebraSpec {
                 return Err(AlgebraError(format!("alias {a} clashes with a kind")));
             }
         }
+        let subalgebras = raw_subalgebras
+            .into_iter()
+            .map(|(name, generators)| subalgebra(&algebra, name, generators))
+            .collect::<Result<_, _>>()?;
         Ok(AlgebraSpec {
             name,
             doc,
@@ -616,6 +666,7 @@ impl AlgebraSpec {
             matrix_products,
             schemes,
             adjoint_kernels,
+            subalgebras,
         })
     }
 
@@ -679,6 +730,35 @@ impl AlgebraSpec {
     }
 }
 
+/// A `subalgebra` statement checked against the algebra that declares it: the standard
+/// algebra exists, is smaller, and each of its generators is one of this algebra's (by its own
+/// name, or as listed), with the same inner products.
+fn subalgebra(
+    algebra: &Algebra,
+    name: String,
+    generators: Option<Vec<char>>,
+) -> Result<Subalgebra, AlgebraError> {
+    let Some(standard) = crate::standard::spec(&name) else {
+        let known: Vec<&str> = crate::standard::names().collect();
+        return Err(AlgebraError(format!(
+            "`subalgebra {name}`: not a standard algebra ({})",
+            known.join(", ")
+        )));
+    };
+    let own = standard.algebra.basis_suffixes();
+    let generators = generators.unwrap_or_else(|| own.to_vec());
+    if generators.len() != own.len() {
+        return Err(AlgebraError(format!(
+            "`subalgebra {name}`: {name} has {} generators, {} are listed",
+            own.len(),
+            generators.len()
+        )));
+    }
+    crate::emit_incl::generator_indices(&standard.algebra, algebra, &generators)
+        .map_err(|e| AlgebraError(format!("`subalgebra {name}`: {e}")))?;
+    Ok(Subalgebra { name, generators })
+}
+
 fn basis_suffix(name: &str) -> Result<char, AlgebraError> {
     let mut chars = name.chars();
     match (chars.next(), chars.next(), chars.next()) {
@@ -736,6 +816,65 @@ mod tests {
         assert!(parse("adjoint kernels;").expect("parse").adjoint_kernels);
         assert!(parse("adjoint;").is_err());
         assert!(parse("adjoint products;").is_err());
+    }
+
+    /// `subalgebra`: a standard algebra whose generators are among this one's, by their own
+    /// names or as listed, with the same inner products.
+    #[test]
+    fn subalgebra_statements() {
+        let parse = |basis: &str, opt: &str| {
+            AlgebraSpec::parse(&format!(r#"algebra a "a"; basis {basis}; {opt}"#))
+        };
+        let r4 = "e1 = 1, e2 = 1, e3 = 1, e4 = 1";
+        let r31 = "ex = 1, ey = 1, ez = 1, ew = -1";
+        assert!(parse(r4, "").expect("parse").subalgebras.is_empty());
+        // By name: each generator of vga3d is one of this algebra's.
+        assert_eq!(
+            parse(r4, "subalgebra vga3d;").expect("parse").subalgebras,
+            [Subalgebra {
+                name: "vga3d".into(),
+                generators: vec!['1', '2', '3'],
+            }]
+        );
+        // As listed, in the standard algebra's order; several statements.
+        let both = parse(
+            r31,
+            "subalgebra vga3d as [ex, ey, ez]; subalgebra vga2d as [ez, ex];",
+        )
+        .expect("parse");
+        assert_eq!(both.subalgebras[0].generators, ['x', 'y', 'z']);
+        assert_eq!(both.subalgebras[1].generators, ['z', 'x']);
+        // What is not an inclusion says why.
+        let fails = |basis: &str, opt: &str, why: &str| {
+            let e = parse(basis, opt).expect_err(opt).to_string();
+            assert!(e.contains(why), "{opt}: {e}");
+        };
+        fails(r4, "subalgebra r3;", "not a standard algebra");
+        fails(r31, "subalgebra vga3d;", "e1 is not a generator");
+        fails(r31, "subalgebra vga3d as [ex, ey];", "2 are listed");
+        fails(
+            r31,
+            "subalgebra vga3d as [ex, ey, ex];",
+            "ex is named twice",
+        );
+        fails(
+            r31,
+            "subalgebra vga3d as [ex, ey, ew];",
+            "e3 · e3 is 1 there",
+        );
+        fails(
+            "e1 = 1, e2 = 1, e3 = 1",
+            "subalgebra vga3d;",
+            "does not hold",
+        );
+        fails(r4, "subalgebra vga3d; subalgebra vga3d;", "duplicate");
+        fails(
+            "e1 = 1, e2 = 1, e3 = 1, e4 = 1; metric e2 e4 = 1",
+            "subalgebra vga3d;",
+            "e2 · e4 is 1",
+        );
+        fails(r4, "subalgebra vga3d as [e1, e2, e3;", "expected");
+        fails(r4, "subalgebra vga3d as e1;", "expected");
     }
 
     /// A `part` is never chosen as a result type, even where it is the smallest kind that fits.
