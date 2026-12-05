@@ -15,7 +15,7 @@
 use gax::field::{Field, SparseMap};
 use gax::mesh::Topology;
 
-use crate::simplicial::icosphere;
+use gax_numga_examples::shapes;
 
 /// numga's core, instantiated for an algebra whose points are its grade-2 antivectors: its
 /// readings of one triangle.
@@ -239,7 +239,9 @@ pub fn diffusion(
 
 // The scenes.
 
-/// The icosphere's subdivisions.
+/// The subdivisions of the sphere: numga's `shapes.sphere` at its head (`6e6dbaa4`), vertex
+/// for vertex, which is the sphere of `35797de` turned a quarter about `z`, in another order.
+/// The edge of the vertex that moves runs along `y` on this one.
 pub const LEVELS: usize = 1;
 /// The lattices of the quadrature and of the display on each face.
 pub const QUADRATURE_DIVISIONS: usize = 5;
@@ -362,7 +364,7 @@ pub struct SphereScene {
 
 impl SphereScene {
     pub fn new() -> Self {
-        let (mesh, vectors) = icosphere(LEVELS);
+        let (mesh, vectors) = shapes::sphere(LEVELS);
         let vertices = vectors.map(|v| v.hodge());
         let quadrature = quadrature(&mesh, &vertices, QUADRATURE_DIVISIONS);
         let (_, weights) = triangle_grid(DISPLAY_DIVISIONS);

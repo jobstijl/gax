@@ -17,6 +17,8 @@
 //! stiffness. Each frame lifts one vertex along its ray and solves the same problem again,
 //! under the rational interpolation that the new weights choose. The solution stays the height,
 //! the sphere's first eigenfunction, to the mesh's resolution; only the interpolation moves.
+//! The sphere is the one of numga's head (`shapes::sphere`, `6e6dbaa4`), vertex for vertex, and
+//! the tests compare the potentials with numga's.
 //!
 //! Left, the lifted vertices in space, their rays from the sphere, the mesh between them and its
 //! dual, the faces' sections as points on the sphere joined by great-circle arcs; middle, the

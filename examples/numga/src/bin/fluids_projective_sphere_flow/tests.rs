@@ -1,10 +1,14 @@
 //! numga's tests of the projective readings, in both signatures, and of diffusion on the fixed
-//! sphere under unequal vertex weights, with the scenario's checks of the affine slice.
+//! sphere under unequal vertex weights, with the scenario's checks of the affine slice. The
+//! sphere is numga's at `6e6dbaa4`, vertex for vertex, so the potentials of the test's lifts of
+//! "vertex 0" and of the animation's moving vertex are compared with numga's entry by entry
+//! (`fixtures/numga_projective_sphere_flow.txt`).
 
 use super::flow::*;
 use gax::ApproxEq;
 use gax::field::Field;
 use gax::mesh::corners as local_corners;
+use gax_numga_examples::fixture::Fixture;
 use gax_numga_examples::testing::larger;
 
 /// numga's parametrized test of the readings and the quotient's derivative, for one algebra:
@@ -71,13 +75,33 @@ fn apart(a: &Field<sphere::Scalar>, b: &Field<sphere::Scalar>) -> f64 {
         .fold(0.0, larger)
 }
 
+/// numga's potentials on this sphere, written by
+/// `docs/research/experiments/numga_projective_sphere_flow.py`.
+fn oracle() -> Fixture {
+    Fixture::parse(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/numga_projective_sphere_flow.txt"
+    )))
+}
+
+/// The largest difference of a potential from numga's of the key, vertex by vertex.
+fn off_numga(potential: &Field<sphere::Scalar>, oracle: &Fixture, key: &str) -> f64 {
+    let theirs: Field<sphere::Scalar> = (oracle.numbers(key).iter())
+        .map(|&p| sphere::Scalar::new(p))
+        .collect();
+    assert_eq!(theirs.len(), potential.len());
+    apart(potential, &theirs)
+}
+
 #[test]
 fn fixed_sphere_diffusion_with_unequal_vertex_scales() {
+    let oracle = oracle();
     let scene = SphereScene::new();
     let (mesh, vertices, q) = (&scene.mesh, &scene.vertices, &scene.quadrature);
     let reference = diffusion(mesh, vertices, q, isotropic()).potential;
     let common = diffusion(mesh, &vertices.map(|v| v * 3.2), q, isotropic()).potential;
     assert!(apart(&common, &reference) < 1e-11);
+    assert!(off_numga(&reference, &oracle, "reference") < 1e-12);
 
     let up = sphere::Plane::new(0.0, 0.0, 1.0);
     let height = vertices.map(|v| up & v);
@@ -87,9 +111,11 @@ fn fixed_sphere_diffusion_with_unequal_vertex_scales() {
         });
         let potential = diffusion(mesh, &lifted, q, isotropic()).potential;
         // The height is the known physical solution, an eigenfunction of the sphere's
-        // Laplacian, to this coarse resolution.
+        // Laplacian, to this coarse resolution. Vertex 0 is numga's, at height 0.851 (on the
+        // sphere of `35797de` it lay on the equator), and so are the numbers.
         assert!(apart(&potential, &height) < 0.08);
         assert!(apart(&potential, &reference) > 1e-3);
+        assert!(off_numga(&potential, &oracle, &format!("radius_{radius}")) < 1e-12);
     }
     let still = Quadrature {
         samples: q.samples.clone(),
@@ -146,8 +172,17 @@ fn the_frames_keep_the_physical_quadrature_and_move_one_vertex() {
         .map(|m| m.s())
         .sum();
     assert!((area - 4.0 * core::f64::consts::PI).abs() < 0.05, "{area}");
+    // The vertex that moves is numga's, and at its farthest so is the potential.
+    let oracle = oracle();
+    assert_eq!(scene.chosen as f64, oracle.numbers("moving_vertex")[0]);
+    let farthest = scene.scales(core::f64::consts::FRAC_PI_2);
+    let lifted = Field::from_fn(scene.vertices.len(), |v| {
+        scene.vertices.site(v) * farthest[v]
+    });
+    let potential = diffusion(&scene.mesh, &lifted, &scene.quadrature, isotropic()).potential;
+    assert!(off_numga(&potential, &oracle, "swung") < 1e-12);
     let rest = scene.frame(&scene.scales(0.0));
-    let swung = scene.frame(&scene.scales(core::f64::consts::FRAC_PI_2));
+    let swung = scene.frame(&farthest);
     let [x, _, _] = coordinates(swung.lifted.site(scene.chosen));
     let [x0, _, _] = coordinates(scene.vertices.site(scene.chosen));
     let radius = LOG_RADIUS_AMPLITUDE.exp();
