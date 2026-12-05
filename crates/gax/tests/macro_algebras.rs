@@ -126,6 +126,37 @@ fn csta_exp_by_scaling_and_squaring() {
 }
 
 gax::algebra! {
+    algebra boosts "Spacetime's bivectors and one boost plane, with no kind of grades 0, 2 and 4.";
+    basis e1 = 1, e2 = 1, e3 = 1, e4 = -1;
+    no Multivector;
+    kind Scalar = [1];
+    kind Bivector = [e23, e31, e12, e14, e24, e34];
+    versor Boost = [1, e14];
+}
+
+/// A versor's sandwich is typed by what it computes, not by what the product tables allow:
+/// `(v x) ~v` of a boost and a bivector has a table entry on `e1234`, which cancels, and this
+/// algebra declares no kind that could hold it. The sandwich lands in the bivectors, for a
+/// boost that is not unit too (degree two in the boost).
+#[test]
+fn a_sandwich_lands_in_the_kind_it_computes() {
+    use boosts::{Bivector, Boost};
+    let x = Bivector::<(), f64>::new(0.0, 0.0, 1.0, 0.0, 0.0, 0.0);
+    // (2 + e14) e12 (2 − e14) = 5 e12 + 4 e24.
+    let boost = Boost::new(2.0, 1.0);
+    assert_eq!(boost >> x, Bivector::new(0.0, 0.0, 5.0, 0.0, 4.0, 0.0));
+    // The unit boost of the same plane: the same over `boost ~boost = 3`.
+    let unit = boost.unit() >> x;
+    assert!(unit.approx_eq(
+        &Bivector::new(0.0, 0.0, 5.0 / 3.0, 0.0, 4.0 / 3.0, 0.0),
+        1e-15
+    ));
+    // Its own plane stays.
+    let plane = Bivector::<(), f64>::new(0.0, 0.0, 0.0, 1.0, 0.0, 0.0);
+    assert_eq!(boost >> plane, plane * 3.0);
+}
+
+gax::algebra! {
     algebra pga4d "Plane-based PGA of 4D Euclidean space, R(4,0,1).";
     basis e0 = 0, e1 = 1, e2 = 1, e3 = 1, e4 = 1;
     kind Hyperplane = [e1, e2, e3, e4, e0];

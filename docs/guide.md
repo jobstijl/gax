@@ -723,7 +723,9 @@ gax::algebra! {
   sets an off-diagonal entry, for null bases. `basis;` with no vectors declares Cl(0,0), the
   real numbers.
 * **Kinds.** A `kind` lists its blades in the order and orientation you want (`e31` is `−e13`).
-  `versor` also generates fused sandwiches with that kind as the versor. A `part` is a kind
+  `versor` also generates fused sandwiches with that kind as the versor, onto every kind in
+  which the sandwich lands: what it computes decides, so a blade that the product tables
+  allow and that cancels needs no kind to hold it. A `part` is a kind
   that the operations of the other kinds never take as their result type, so declaring one
   changes no existing type (PGA2D's translators log to a `Point`, though their support also
   fits the `Direction` part). The operations of parts do land in a part where they close: a

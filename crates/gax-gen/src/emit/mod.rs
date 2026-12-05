@@ -250,11 +250,18 @@ pub fn try_emit(
                         )
                     },
                     || {
-                        let out = sandwich_out(spec, v, x, unit)?;
-                        if out.layout.len() * x.layout.len() > MAP_MAX {
+                        // The size of the map, from the tables alone. Where no kind holds
+                        // every blade the tables allow, the symbolic path may still find one:
+                        // the blades outside the passenger's grades cancel for a kind whose
+                        // elements are all versors (a boost `[1, ext]` on the bivectors of an
+                        // algebra that declares no kind of grades 0, 2 and 4).
+                        let out = sandwich_out(spec, v, x, unit);
+                        let entries = out.as_ref().map_or(x.layout.len(), |out| out.layout.len())
+                            * x.layout.len();
+                        if entries > MAP_MAX {
                             None
                         } else if v.layout.len() > FUSED_MAX {
-                            sandwich_plain(spec, v, x, unit)
+                            out.and_then(|_| sandwich_plain(spec, v, x, unit))
                         } else {
                             sandwich_math(spec, v, x, unit, cfg.bounds)
                         }

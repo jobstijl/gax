@@ -4561,6 +4561,28 @@ order of the simplices it derives are unchanged.*
   is not unit-edged: `product` sorts the base's edges, so the seam's diagonals have length
   `√3`; the port's shape matches the oracle and says so.
 
+## ADR-078: A sandwich is typed by what it computes
+*Status: built (Phase 16, WP3; found by a port). It amends ADR-034: no standard algebra's
+generated code changes.*
+
+* **The problem.** The generator asked, before deriving a sandwich `v >> x`, for a declared
+  kind that holds every blade the product tables allow in `(v x) ~v`, and gave no sandwich
+  where there was none. The symbolic derivation that follows finds the kind the sandwich
+  really lands in, with the blades that cancel gone. The standard algebras always have a
+  kind for the tables' support (an even kind, a multivector); an algebra declared for a port
+  often has not. The thermodynamics ports' five-dimensional spacetime declares bivectors and
+  a boost `[1, ext]` and no kind of grades 0, 2 and 4: the boost had `>>` as a `Unit` only
+  (there the passenger's grades are assumed, ADR-020), and the port boosted by a commutator
+  series.
+* **Decision.** For a versor within the size of the fused sandwiches the symbolic path
+  decides: the tables give only the bound on the map's size. A kind whose elements are all
+  versors gets its sandwich onto every kind it preserves; a kind with elements that are not
+  still gets none where the result leaves the declared kinds. The plain sandwiches of large
+  versors (from 7D on) keep the tables' kind, as they have no symbolic result to read.
+* **Checked.** `gax-regen --check` passes unchanged. A test declares a spacetime with
+  bivectors and one boost plane and no further kind (`tests/macro_algebras.rs`): it did not
+  compile before, and `(2 + e14) e12 (2 − e14) = 5 e12 + 4 e24` exactly.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
