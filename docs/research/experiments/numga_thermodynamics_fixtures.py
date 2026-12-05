@@ -68,14 +68,14 @@ def rubber_band() -> None:
     n_settling, n_strides = 5, 2
     topology, in_weight, states = scenarios.engine_and_pull(n_settling)
     print(f"faces {len(topology.elements[2])}")
-    for face in topology.elements[2]:
-        print(" ".join(str(int(v)) for v in face))
+    for face, weight in zip(topology.elements[2], in_weight):
+        print(" ".join(str(int(v)) for v in face), int(weight))
     readers = (mv.x, mv.y, mv.s)
     for frame, runs in zip(range(n_strides + 1), states):
         for name, (points, temperatures, _) in zip(("lamp", "hand"), runs):
-            print(f"{name} {frame} {points.shape[0] if points.shape else len(np.asarray(temperatures.kernel))}")
             columns = [np.asarray((reader & points).kernel).ravel() for reader in readers]
             columns.append(np.asarray(temperatures.kernel).ravel())
+            print(f"{name}{frame} {len(columns[0])}")
             for values in zip(*columns):
                 print(row(*values))
 
