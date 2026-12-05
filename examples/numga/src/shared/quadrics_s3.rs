@@ -18,6 +18,7 @@
 gax::algebra! {
     algebra cl4 "The algebra of the 3-sphere, R(4,0,0), in numga's blade orientations for S³.";
     basis e1 = 1, e2 = 1, e3 = 1, e4 = 1;
+    subalgebra vga3d;
     kind Scalar = [1];
     versor Vector = [e1, e2, e3, e4];
     kind Bivector = [e23, e31, e12, e14, e24, e34];
@@ -75,23 +76,22 @@ pub type Tangent = gax::vga3d::Vector;
 /// A plane of turning at the origin: a bivector of the tangent space.
 pub type TangentPlane = gax::vga3d::Bivector;
 
-/// The point a quarter turn from the origin in the direction `d`.
+/// The point a quarter turn from the origin in the direction `d`: the pole of `d`'s plane,
+/// its dual.
 pub fn direction(d: Tangent) -> Point {
-    let [x, y, z] = d.c;
-    Trivector::new(x, y, z, 0.0).normalized()
+    Vector::from_subalgebra(d).dual().normalized()
 }
 
-/// The rate `a xw + b yw + c zw` of `v = a e1 + b e2 + c e3`: a motion of the origin along `v`.
+/// The rate `a xw + b yw + c zw` of `v = a e1 + b e2 + c e3`: a motion of the origin along `v`,
+/// in the plane of `v` and `w`.
 pub fn along(v: Tangent) -> Rate {
-    let [a, b, c] = v.c;
-    Bivector::new(0.0, 0.0, 0.0, a, b, c)
+    Vector::from_subalgebra(v) ^ w()
 }
 
 /// The rate `a yz + b zx + c xy` of `b = a e23 + b e31 + c e12`: a turn about the origin in
-/// that plane.
+/// that plane, which the algebra holds as it is.
 pub fn turning(b: TangentPlane) -> Rate {
-    let [a, b, c] = b.c;
-    Bivector::new(a, b, c, 0.0, 0.0, 0.0)
+    b.include()
 }
 
 /// `exp(rate / 2)`: the rotor that moves by `rate` (a rotation by its angle).
@@ -312,6 +312,19 @@ mod tests {
         );
         // The great circle joining two unit points has the sine of their arc as its norm.
         assert!(((origin() & moved).norm() - 0.6f64.sin()).abs() < 1e-14);
+    }
+
+    /// The tangent space at the origin enters by the algebra's inclusion of `vga3d`, and lands
+    /// on numga's blades: a direction on `yzw, zxw, xyw`, a motion along it on `xw, yw, zw`, a
+    /// turn on `yz, zx, xy`.
+    #[test]
+    fn the_tangent_space_lands_on_numga_s_blades() {
+        use gax::ApproxEq;
+        let d = Tangent::new(0.6, 0.0, -0.8);
+        assert!(direction(d).approx_eq(&Trivector::new(0.6, 0.0, -0.8, 0.0), 1e-15));
+        assert_eq!(along(d), Bivector::new(0.0, 0.0, 0.0, 0.6, 0.0, -0.8));
+        let plane = TangentPlane::new(1.0, -2.0, 3.0);
+        assert_eq!(turning(plane), Bivector::new(1.0, -2.0, 3.0, 0.0, 0.0, 0.0));
     }
 
     /// Depths from the screen conic reconstruct points on the ellipsoid; misses are NaN.

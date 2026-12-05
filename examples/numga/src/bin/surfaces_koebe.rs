@@ -31,6 +31,7 @@ use gax_numga_examples::shared::surfaces_hull;
 gax::algebra! {
     algebra sphere "The algebra of the unit sphere, R(3,1): `x`, `y` and `z` square to one, `w` to minus one.";
     basis ex = 1, ey = 1, ez = 1, ew = -1;
+    subalgebra vga3d as [ex, ey, ez];
     kind Scalar = [1];
     versor Vector = [ex, ey, ez, ew];
     kind Bivector = [eyz, ezx, exy, exw, eyw, ezw];
@@ -73,12 +74,9 @@ mod koebe {
     /// The unit timelike `w`, the centre of the sphere.
     pub const W: Circle = Vector::new(0.0, 0.0, 0.0, 1.0);
 
-    /// A direction of space as a vector of the algebra.
-    pub fn lifted(d: Vector3) -> Circle {
-        Vector::new(d.e1(), d.e2(), d.e3(), 0.0)
-    }
-
     /// The spatial part of a point at unit weight along `w`: where it lies in space.
+    // FINDING: an algebra that holds `vga3d` by `subalgebra` gets the inclusion and no way
+    // back (the standard `sta` has `spatial_vector`), so the blades are read by name here.
     pub fn spatial<O: Orientation>(c: oriented::Vector<(), f64, O>) -> Vector3 {
         Vector3::new(c.ex(), c.ey(), c.ez()) * (1.0 / c.ew())
     }
@@ -87,7 +85,7 @@ mod koebe {
     /// cosine along the direction, `direction + cos(radius) w`, scaled to square to one.
     pub fn cap(direction: Vector3, radius: f64) -> Circle {
         let turn = phasor(radius);
-        (lifted(direction) + W * turn.e20()) * (1.0 / turn.e01())
+        (Circle::from_subalgebra(direction) + W * turn.e20()) * (1.0 / turn.e01())
     }
 
     /// The null vector of the point where the circles at the ends of each edge touch: their
@@ -122,7 +120,7 @@ mod koebe {
     /// The boost along a spatial unit direction by a rapidity: points of the sphere crowd
     /// towards the direction, circles there shrink and circles opposite grow.
     pub fn boost(direction: Vector3, rapidity: f64) -> Boost {
-        ((lifted(direction) ^ W) * (rapidity / 2.0))
+        ((Circle::from_subalgebra(direction) ^ W) * (rapidity / 2.0))
             .exp()
             .into_inner()
     }
@@ -184,7 +182,7 @@ mod koebe {
     /// vector, least where the points balance about `x̂`. Generic over the coefficients, for
     /// gax's derivatives.
     fn imbalance<T: gax::Real>(points: &[Circle], s: vga3d::Vector<(), T>) -> T {
-        let x = Vector::new(s.e1(), s.e2(), s.e3(), T::one());
+        let x = Vector::from_subalgebra(s) + W.map_coefs(T::from_f64);
         let pairings = points
             .iter()
             .map(|&p| (-(x | p.map_coefs(T::from_f64)).s()).ln());
@@ -218,7 +216,7 @@ mod koebe {
                 break;
             }
         }
-        Vector::new(s.e1(), s.e2(), s.e3(), 1.0).normalized()
+        (Circle::from_subalgebra(s) + W).normalized()
     }
 }
 
