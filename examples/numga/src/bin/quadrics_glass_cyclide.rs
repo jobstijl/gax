@@ -551,6 +551,10 @@ mod tests {
                 let q = inversion >> *p;
                 let form = (q & surface.of(q)).s() / (horizon() & q).s().powi(2);
                 assert!(form.abs() < ROUND_OFF, "{form}");
+                // A step of 0.01 along the outward direction leaves the cyclide (numga
+                // `6e6dbaa4`'s check in `main()`).
+                let beyond = translator(outward(surface.of(q), q) * 0.01) >> q;
+                assert!((beyond & surface.of(beyond)).s() > 0.0);
             }
         }
         // The core circle of the tube is inside the torus, and stays inside the cyclide.
