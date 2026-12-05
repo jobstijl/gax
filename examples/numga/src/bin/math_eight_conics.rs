@@ -15,7 +15,12 @@
 //!
 //! The animation sweeps the three couplings round a loop, a third of a turn apart: left the
 //! eighth conic (orange) with its three neighbours, each with their common contact line and their
-//! two points of contact, and the other four conics faint; right the cube of corners and edges.
+//! two points of contact, and the other four conics faint; right, above, numga's pair in double
+//! contact, a circle and the circle plus a line's dyad, and below it the cube of corners and
+//! edges.
+//!
+//! The tests are numga's at `6e6dbaa4`, with the pair in double contact that revision added,
+//! at every frame of the loop and at the bound of `35797de` where numga's is now looser.
 
 use gax::pga2d::{Line, Motor, Point};
 use gax_numga_examples::{
@@ -33,8 +38,8 @@ mod conics {
     pub type Conic = Line<(Point,)>;
 
     /// The three faces opposite the first neighbours use the other two contact lines.
-    pub const FORWARD: [usize; 3] = [1, 2, 0];
-    pub const BACKWARD: [usize; 3] = [2, 0, 1];
+    pub const FIRST_AXES: [usize; 3] = [1, 2, 0];
+    pub const SECOND_AXES: [usize; 3] = [2, 0, 1];
     /// The cube's edges between corners labelled in binary: each changes one of three choices.
     pub const EDGES: [[usize; 2]; 12] = [
         [0, 1],
@@ -85,22 +90,25 @@ mod conics {
             let c = couplings;
             let double = contact.map(dyad);
             let neighbours = double.map(|d| base + d);
-            let left = FORWARD.map(|k| contact[k]);
-            let right = BACKWARD.map(|k| contact[k]);
+            let left = FIRST_AXES.map(|k| contact[k]);
+            let right = SECOND_AXES.map(|k| contact[k]);
             let face_scales = c.map(|x| 1.0 - x * x);
 
             // Each face conic shares one contact line with each of two neighbours.
             let faces: [Conic; 3] = core::array::from_fn(|k| {
                 let cross =
                     left[k] * (right[k] & Point::slot()) + right[k] * (left[k] & Point::slot());
-                base.gp(face_scales[k]) + double[FORWARD[k]] + double[BACKWARD[k]] + cross.gp(c[k])
+                base.gp(face_scales[k])
+                    + double[FIRST_AXES[k]]
+                    + double[SECOND_AXES[k]]
+                    + cross.gp(c[k])
             });
 
             // The three closing contact lines determine the same eighth conic independently.
             let closing_scale =
                 1.0 - c.iter().map(|x| x * x).sum::<f64>() - 2.0 * c[0] * c[1] * c[2];
             let closing: [Line; 3] = core::array::from_fn(|k| {
-                let (f, b) = (c[FORWARD[k]], c[BACKWARD[k]]);
+                let (f, b) = (c[FIRST_AXES[k]], c[SECOND_AXES[k]]);
                 contact[k].gp(face_scales[k]) + left[k].gp(b + c[k] * f) + right[k].gp(f + c[k] * b)
             });
             let completions: [Conic; 3] = core::array::from_fn(|k| {
@@ -147,15 +155,45 @@ mod conics {
         }
     }
 
-    /// The unit circle about the origin: the inverse of its dual, the map from lines to points
-    /// `Σ s (l & s) - o (l & o)` over the axes' directions `s` and the origin `o`.
+    /// The conic about `centre` with these semi-axes, directions from the centre: the inverse of
+    /// its dual, the map from lines to points `Σ s (l & s) - c (l & c)` (numga's `ellipsoid`).
+    pub fn ellipsoid(centre: Point, semi_axes: [Point; 2]) -> Conic {
+        let dual: Point<(Line,)> = semi_axes.iter().fold(Point::<(Line,)>::zero(), |sum, s| {
+            sum + *s * (Line::slot() & *s)
+        }) - centre * (Line::slot() & centre);
+        dual.inverse()
+    }
+
+    /// The unit circle about the origin.
     pub fn circle() -> Conic {
         let axes = [Point::direction(1.0, 0.0), Point::direction(0.0, 1.0)];
-        let origin = Point::origin();
-        let dual: Point<(Line,)> = axes.iter().fold(Point::<(Line,)>::zero(), |sum, s| {
-            sum + *s * (Line::slot() & *s)
-        }) - origin * (Line::slot() & origin);
-        dual.inverse()
+        ellipsoid(Point::origin(), axes)
+    }
+
+    /// Two conics in double contact: the second is the first plus a weighted dyad of `line`,
+    /// and `contacts` are the two points where the line crosses both.
+    pub struct DoubleContact {
+        pub base: Conic,
+        pub second: Conic,
+        #[cfg_attr(not(test), allow(dead_code))] // the drawing takes it through the contacts
+        pub line: Line,
+        pub contacts: [Point; 2],
+    }
+
+    /// numga's pair in double contact: the unit circle, and the circle plus `2.5` times the
+    /// dyad of the line `x = 0.5` of weight `0.7`.
+    pub fn double_contact_pair() -> DoubleContact {
+        const STRENGTH: f64 = 2.5;
+        const PAIR_OFFSET: f64 = 0.5;
+        const PAIR_WEIGHT: f64 = 0.7;
+        let base = circle();
+        let line = Line::with_normal(Point::direction(1.0, 0.0), PAIR_OFFSET).gp(PAIR_WEIGHT);
+        DoubleContact {
+            base,
+            second: base + dyad(line).gp(STRENGTH),
+            line,
+            contacts: intersections(base, line),
+        }
     }
 
     /// The three contact lines of the base circle's neighbours: normals a third of a turn apart,
@@ -233,6 +271,41 @@ fn framing() -> (Point2, f32) {
     (low.lerp(high, 0.5), 0.5 * span.e20().max(span.e01()) * 1.12)
 }
 
+/// The line through two points of contact, dashed across the panel.
+fn contact_line(c: &mut Canvas, ax: &Axes, [a, b]: [Point; 2], l: Light) {
+    let far = (a & b).normalized().direction().gp(10.0);
+    ax.clip(c);
+    ax.dashed(c, &[a - far, b + far], 1.0, 5.0, l.faded(0.6));
+    c.unclip();
+}
+
+/// Two points of contact.
+fn contact_dots(c: &mut Canvas, ax: &Axes, contacts: [Point; 2], l: Light) {
+    for p in contacts {
+        let px = ax.px(p);
+        c.disk(px, 6.5, palette::BOTTOM.faded(4.0));
+        c.disk(px, 4.5, l.whitened(0.3));
+    }
+}
+
+/// numga's pair in double contact: the circle, the circle plus a line's dyad, the line dashed
+/// and the two points where the conics touch.
+fn pair_panel(c: &mut Canvas, rect: Rect) {
+    let pair = conics::double_contact_pair();
+    let ax = Axes::equal(rect.part(0.0, 0.0, 1.0, 0.86), Point2::origin(), 1.2);
+    contact_line(c, &ax, pair.contacts, NEIGHBOURS[0]);
+    ax.stroke(c, &curve(pair.base), 1.8, NEIGHBOURS[0]);
+    ax.stroke(c, &curve(pair.second), 2.4, EIGHTH);
+    contact_dots(c, &ax, pair.contacts, NEIGHBOURS[0]);
+    label_under(
+        c,
+        rect,
+        "DOUBLE CONTACT: A CIRCLE PLUS A LINE'S DYAD",
+        16.0,
+        0.95,
+    );
+}
+
 /// The conics at a share of the loop: the other four faint, the three neighbours with their
 /// contact lines dashed and their points of contact, the eighth bold.
 fn conics_panel(c: &mut Canvas, rect: Rect, view: &(Point2, f32), share: f64) {
@@ -249,18 +322,7 @@ fn conics_panel(c: &mut Canvas, rect: Rect, view: &(Point2, f32), share: f64) {
         );
     }
     for (side, edge) in CLOSING.iter().enumerate() {
-        let line = config.edge_lines[*edge].normalized();
-        let foot = line >> Point::origin();
-        let far = line.direction().gp(10.0);
-        ax.clip(c);
-        ax.dashed(
-            c,
-            &[foot - far, foot + far],
-            1.0,
-            5.0,
-            NEIGHBOURS[side].faded(0.6),
-        );
-        c.unclip();
+        contact_line(c, &ax, contacts[*edge], NEIGHBOURS[side]);
         ax.stroke(
             c,
             &curve(config.conics[neighbours[side]]),
@@ -270,11 +332,7 @@ fn conics_panel(c: &mut Canvas, rect: Rect, view: &(Point2, f32), share: f64) {
     }
     ax.stroke(c, &curve(config.conics[7]), 3.0, EIGHTH);
     for (side, edge) in CLOSING.iter().enumerate() {
-        for p in contacts[*edge] {
-            let px = ax.px(p);
-            c.disk(px, 6.5, palette::BOTTOM.faded(4.0));
-            c.disk(px, 4.5, NEIGHBOURS[side].whitened(0.3));
-        }
+        contact_dots(c, &ax, contacts[*edge], NEIGHBOURS[side]);
     }
     label_under(
         c,
@@ -288,7 +346,7 @@ fn conics_panel(c: &mut Canvas, rect: Rect, view: &(Point2, f32), share: f64) {
 /// The cube of corners: the eighth and its three neighbours in their colours, joined by their
 /// edges, and the couplings now.
 fn cube_panel(c: &mut Canvas, rect: Rect, share: f64) {
-    let ax = Axes::equal(rect, Point2::xy(0.72, 0.62), 1.2);
+    let ax = Axes::equal(rect, Point2::xy(0.72, 0.5), 1.2);
     let place = |k: usize| {
         let bit = |b: usize| ((k >> b) & 1) as f32;
         Point2::xy(bit(0) + 0.45 * bit(2), bit(1) + 0.35 * bit(2))
@@ -332,7 +390,8 @@ fn draw(c: &mut Canvas, view: &(Point2, f32), t: f32) {
     let screen = c.rect();
     let share = f64::from(t / SECONDS);
     conics_panel(c, screen.part(0.02, 0.13, 0.62, 0.95), view, share);
-    cube_panel(c, screen.part(0.66, 0.2, 0.98, 0.95), share);
+    pair_panel(c, screen.part(0.66, 0.13, 0.98, 0.44));
+    cube_panel(c, screen.part(0.66, 0.44, 0.98, 0.95), share);
     caption(
         c,
         "EIGHT CONICS: PENROSE'S THEOREM AS ADDITIONS OF MAPS (PGA2D)",
@@ -354,22 +413,15 @@ mod tests {
     use super::{Line, Point};
     use gax::ApproxEq;
 
+    /// The bound of the tests of `35797de`, which the port keeps; numga's since `6e6dbaa4` is
+    /// `TOLERANCE`, on two frames of the loop.
     const ROUND_OFF: f64 = 1e-12;
+    const TOLERANCE: f64 = 1e-9;
 
-    /// The sum of the squared coefficients (numga's norm of the kernel, squared).
-    fn coefficients_squared<const N: usize>(c: [f64; N]) -> f64 {
-        c.iter().map(|x| x * x).sum()
-    }
-
-    /// Every coefficient within round-off of zero (numga's absolute tolerance).
-    fn vanishes<const N: usize>(c: [f64; N]) -> bool {
-        c.iter().all(|x| x.abs() < ROUND_OFF)
-    }
-
-    /// numga's first test, at every one of its 216 frames: the contacts are finite and
-    /// distinct, each lies on both conics of its edge and on its contact line, where the two
-    /// conics have the same tangent; and the four contact lines of each face meet in one point
-    /// (its first two meet at a finite point the other two pass through).
+    /// numga's first test, at every one of its 216 frames: the contacts are finite and a
+    /// distance apart, each lies on both conics of its edge and on its contact line, where the
+    /// two conics have the same tangent; and the four contact lines of each face meet in one
+    /// point (its first two meet at a finite point the other two pass through).
     #[test]
     fn deforming_cube_preserves_double_contact_and_face_concurrence() {
         const FACES: [[usize; 4]; 6] = [
@@ -385,14 +437,14 @@ mod tests {
             for (e, [a, b]) in EDGES.iter().enumerate() {
                 let pair = contacts[e];
                 assert!(pair.iter().all(|p| p.c.iter().all(|x| x.is_finite())));
-                assert!(coefficients_squared((pair[0] & pair[1]).c) > 0.01);
+                assert!((pair[1] - pair[0]).ideal_norm() > 0.1);
                 for p in pair {
                     let (first, second) = (config.conics[*a].of(p), config.conics[*b].of(p));
-                    assert!(coefficients_squared(first.c) > 0.01);
+                    assert!(first.norm() > 0.1);
                     assert!((first & p).s().abs() < ROUND_OFF);
                     assert!((second & p).s().abs() < ROUND_OFF);
                     assert!((config.edge_lines[e] & p).s().abs() < ROUND_OFF);
-                    assert!(vanishes(first.wedge(second).c));
+                    assert!(first.wedge(second).max_abs_diff(&gax::kind::zero()) < ROUND_OFF);
                 }
             }
             for face in FACES {
@@ -400,7 +452,7 @@ mod tests {
                 let centre = lines[0] ^ lines[1];
                 assert!((Line::infinity() & centre).s().abs() > 0.01);
                 for l in &lines[2..] {
-                    assert!(vanishes((*l ^ centre).c));
+                    assert!((*l ^ centre).max_abs_diff(&gax::kind::zero()) < ROUND_OFF);
                 }
             }
         }
@@ -433,14 +485,33 @@ mod tests {
         }
     }
 
-    /// The scenario's checks: every contact lies on both conics of its edge, at every frame.
+    /// The checks of numga's `main()` on the pair in double contact: both contacts lie on both
+    /// conics, and there the two conics have the same polar line, their common tangent. (That
+    /// the contacts are apart and on the contact line are the port's own lines.)
     #[test]
-    fn every_contact_lies_on_both_conics() {
+    fn the_pair_touches_twice_with_common_tangents() {
+        let pair = conics::double_contact_pair();
+        assert!((pair.contacts[1] - pair.contacts[0]).ideal_norm() > 0.1);
+        for p in pair.contacts {
+            assert!((pair.base.of(p) & p).s().abs() < TOLERANCE);
+            assert!((pair.second.of(p) & p).s().abs() < TOLERANCE);
+            assert!(pair.second.of(p).max_abs_diff(&pair.base.of(p)) < TOLERANCE);
+            assert!((pair.line & p).s().abs() < TOLERANCE);
+        }
+    }
+
+    /// The checks of numga's `main()` on the loop, at every frame: the three completions of
+    /// the eighth conic are one map, and every contact lies on both conics of its edge.
+    #[test]
+    fn the_completions_agree_and_every_contact_lies_on_both_conics() {
         for config in conics::frames() {
+            for k in 1..3 {
+                assert!(config.completions[k].max_abs_diff(&config.completions[0]) < TOLERANCE);
+            }
             for (e, pair) in config.contacts().iter().enumerate() {
                 for p in pair {
                     for corner in EDGES[e] {
-                        assert!((config.conics[corner].of(*p) & *p).s().abs() < 1e-9);
+                        assert!((config.conics[corner].of(*p) & *p).s().abs() < TOLERANCE);
                     }
                 }
             }
