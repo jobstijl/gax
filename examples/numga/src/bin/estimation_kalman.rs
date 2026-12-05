@@ -8,11 +8,14 @@
 //! 2σ position ellipse grows while it dead-reckons and shrinks at each reading, and the error
 //! plot fills in beside it.
 //!
-//! The position ellipse comes from a form on readout lines against the line metric, which
-//! measures a line's normal and not its offset; numga solves that singular pencil with a general
-//! eigensolver. Both forms vanish on the offset, so here they are restricted to the lines
-//! through the origin, the image of VGA2D's vectors in PGA2D, where the line metric is the
-//! Euclidean one: a symmetric eigenproblem (`eigh`), with no infinite mode to discard.
+//! numga draws the position ellipse as a quadric on points, its `position_ellipsoid`: the
+//! inverse of the position's second moment, less the level on the weight. The port has it too,
+//! and draws the ellipse from its principal variances and axes, which the error plot also
+//! reads: the form on readout lines against the line metric, which measures a line's normal and
+//! not its offset. Both forms vanish on the offset, so they are restricted to the lines through
+//! the origin, the image of VGA2D's vectors in PGA2D, where the line metric is the Euclidean
+//! one: a symmetric eigenproblem (`eigh`), with no infinite mode to discard. A test holds the
+//! drawn ring on the quadric.
 
 use gax::pga2d::{Forque, Line, Motor, Point, Scalar, Twist};
 use gax::{Unit, vga2d};
@@ -69,13 +72,7 @@ mod kalman {
                     updated: false,
                 });
             }
-            // The innovation is the log of the relative motor, the gain a ratio of covariance
-            // maps, and the correction is exponentiated.
-            let innovation = (estimate.inverse() * *measured).log();
-            let innovation = innovation.gp(2.0);
-            let gain = sigma.of((sigma + measurement_noise).inverse());
-            estimate = estimate * gain.of(innovation).gp(0.5).exp();
-            sigma = sigma - gain.of(sigma);
+            (estimate, sigma) = filter_update(estimate, sigma, *measured, measurement_noise);
             states.push(State {
                 estimate,
                 sigma,
@@ -85,18 +82,53 @@ mod kalman {
         states
     }
 
-    /// The form of position readouts at the estimate: a readout of position along a line `l`,
-    /// `l & shift(δ)`, is a readout of the twist through the incidence pairing; the covariance of
-    /// those readouts is a form on lines. These lines are extrinsic, as `Line::new` makes them:
-    /// the moved point is intrinsic, so their pairing with it is of the twist readouts' (forques)
-    /// orientation.
-    pub fn position_form(estimate: M, sigma: Covariance) -> Scalar<(Line, Line)> {
+    /// The update at a noisy pose reading with the covariance `measurement_noise` of its error
+    /// on the right: the innovation is the log of the relative motor, the gain a ratio of
+    /// covariance maps, and the correction is exponentiated.
+    pub fn filter_update(
+        estimate: M,
+        sigma: Covariance,
+        reading: M,
+        measurement_noise: Covariance,
+    ) -> (M, Covariance) {
+        let innovation = (estimate.inverse() * reading).log().gp(2.0);
+        let gain = sigma.of((sigma + measurement_noise).inverse());
+        let correction = gain.of(innovation).gp(0.5).exp();
+        (estimate * correction, sigma - gain.of(sigma))
+    }
+
+    /// How the estimated position moves with a body-frame twist of the pose, and the readout of
+    /// the twist that a line reading the position's motion makes: the motion's adjugate. The
+    /// lines are extrinsic, as `Line::new` makes them: the moved point is intrinsic, so their
+    /// pairing with it is of the twist readouts' (forques) orientation.
+    fn shift_and_readout(estimate: M) -> (Point<(Twist,)>, Forque<(Line,)>) {
         let here = estimate >> Point::origin();
-        // The velocity of `here` under a body-frame twist.
         let shift = Twist::slot().commutator(here).of(estimate >> Twist::slot());
-        let pairing = Readout::slot() & Twist::slot();
-        let readout = pairing.solve(Line::slot() & shift);
+        (shift, shift.adjugate())
+    }
+
+    /// The form of position readouts at the estimate: a readout of position along a line `l`,
+    /// `l & shift(δ)`, is a readout of the twist; the covariance of those readouts is a form on
+    /// lines.
+    pub fn position_form(estimate: M, sigma: Covariance) -> Scalar<(Line, Line)> {
+        let (_, readout) = shift_and_readout(estimate);
         readout & sigma.of(readout)
+    }
+
+    /// A quadric on points, as the polar map `Line <- Point`.
+    pub type Quadric = Line<(Point,)>;
+
+    /// numga's `position_ellipsoid`: the quadric that vanishes `sigmas` standard deviations out
+    /// from the estimated position. The covariance pushed forward through the position's motion
+    /// adds to the position's own dyad, its second moment; the moment's inverse, paired twice
+    /// with a point of unit weight, is one plus the squared number of deviations to it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn position_ellipsoid(estimate: M, sigma: Covariance, sigmas: f64) -> Quadric {
+        let here = estimate >> Point::origin();
+        let (shift, readout) = shift_and_readout(estimate);
+        let moment = here * (Line::slot() & here) + shift.of(sigma.of(readout));
+        let w = Line::infinity();
+        moment.inverse() - (w * (w & Point::slot())).gp(1.0 + sigmas * sigmas)
     }
 
     /// The estimated position and its principal variances and axes (unit vectors), ascending.
@@ -124,7 +156,7 @@ mod kalman {
     }
 
     /// Body-frame noise: isotropic translation, and rotation about the body origin.
-    pub fn covariance(translation_std: f64, rotation_std: f64) -> Covariance {
+    pub fn body_covariance(translation_std: f64, rotation_std: f64) -> Covariance {
         let dyad = |b: Twist| b * (b & Readout::slot());
         let unit = |e20, e01, e12| Twist::from_coeffs([e20, e01, e12]);
         (dyad(unit(1.0, 0.0, 0.0)) + dyad(unit(0.0, 1.0, 0.0)))
@@ -134,7 +166,7 @@ mod kalman {
 
     /// One bivector drawn from a covariance: readouts orthonormal in the covariance's own form
     /// carry independent unit normal draws, and the twists they select have covariance `cov`.
-    pub fn sample(cov: Covariance, rng: &mut Rng) -> Twist {
+    pub fn twist_sample(cov: Covariance, rng: &mut Rng) -> Twist {
         let readouts = Readout::slot() & cov;
         let (_, lines) = readouts.eigh(readouts);
         lines.iter().map(|l| cov.of(*l).gp(rng.normal())).sum()
@@ -153,12 +185,12 @@ mod kalman {
         let (mut true_path, mut dead_path, mut measurements) = (vec![], vec![], vec![]);
         for group in increments {
             for inc in group {
-                truth = truth * (*inc + sample(motion_noise, rng)).gp(0.5).exp();
+                truth = truth * (*inc + twist_sample(motion_noise, rng)).gp(0.5).exp();
                 dead = dead * inc.gp(0.5).exp();
                 true_path.push(truth);
                 dead_path.push(dead);
             }
-            measurements.push(truth * sample(measurement_noise, rng).gp(0.5).exp());
+            measurements.push(truth * twist_sample(measurement_noise, rng).gp(0.5).exp());
         }
         (true_path, dead_path, measurements)
     }
@@ -220,8 +252,8 @@ mod kalman {
             .collect();
         // The noise of a step grows with the root of its duration, as a random walk's.
         #[allow(clippy::disallowed_methods)] // a random walk's deviation, not geometry
-        let motion_noise = covariance(0.05 * DT.sqrt(), 0.12 * DT.sqrt());
-        let measurement_noise = covariance(0.3, 0.1);
+        let motion_noise = body_covariance(0.05 * DT.sqrt(), 0.12 * DT.sqrt());
+        let measurement_noise = body_covariance(0.3, 0.1);
         let initial = M::identity();
         let (truth, dead, measurements) = simulate_motion(
             initial,
@@ -236,7 +268,7 @@ mod kalman {
             .collect();
         let states = kalman_filter(
             initial,
-            covariance(0.0, 0.0),
+            body_covariance(0.0, 0.0),
             &steps,
             &measurements,
             motion_noise,
@@ -378,12 +410,17 @@ fn main() {
 mod tests {
     use super::kalman::*;
     use gax::ApproxEq;
+
+    /// How far a covariance may be from symmetric: numga's 1e-14 until `6e6dbaa4`, 1e-13
+    /// since; the port keeps the tighter (it misses by 5.6e-17 over the scenario's states).
+    const SYMMETRY: f64 = 1e-14;
     use gax::pga2d::Point;
     use gax_numga_examples::testing::larger;
 
-    /// numga's test: sparse noisy pose readings keep the filtered path far closer to the truth
-    /// than the dead-reckoned one, and closer than the readings themselves. Pooled over a
-    /// number of draws, as the dead reckoning's drift varies much from one draw to the next.
+    /// Sparse noisy pose readings keep the filtered path far closer to the truth than the
+    /// dead-reckoned one (numga's bound of a quarter, in its tests until `6e6dbaa4` and in its
+    /// scenario since), and closer than the readings themselves. Pooled over a number of
+    /// draws, as the dead reckoning's drift varies much from one draw to the next.
     #[test]
     fn filter_beats_dead_reckoning_and_the_readings() {
         let (mut dead, mut filtered, mut read) = (0.0, 0.0, 0.0);
@@ -401,15 +438,39 @@ mod tests {
         assert!(filtered < read, "{filtered} vs {read}");
     }
 
-    /// The covariance is symmetric as a form on readouts, and stays so through prediction and
-    /// update; the position form vanishes on the readout line's offset, which is why the ellipse
-    /// may be read on the lines through the origin.
+    /// numga's test: prediction sandwiches the covariance through each step and the update
+    /// subtracts a symmetric gain term, so the covariance stays symmetric as a form on
+    /// readouts. Three steps and one reading, numga's (its twists `xy turn - wx` are gax's
+    /// coefficients `[0, -1, turn]`).
+    #[test]
+    fn covariance_stays_symmetric() {
+        let symmetric = |sigma: Covariance| {
+            let form = Readout::slot() & sigma;
+            form.max_abs_diff(&form.swap())
+        };
+        let twist = |turn: f64| gax::pga2d::Twist::from_coeffs([0.0, -1.0, turn]);
+        let noise = body_covariance(0.1, 0.2);
+        let (mut estimate, mut sigma) = (M::identity(), noise);
+        for turn in [0.3, -0.2, 0.5] {
+            let step = twist(turn).gp(0.05).exp();
+            estimate = estimate * step;
+            sigma = (step << sigma.of(step >> Readout::slot())) + noise;
+            assert!(symmetric(sigma) < SYMMETRY, "{:e}", symmetric(sigma));
+        }
+        let reading = twist(0.2).gp(0.5).exp();
+        let (_, sigma) = filter_update(estimate, sigma, reading, body_covariance(0.3, 0.1));
+        assert!(symmetric(sigma) < SYMMETRY, "{:e}", symmetric(sigma));
+    }
+
+    /// The covariance is symmetric as a form on readouts, and stays so through the scenario's
+    /// predictions and updates; the position form vanishes on the readout line's offset, which
+    /// is why the ellipse may be read on the lines through the origin.
     #[test]
     fn covariances_stay_symmetric_and_offsets_carry_no_variance() {
         let scene = tracking(SEED);
         for s in &scene.states {
             let form = Readout::slot() & s.sigma;
-            assert!(form.approx_eq(&form.swap(), 1e-9), "{form:?}");
+            assert!(form.max_abs_diff(&form.swap()) < SYMMETRY, "{form:?}");
             let offset = gax::pga2d::Line::infinity();
             let p = position_form(s.estimate, s.sigma).of(offset);
             assert!(p.max_abs_diff(&gax::pga2d::Scalar::zero()) < 1e-12);
@@ -448,12 +509,27 @@ mod tests {
         }
     }
 
+    /// The drawn ring lies on numga's quadric: `position_ellipsoid` at two deviations
+    /// vanishes on the ellipse drawn from the principal variances and axes, where its two
+    /// terms are each five (one plus the squared deviations); they cancel within 5.8e-13.
+    #[test]
+    fn the_drawn_ellipse_lies_on_the_position_ellipsoid() {
+        let scene = tracking(SEED);
+        for s in scene.states.iter().step_by(37) {
+            let quadric = position_ellipsoid(s.estimate, s.sigma, 2.0);
+            for p in ellipse(s, 60) {
+                let level = (quadric.of(p) & p).s();
+                assert!(level.abs() < 1e-10, "{level}");
+            }
+        }
+    }
+
     /// A covariance built from noise levels reads them back: the translation readouts (lines
     /// through the origin, offset 0) have the translation variance and the rotation readout the
     /// rotation variance.
     #[test]
     fn covariance_reads_back_its_variances() {
-        let cov = covariance(0.3, 0.1);
+        let cov = body_covariance(0.3, 0.1);
         let form = Readout::slot() & cov;
         let along = |e1, e2, e0| {
             let l = Readout::from_coeffs([e1, e2, e0]);
