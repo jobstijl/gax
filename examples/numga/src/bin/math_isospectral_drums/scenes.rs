@@ -4,6 +4,7 @@
 
 use super::drums::*;
 use gax::field::{Field, SparseMap};
+use gax_numga_examples::signal::phasor;
 
 pub const LATTICE: usize = 4;
 pub const SOURCE: [[usize; 3]; 7] = [
@@ -51,6 +52,15 @@ pub const MIXED_MODES: [usize; 3] = [0, 2, 5];
 pub const MIX_AMPLITUDES: [f64; 3] = [0.30, 0.22, 0.26];
 pub const EXPOSURE: f64 = 0.45;
 pub const TARGET_TILE: usize = 0;
+/// numga's frames over one period of the slowest wave mixed in.
+#[cfg_attr(not(test), allow(dead_code))] // numga's checks run on every frame
+pub const FRAMES: usize = 72;
+
+/// A standing wave's frequency, the root of its eigenvalue.
+#[allow(clippy::disallowed_methods)] // a frequency from its square: a scalar law, not geometry
+fn frequency(eigenvalue: f64) -> f64 {
+    eigenvalue.sqrt()
+}
 
 /// The samples of a tile with `n` steps along its legs.
 pub fn tile_samples(n: usize) -> usize {
@@ -68,7 +78,7 @@ pub struct Pair {
     #[cfg_attr(not(test), allow(dead_code))]
     pub target_laplacian: SparseMap<ScalarMap>,
     /// The signed mixing of tiles (numga's), which the transplant composes.
-    #[allow(dead_code)]
+    #[cfg_attr(not(test), allow(dead_code))]
     pub mixing: SparseMap<ScalarMap>,
     pub transplant: SparseMap<ScalarMap>,
     pub eigenvalues: Vec<f64>,
@@ -99,5 +109,23 @@ impl Pair {
             eigenvalues,
             modes,
         }
+    }
+
+    /// The two drums' displacements on every vertex, the rim included, at a share `phase` of
+    /// the slowest mixed wave's period: on the source the mix of standing waves, each at its
+    /// own frequency, and on the target its transplant (numga's `vibration_states`, whose
+    /// frame `k` is at the phase `k / FRAMES`).
+    pub fn vibration(&self, phase: f64) -> [Field<Scalar>; 2] {
+        let frequencies = MIXED_MODES.map(|k| frequency(self.eigenvalues[k]));
+        let time = core::f64::consts::TAU / frequencies[0] * phase;
+        let mut source = Field::<Scalar>::zeros(self.modes[0].len());
+        for (k, &mode) in MIXED_MODES.iter().enumerate() {
+            let weight = MIX_AMPLITUDES[k] * phasor(frequencies[k] * time).e20();
+            source = &source + &self.modes[mode].map(|x| x * weight);
+        }
+        [
+            self.source.lift.of(&source),
+            self.target.lift.of(&self.transplant.of(&source)),
+        ]
     }
 }

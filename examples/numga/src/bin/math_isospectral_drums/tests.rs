@@ -1,6 +1,8 @@
-//! numga's tests: the transplantation is invertible and intertwines the wave operators and the
-//! seams at every lattice size; independent eigensolves of the two drums give the same
-//! frequencies, and the transplanted modes are the target's; and the scenario's check.
+//! numga's tests of `35797de`, at their sizes and tolerances: the transplantation is invertible
+//! and intertwines the wave operators and the seams at every lattice size; independent
+//! eigensolves of the two drums give the same frequencies, and the transplanted modes are the
+//! target's (since `6e6dbaa4` numga tests 4 subdivisions at 1e-9, and 6 subdivisions and 6 modes
+//! at 1e-8). And the scenario's checks, numga's `main()` at `6e6dbaa4`.
 
 use super::drums::*;
 use super::scenes::*;
@@ -9,6 +11,11 @@ use gax_numga_examples::testing::larger;
 use std::collections::HashMap;
 
 const ROUND_OFF: f64 = 1e-10;
+
+/// The largest size of a field's numbers.
+fn largest(field: &Field<Scalar>) -> f64 {
+    field.iter().map(|x| x.s().abs()).fold(0.0, larger)
+}
 
 /// The largest entry of `a − b`, their couplings summed site by site.
 fn largest_difference(a: &SparseMap<ScalarMap>, b: &SparseMap<ScalarMap>) -> f64 {
@@ -82,17 +89,48 @@ fn independent_eigensolves_and_transplanted_modes_have_the_same_frequencies() {
     }
 }
 
+/// Every tile of both drums has doubled area one, either way round.
+#[test]
+fn the_tiles_have_unit_doubled_area() {
+    for tiles in [&SOURCE, &TARGET] {
+        for [a, b, c] in lattice_tiles(tiles, LATTICE) {
+            let doubled = ((b - a) & (c - a)).s();
+            assert!((doubled * doubled - 1.0).abs() < 1e-9, "{doubled}");
+        }
+    }
+}
+
+/// The transplant carries the scene's waves across the wave operators (1e-6), and on them the
+/// target's tiles are the mixed source tiles (1e-9).
 #[test]
 fn the_scenarios_transplant_carries_the_waves_across() {
     let pair = Pair::new(SUBDIVISIONS, MODES);
     for mode in &pair.modes {
         let a = pair.target_laplacian.of(&pair.transplant.of(mode));
         let b = pair.transplant.of(&pair.source_laplacian.of(mode));
-        assert!(
-            a.iter()
-                .zip(b.iter())
-                .all(|(x, y)| (x - y).s().abs() < 1e-6)
-        );
+        assert!(largest(&(&a - &b)) < 1e-6);
+        let tiles = pair.target.restriction.of(&pair.transplant.of(mode));
+        let mixed = pair.mixing.of(&pair.source.restriction.of(mode));
+        let seams = largest(&(&tiles - &mixed));
+        assert!(seams < 1e-9, "{seams}");
+    }
+}
+
+/// On every frame of the vibration the transplanted field has twice the source field's sum of
+/// squares over the vertices, and both fields vanish on the rim.
+#[test]
+fn the_transplant_doubles_the_squared_norm_and_keeps_the_rim_still() {
+    let pair = Pair::new(SUBDIVISIONS, MODES);
+    let rims = [&pair.source, &pair.target].map(|drum| drum.mesh.exterior(0));
+    for frame in 0..FRAMES {
+        let [source, target] = pair.vibration(frame as f64 / FRAMES as f64);
+        let (source_norm, target_norm) = (source.dot(&source), target.dot(&target));
+        let law = target_norm - 2.0 * source_norm;
+        assert!(law.abs() < 1e-9, "frame {frame}: {law} of {source_norm}");
+        for (field, rim) in [&source, &target].into_iter().zip(&rims) {
+            assert!(!rim.is_empty());
+            assert!(rim.iter().all(|&v| field.site(v).s().abs() < 1e-9));
+        }
     }
 }
 

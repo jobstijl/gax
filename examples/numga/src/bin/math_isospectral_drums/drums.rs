@@ -30,6 +30,15 @@ pub fn coordinates(p: Point) -> [f64; 2] {
     ]
 }
 
+/// The corners of tiles given as row-major indices into the points of a square lattice,
+/// `lattice` a side (numga's `lattice_tiles`).
+pub fn lattice_tiles(tiles: &[[usize; 3]], lattice: usize) -> Vec<[Point; 3]> {
+    tiles
+        .iter()
+        .map(|t| t.map(|i| point((i % lattice) as f64, (i / lattice) as f64)))
+        .collect()
+}
+
 /// The map with these cells, a number each.
 fn numbers(
     triples: impl IntoIterator<Item = (usize, usize, f64)>,

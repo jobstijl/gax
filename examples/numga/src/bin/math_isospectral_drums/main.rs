@@ -13,6 +13,11 @@
 //! transplant on the target, moving in step; the nodal lines are drawn, and the tiles outlined.
 //! Below, three signed pieces of the source wave that make one destination triangle, and their
 //! sum.
+//!
+//! The tests are numga's of `35797de`, at their sizes and tolerances (numga's since `6e6dbaa4`
+//! are smaller and looser), and the checks its `main()` gained at `6e6dbaa4`: the tiles have
+//! unit doubled area, the seams agree on the scene's waves, and on every frame the transplanted
+//! field has twice the source field's sum of squares and both vanish on the rim.
 
 mod drums;
 mod scenes;
@@ -20,10 +25,8 @@ mod scenes;
 mod tests;
 
 use drums::*;
-use gax::field::Field;
 use gax_numga_examples::shared::simplicial;
 use gax_numga_examples::shared::surfaces_plane;
-use gax_numga_examples::signal::phasor;
 use gax_numga_examples::{
     Anim, Axes, Canvas, Light, Point2, Rect, backdrop, caption, label_under, palette, run_with,
 };
@@ -39,17 +42,9 @@ struct Shown {
     flats: [Flat; 2],
     /// Each drum's tiles' corners.
     tiles: [Vec<[Point2; 3]>; 2],
-    /// The frequencies of the mixed waves.
-    frequencies: [f64; 3],
     piece_flat: Flat,
     /// The three signed pieces of the destination triangle and their sum, on the reference tile.
     pieces: Vec<Vec<f64>>,
-}
-
-/// A standing wave's frequency, the root of its eigenvalue.
-#[allow(clippy::disallowed_methods)] // a frequency from its square: a scalar law, not geometry
-fn frequency(eigenvalue: f64) -> f64 {
-    eigenvalue.sqrt()
 }
 
 /// A drum's mesh as drawn.
@@ -58,18 +53,21 @@ fn flat(drum: &Drum) -> Flat {
     Flat::new(&points, &faces(&drum.mesh))
 }
 
-/// The corners of a drum's tiles.
+/// The corners of a drum's tiles, as drawn.
 fn tile_corners(tiles: &[[usize; 3]]) -> Vec<[Point2; 3]> {
-    tiles
-        .iter()
-        .map(|t| t.map(|i| Point2::xy((i % LATTICE) as f32, (i / LATTICE) as f32)))
+    let drawn = |p: Point| {
+        let [x, y] = coordinates(p);
+        Point2::xy(x as f32, y as f32)
+    };
+    lattice_tiles(tiles, LATTICE)
+        .into_iter()
+        .map(|t| t.map(drawn))
         .collect()
 }
 
 fn shown() -> Shown {
     let pair = Pair::new(SUBDIVISIONS, MODES);
     let flats = [flat(&pair.source), flat(&pair.target)];
-    let frequencies = MIXED_MODES.map(|k| frequency(pair.eigenvalues[k]));
     // The last mixed wave's pieces on its tiles, three signed ones making the destination tile.
     let samples = tile_samples(SUBDIVISIONS);
     let last = MIXED_MODES.len() - 1;
@@ -94,7 +92,6 @@ fn shown() -> Shown {
     Shown {
         flats,
         tiles: [tile_corners(&SOURCE), tile_corners(&TARGET)],
-        frequencies,
         piece_flat: Flat::new(&points, &faces(&mesh)),
         pieces,
         pair,
@@ -119,19 +116,9 @@ fn membrane(c: &mut Canvas, ax: &Axes, flat: &Flat, values: &[f64]) {
     ax.stroke(c, &flat.rim(), 1.6, palette::INK.faded(0.8));
 }
 
-/// The two drums at time `t` of the period.
+/// The two drums at a share `phase` of the period.
 fn draw_drums(c: &mut Canvas, rect: Rect, s: &Shown, phase: f64) {
-    let period = core::f64::consts::TAU / s.frequencies[0];
-    let time = period * phase;
-    let mut source = Field::<Scalar>::zeros(s.pair.modes[0].len());
-    for (k, &mode) in MIXED_MODES.iter().enumerate() {
-        let weight = MIX_AMPLITUDES[k] * phasor(s.frequencies[k] * time).e20();
-        source = &source + &s.pair.modes[mode].map(|x| x * weight);
-    }
-    let fields = [
-        s.pair.source.lift.of(&source),
-        s.pair.target.lift.of(&s.pair.transplant.of(&source)),
-    ];
+    let fields = s.pair.vibration(phase);
     let labels = ["THE SOURCE DRUM", "THE TARGET DRUM: THE SAME FREQUENCIES"];
     for d in 0..2 {
         let panel = rect.column(d, 2).inset(10.0, 4.0, 10.0, 4.0);
