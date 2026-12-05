@@ -12,7 +12,7 @@ extern crate std;
 
 use super::solve::{flatten, unflatten};
 use super::{Field, SparseMap};
-use crate::coef::Real;
+use crate::coef::{Coef, Kept, Real, Rule, Shared};
 use crate::kind::{Extensor, Kind};
 use core::fmt;
 use core::marker::PhantomData;
@@ -68,6 +68,10 @@ pub(super) struct Factors<T> {
     l: Csc<T>,
     /// Upper triangular, its diagonal stored last in each column.
     u: Csc<T>,
+    /// On tape values, where the factors were made by their rule (ADR-079): the block of the
+    /// tape that keeps them for the pullbacks of their solves. The factors here are then those
+    /// of the numbers without their history.
+    kept: Option<Shared>,
 }
 
 /// The sparse LU factorization of a square field map: `P A Q = L U` on the block matrix of its
@@ -150,8 +154,24 @@ impl<T: Real> Factors<T> {
         self.l.i.len() + self.u.i.len()
     }
 
-    /// `A x = b` on flattened coefficients.
+    /// `A x = b` on flattened coefficients. With factors made by their rule (tape values,
+    /// ADR-079), one call of the tape: the substitutions on the numbers without their history,
+    /// and `x` recorded as a function of `b` and of the map's entries.
     pub(super) fn solve(&self, b: &[T]) -> Vec<T> {
+        if const { T::RECORDS_RULES }
+            && let Some(shared) = self.kept
+        {
+            let plain: Vec<T> = b.iter().map(|v| v.unrecorded()).collect();
+            let mut x = self.substitute(&plain);
+            let (values, integers) = (core::iter::empty(), core::iter::empty());
+            T::recorded_rule::<Solve>(Some(shared), b.iter().copied(), values, integers, &mut x);
+            return x;
+        }
+        self.substitute(b)
+    }
+
+    /// `A x = b` by the two substitutions.
+    fn substitute(&self, b: &[T]) -> Vec<T> {
         let n = self.q.len();
         let mut y = vec![T::zero(); n];
         for (i, &v) in b.iter().enumerate() {
@@ -183,6 +203,89 @@ impl<T: Real> Factors<T> {
             x[col] = y[k];
         }
         x
+    }
+
+    /// Keep these factors, made from the `entries` `(row, column, value)` of the map without
+    /// their history, on the tape for the pullbacks of their solves ([`Solve`]).
+    fn keep(&self, entries: &[(usize, usize, T)]) -> Option<Shared> {
+        let n = self.q.len();
+        let (l, u) = (&self.l, &self.u);
+        let sizes = [n, entries.len(), l.i.len(), u.i.len()];
+        assert!(
+            sizes.iter().all(|&size| u32::try_from(size).is_ok()),
+            "a factorization of {sizes:?} unknowns, entries and factor entries is too large for a tape"
+        );
+        let narrow = |i: &usize| *i as u32;
+        let integers = sizes
+            .iter()
+            .chain(&self.q)
+            .chain(&self.pinv)
+            .chain(&l.p)
+            .chain(&l.i)
+            .chain(&u.p)
+            .chain(&u.i)
+            .chain(entries.iter().map(|(row, _, _)| row))
+            .chain(entries.iter().map(|(_, column, _)| column))
+            .map(narrow);
+        // The pullback multiplies by the pivots' reciprocals.
+        let upper = (0..n).flat_map(|j| {
+            let last = u.p[j + 1] - 1;
+            (u.p[j]..=last).map(move |p| if p == last { u.x[p].recip() } else { u.x[p] })
+        });
+        T::keep(
+            entries.iter().map(|&(_, _, value)| value),
+            l.x.iter().copied().chain(upper),
+            integers,
+        )
+    }
+}
+
+/// The implicit rule of a direct solve `A x = b` by kept factors (ADR-079): with the outputs'
+/// adjoints `w`, `λ = A⁻ᵀ w` by one transposed solve, `b̄ = λ`, and `Ā = −λ ⊗ x` on the
+/// entries the map has. Its shared block is [`Factors::keep`]'s: the sizes, the two orders,
+/// the factors' patterns and the entries' rows and columns, and the factors' values with the
+/// pivots as reciprocals; its own values are the solution `x`.
+struct Solve;
+
+impl Rule for Solve {
+    fn pull<V: Coef>(shared: Kept<'_, V>, own: Kept<'_, V>, w: &[V], back: &mut [V]) {
+        let at = |i: u32| i as usize;
+        let (sizes, rest) = shared.integers.split_at(4);
+        let [n, entries, lower, upper] = [0, 1, 2, 3].map(|k| at(sizes[k]));
+        let (q, rest) = rest.split_at(n);
+        let (pinv, rest) = rest.split_at(n);
+        let (lp, rest) = rest.split_at(n + 1);
+        let (li, rest) = rest.split_at(lower);
+        let (up, rest) = rest.split_at(n + 1);
+        let (ui, rest) = rest.split_at(upper);
+        let (rows, columns) = rest.split_at(entries);
+        let (lx, ux) = shared.values.split_at(lower);
+        let x = own.values;
+        // `Aᵀ = Q Uᵀ Lᵀ P`: `t = Qᵀ w`, then `Uᵀ` forwards and `Lᵀ` backwards, in place.
+        let mut t: Vec<V> = q.iter().map(|&column| w[at(column)]).collect();
+        for j in 0..n {
+            let last = at(up[j + 1]) - 1;
+            let mut sum = t[j];
+            for p in at(up[j])..last {
+                sum = (-ux[p]).mul_add(t[at(ui[p])], sum);
+            }
+            t[j] = sum * ux[last];
+        }
+        for j in (0..n).rev() {
+            let mut sum = t[j];
+            for p in at(lp[j]) + 1..at(lp[j + 1]) {
+                sum = (-lx[p]).mul_add(t[at(li[p])], sum);
+            }
+            t[j] = sum;
+        }
+        // `λ = Pᵀ t`: the right-hand side's adjoint, and with `x` the entries'.
+        let (lambda, cells) = back.split_at_mut(n);
+        for (l, &row) in lambda.iter_mut().zip(pinv) {
+            *l = t[at(row)];
+        }
+        for ((cell, &row), &column) in cells.iter_mut().zip(rows).zip(columns) {
+            *cell = -(lambda[at(row)] * x[at(column)]);
+        }
     }
 }
 
@@ -237,8 +340,29 @@ impl<T: Real> Assembly<T> {
         }
     }
 
-    /// The factors, the columns taken site by site in minimum-degree order.
-    pub(super) fn factor(self) -> Result<Factors<T>, Singular> {
+    /// The factors, the columns taken site by site in minimum-degree order. On tape values
+    /// with the rules on (ADR-079), the factors of the numbers without their history, kept on
+    /// the tape with the entries they came from: their solves are then one call each.
+    pub(super) fn factor(mut self) -> Result<Factors<T>, Singular> {
+        if const { T::RECORDS_RULES } && T::rules() {
+            let columns = self.by_col.iter().enumerate();
+            let entries: Vec<(usize, usize, T)> = columns
+                .flat_map(|(column, rows)| {
+                    rows.iter().map(move |&(row, value)| (row, column, value))
+                })
+                .collect();
+            for (_, value) in self.by_col.iter_mut().flatten() {
+                *value = value.unrecorded();
+            }
+            let mut factors = self.eliminate()?;
+            factors.kept = factors.keep(&entries);
+            return Ok(factors);
+        }
+        self.eliminate()
+    }
+
+    /// The factors by elimination.
+    fn eliminate(self) -> Result<Factors<T>, Singular> {
         let Assembly {
             by_col,
             sites,
@@ -264,7 +388,13 @@ impl<T: Real> Assembly<T> {
                 blade: col - sites[site].0,
             }
         })?;
-        Ok(Factors { q, pinv, l, u })
+        Ok(Factors {
+            q,
+            pinv,
+            l,
+            u,
+            kept: None,
+        })
     }
 }
 
@@ -602,5 +732,147 @@ fn below<T>(l: &Csc<T>, pinv: &[usize], j: usize) -> Range<usize> {
     match pinv.get(j) {
         Some(&jj) if jj != usize::MAX => l.p[jj] + 1..l.p[jj + 1],
         _ => 0..0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tape::exact::{Exact, Uniform, by_operations, first, second};
+    use crate::tape::{Var, usage};
+
+    /// The matrix with the `entries` `(row, column, value)`, over `sites` sites of `blades`
+    /// unknowns each, as the maps' cells would assemble it.
+    fn assembly<T: Real>(
+        sites: usize,
+        blades: usize,
+        entries: &[(usize, usize, T)],
+    ) -> Assembly<T> {
+        let mut assembly = Assembly::new(&[(sites, blades)]);
+        for &(row, column, value) in entries {
+            assembly.by_col[column].push((row, value));
+            let (r, c) = (row / blades, column / blades);
+            if r != c {
+                assembly.graph[r].push(c);
+                assembly.graph[c].push(r);
+            }
+        }
+        assembly
+    }
+
+    /// Where the test's matrix of four sites of two unknowns has entries: every site's own
+    /// block, some couplings between sites (not symmetric), and one place twice.
+    fn pattern() -> Vec<(usize, usize)> {
+        let mut at = Vec::new();
+        for site in 0..4 {
+            for (a, b) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+                at.push((2 * site + a, 2 * site + b));
+            }
+        }
+        for (r, c) in [(0, 1), (1, 0), (1, 2), (2, 1), (2, 3), (3, 2), (0, 3)] {
+            at.push((2 * r, 2 * c + 1));
+            at.push((2 * r + 1, 2 * c));
+        }
+        at.push((3, 3));
+        at
+    }
+
+    /// A polynomial of the solutions of `A x = b`, `A y = c` and `A z = 1` by one
+    /// factorization. The inputs are the entries of `A` at [`pattern`] and then `b` and `c`;
+    /// one more entry is a constant.
+    fn solved<T: Real>(inputs: &[T]) -> T {
+        let at = pattern();
+        let (values, sides) = inputs.split_at(at.len());
+        let mut entries: Vec<(usize, usize, T)> = at
+            .iter()
+            .zip(values)
+            .map(|(&(row, column), &value)| (row, column, value))
+            .collect();
+        entries.push((5, 0, T::from_i64(3)));
+        let factors = assembly(4, 2, &entries).factor().expect("a regular matrix");
+        let (x, y) = (factors.solve(&sides[..8]), factors.solve(&sides[8..]));
+        let z = factors.solve(&[T::one(); 8]);
+        (0..8).fold(T::zero(), |sum, k| {
+            sum + x[k] * y[(k + 3) % 8] * z[k] + x[k] * T::from_i64(k as i64 + 1)
+        })
+    }
+
+    /// Law T: the tape's derivative through a direct solve by its rule is the derivative of
+    /// the elimination recorded operation by operation, exactly over `ℤ/p`, at first and at
+    /// second order; with an entry that is zero here and not nearby, an entry in two parts and
+    /// a constant one, two recorded right-hand sides and a constant one.
+    #[test]
+    fn the_rule_is_the_recorded_elimination_exactly() {
+        let mut uniform = Uniform(0x00d1_ec75);
+        let entries = pattern().len();
+        for round in 0..6 {
+            let mut x: Vec<Exact> = (0..entries + 16).map(|_| uniform.next()).collect();
+            // A coupling, a diagonal entry, a part of the doubled place: zero at this point.
+            x[[17, 3, entries - 1, 22, 9, 29][round]] = Exact::zero();
+            let v: Vec<Exact> = (0..x.len()).map(|_| uniform.next()).collect();
+            let rule = first(solved, &x);
+            // The inputs; three calls of eight outputs and an entry; the polynomial's forty.
+            assert_eq!(usage::<Exact>().operations, x.len() + 3 * 9 + 40);
+            let recorded = by_operations(|| first(solved, &x));
+            assert!(usage::<Exact>().operations > 2 * (x.len() + 3 * 9 + 40));
+            assert_eq!(rule, recorded);
+            assert!(rule.1.iter().filter(|g| **g != Exact::zero()).count() > x.len() - 4);
+            assert_eq!(
+                second(solved, &x, &v),
+                by_operations(|| second(solved, &x, &v))
+            );
+        }
+    }
+
+    /// A singular matrix is the error it is in floats, with the rule and without, and leaves
+    /// nothing on the tape.
+    #[test]
+    fn a_singular_matrix_is_an_error_under_the_rule() {
+        // The second column is twice the first: its pivot is exactly zero.
+        let failed = |x: &[Var<Exact>]| {
+            let entries = [
+                (0, 0, x[0]),
+                (1, 0, x[1]),
+                (0, 1, x[0] + x[0]),
+                (1, 1, x[1] + x[1]),
+            ];
+            let error = assembly(2, 1, &entries).factor().map(|_| ()).unwrap_err();
+            assert_eq!(error, Singular { site: 1, blade: 0 });
+            x[0]
+        };
+        let at = [Exact::from_i64(3), Exact::from_i64(5)];
+        let (_, slope) = first(failed, &at);
+        assert_eq!(slope, [Exact::one(), Exact::zero()]);
+        // The two inputs and the two sums.
+        assert_eq!(
+            (usage::<Exact>().operations, usage::<Exact>().bytes),
+            (4, 4 * 40)
+        );
+        let _ = by_operations(|| first(failed, &at));
+        // In floats the same error.
+        let entries = [(0, 0, 4.0), (1, 0, 2.0), (0, 1, 8.0), (1, 1, 4.0)];
+        let error = assembly(2, 1, &entries).factor().map(|_| ()).unwrap_err();
+        assert_eq!(error, Singular { site: 1, blade: 0 });
+    }
+
+    /// Numbers without a tape take the substitutions as they are: no block, the same bits.
+    #[test]
+    fn floats_keep_nothing() {
+        let entries = [
+            (0, 0, 4.0f64),
+            (1, 0, 1.0),
+            (0, 1, -2.0),
+            (1, 1, 3.0),
+            (2, 2, 0.5),
+        ];
+        let factors = assembly(3, 1, &entries).factor().expect("regular");
+        assert_eq!(factors.kept, None);
+        let b = [1.0, 2.0, 3.0];
+        let (x, again) = (factors.solve(&b), factors.substitute(&b));
+        assert!(
+            x.iter()
+                .zip(&again)
+                .all(|(a, b)| a.to_bits() == b.to_bits())
+        );
     }
 }

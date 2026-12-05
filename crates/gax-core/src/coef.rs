@@ -23,6 +23,49 @@ pub trait AdjointKernel<const I: usize, const O: usize> {
     fn adjoint<T: Coef>(x: &[T; I], w: &[T; O]) -> [T; I];
 }
 
+/// What a [`Rule`] keeps of a call for its pullback, as a tape stores it: plain numbers and
+/// integers.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct Kept<'a, V> {
+    /// The numbers: of a block, the values given to [`Coef::keep`]; of a call, those given to
+    /// [`Coef::recorded_rule`] and then the values of its outputs.
+    pub values: &'a [V],
+    /// The integers given with them.
+    pub integers: &'a [u32],
+}
+
+impl<V> Kept<'_, V> {
+    /// Nothing kept: what a call without a shared block is pulled back with.
+    pub const EMPTY: Self = Kept {
+        values: &[],
+        integers: &[],
+    };
+}
+
+/// A block kept on a tape by [`Coef::keep`] and shared by the calls that name it: a
+/// factorization, shared by its solves. It belongs to the tape call that recorded it.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shared {
+    /// The block's number among the tape's.
+    pub block: u32,
+    /// The tape call it belongs to.
+    pub generation: u32,
+}
+
+/// A function with a pullback of its own: what the tape calls when its sweep back reaches a
+/// call recorded by [`Coef::recorded_rule`] (a solver's implicit rule, ADR-079).
+#[doc(hidden)]
+pub trait Rule {
+    /// The adjoints `w` of the call's outputs, pulled back to its inputs: written into `back`,
+    /// which is zero and has a place for each of the call's own inputs and then one for each
+    /// input of the block it shares, in the order they were given. `own` and `shared` are what
+    /// the call and the block kept. Only the ring's operations: what a pullback divides by, the
+    /// rule keeps as a reciprocal.
+    fn pull<V: Coef>(shared: Kept<'_, V>, own: Kept<'_, V>, w: &[V], back: &mut [V]);
+}
+
 /// A coefficient ring: what the exact operation tables need.
 ///
 /// Implementations must behave like real numbers under `+`, `-`, `*`: the generated code
@@ -54,6 +97,53 @@ pub trait Coef:
         x: &[Self; I],
     ) -> [Self; O] {
         K::forward(x)
+    }
+    /// Whether a direct solve on this type may be recorded as one call with its implicit rule
+    /// (docs/design.md, ADR-079): true for `tape::Var` alone. The solvers ask it in an
+    /// `if const`, so for every other type their code is what it is without the rule.
+    #[doc(hidden)]
+    const RECORDS_RULES: bool = false;
+    /// Whether the rules are on now (`tape::set_rules`; they are unless a check or a timing
+    /// turned them off to record a solve operation by operation).
+    #[doc(hidden)]
+    #[inline(always)]
+    #[must_use]
+    fn rules() -> bool {
+        false
+    }
+    /// The same number without its history: for `tape::Var`, the constant of its value.
+    #[doc(hidden)]
+    #[inline(always)]
+    #[must_use]
+    fn unrecorded(self) -> Self {
+        self
+    }
+    /// Keep a block for the pullbacks of the calls that will share it: `inputs` it was computed
+    /// from, and the `values` (taken without their history) and `integers` the pullbacks need.
+    /// `None` where nothing records (no tape call in progress, or a full tape).
+    #[doc(hidden)]
+    #[inline(always)]
+    #[must_use]
+    fn keep(
+        _inputs: impl Iterator<Item = Self>,
+        _values: impl Iterator<Item = Self>,
+        _integers: impl Iterator<Item = u32>,
+    ) -> Option<Shared> {
+        None
+    }
+    /// Record `outputs`, computed by the caller on numbers without history, as one call of the
+    /// rule `R`: a function of `inputs` and of the inputs of the block `shared`, with `values`
+    /// and `integers` kept for its pullback (and, after `values`, the outputs' values). The
+    /// outputs are replaced by the recorded ones.
+    #[doc(hidden)]
+    #[inline(always)]
+    fn recorded_rule<R: Rule>(
+        _shared: Option<Shared>,
+        _inputs: impl Iterator<Item = Self>,
+        _values: impl Iterator<Item = Self>,
+        _integers: impl Iterator<Item = u32>,
+        _outputs: &mut [Self],
+    ) {
     }
     /// The additive identity.
     fn zero() -> Self;

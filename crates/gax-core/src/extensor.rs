@@ -7,7 +7,7 @@
 //! singular vectors and eigenvectors are values of the slot kinds.
 
 use crate::cast::SubKind;
-use crate::coef::{Coef, Real};
+use crate::coef::{Coef, Real, Shared};
 use crate::complex::Complex;
 use crate::fill::SplitLast;
 use crate::kind::{Extensor, Kind};
@@ -195,16 +195,28 @@ where
     where
         X: Extensor<Kind = M::Kind, Coef = M::Coef>,
     {
-        solve_lu::<M, A, X>(&linalg::lu(self.coeffs()), &rhs)
+        if const { <M::Coef as Coef>::RECORDS_RULES } && <M::Coef as Coef>::rules() {
+            // On tape values (ADR-079): the factors of the plain numbers, a call per solve.
+            let f = linalg::lu(&linalg::unrecorded(self.coeffs()));
+            return solve_lu::<M, A, X>(&f, linalg::keep_lu(self.coeffs(), &f), &rhs);
+        }
+        solve_lu::<M, A, X>(&linalg::lu(self.coeffs()), None, &rhs)
     }
 
     fn try_solve<X>(self, rhs: X) -> Option<A::Mv<X::Slots, M::Coef>>
     where
         X: Extensor<Kind = M::Kind, Coef = M::Coef>,
     {
+        if const { <M::Coef as Coef>::RECORDS_RULES } && <M::Coef as Coef>::rules() {
+            let plain = linalg::unrecorded(self.coeffs());
+            let f = linalg::lu(&plain);
+            return linalg::regular(&plain, &f)
+                .then(|| solve_lu::<M, A, X>(&f, linalg::keep_lu(self.coeffs(), &f), &rhs))
+                .filter(Extensor::is_finite);
+        }
         let f = linalg::lu(self.coeffs());
         linalg::regular(self.coeffs(), &f)
-            .then(|| solve_lu::<M, A, X>(&f, &rhs))
+            .then(|| solve_lu::<M, A, X>(&f, None, &rhs))
             .filter(Extensor::is_finite)
     }
 }
@@ -233,8 +245,13 @@ where
     }))
 }
 
-/// The `x` with `m.of(x) == rhs`, from the factorization `f` of the map `m: K <- (A,)`.
-fn solve_lu<M, A, X>(f: &MatrixLu<M, M::Kind, A>, rhs: &X) -> A::Mv<X::Slots, M::Coef>
+/// The `x` with `m.of(x) == rhs`, from the factorization `f` of the map `m: K <- (A,)`; with
+/// a factorization `kept` on the tape, each solve one call of it (ADR-079).
+fn solve_lu<M, A, X>(
+    f: &MatrixLu<M, M::Kind, A>,
+    kept: Option<Shared>,
+    rhs: &X,
+) -> A::Mv<X::Slots, M::Coef>
 where
     M: Extensor<Slots = (A,), Coef: Real>,
     A: Kind,
@@ -249,6 +266,13 @@ where
             let mut b = <Matrix<M, A> as SquareArr<M::Coef>>::zero_vector();
             for (i, col) in cols.iter().enumerate() {
                 b[i] = <X::Slots as Slots>::get_flat(col, flat);
+            }
+            if const { <M::Coef as Coef>::RECORDS_RULES }
+                && let Some(shared) = kept
+            {
+                let mut x = A::arr_from_fn(|_| <M::Coef as Coef>::zero());
+                linalg::lu_solve_recorded(f, shared, &b, x.as_mut());
+                return x;
             }
             let x = linalg::lu_solve(f, &b);
             A::arr_from_fn(|i| x[i])

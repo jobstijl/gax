@@ -31,7 +31,7 @@
 // Matrix code indexes rows and columns explicitly; iterators would obscure the algorithms.
 #![allow(clippy::needless_range_loop)]
 
-use crate::coef::Real;
+use crate::coef::{Coef, Kept, Real, Rule, Shared};
 use core::ops::{Index, IndexMut};
 
 /// A square matrix stored as an array of rows: `m[i][j]` is row `i`, column `j`.
@@ -256,6 +256,96 @@ pub fn lu_solve<T: Real, M: SquareArr<T>>(f: &Lu<M, M::Vector>, b: &M::Vector) -
             x
         },
     )
+}
+
+/// The matrix `a` without the history of its numbers: on tape values, their constants.
+#[inline]
+pub fn unrecorded<T: Real, M: SquareArr<T>>(a: &M) -> M {
+    let mut plain = *a;
+    for i in 0..M::N {
+        for j in 0..M::N {
+            plain[i][j] = a[i][j].unrecorded();
+        }
+    }
+    plain
+}
+
+/// Keep the factorization `f` of [`unrecorded`]`(a)` on the tape, with the entries of `a` it
+/// came from, for the pullbacks of the solves by it ([`lu_solve_recorded`]; ADR-079). `None`
+/// where nothing records. For a factorization that is only solved with: what reads the
+/// factors themselves (a determinant, an inverse) takes [`lu`] of the recorded matrix.
+pub fn keep_lu<T: Real, M: SquareArr<T>>(a: &M, f: &Lu<M, M::Vector>) -> Option<Shared> {
+    let n = M::N;
+    // A row of the permutation as an integer: for one number it is stored as one exactly.
+    let row = |i: usize| (0..n).find(|&r| f.perm[i] == T::from_i64(r as i64));
+    let rows = (0..n).map(|i| row(i).map_or(u32::MAX, |r| r as u32));
+    let entries = (0..n).flat_map(|i| (0..n).map(move |j| a[i][j]));
+    let lu = &f.lu;
+    // The pullback multiplies by the pivots' reciprocals.
+    let factors =
+        (0..n).flat_map(|i| (0..n).map(move |j| if i == j { lu[i][i].recip() } else { lu[i][j] }));
+    T::keep(entries, factors, core::iter::once(n as u32).chain(rows))
+}
+
+/// [`lu_solve`] by a factorization kept on the tape as `shared` ([`keep_lu`]): the solution
+/// into `x`, computed on the numbers without their history and recorded as one call, a
+/// function of `b` and of the matrix's entries ([`DenseSolve`]).
+pub fn lu_solve_recorded<T: Real, M: SquareArr<T>>(
+    f: &Lu<M, M::Vector>,
+    shared: Shared,
+    b: &M::Vector,
+    x: &mut [T],
+) {
+    let n = M::N;
+    let mut plain = *b;
+    for i in 0..n {
+        plain[i] = b[i].unrecorded();
+    }
+    let solved = lu_solve(f, &plain);
+    for i in 0..n {
+        x[i] = solved[i];
+    }
+    let (values, integers) = (core::iter::empty(), core::iter::empty());
+    T::recorded_rule::<DenseSolve>(Some(shared), (0..n).map(|i| b[i]), values, integers, x);
+}
+
+/// The implicit rule of a solve `A x = b` by a dense LU factorization `P A = L U` (ADR-079):
+/// with the outputs' adjoints `w`, `λ = A⁻ᵀ w` by one transposed solve, `b̄ = λ` and
+/// `Ā = −λ ⊗ x`. Its shared block is [`keep_lu`]'s: the size and the rows' permutation, and
+/// the factors row by row with the pivots as reciprocals; its own values are the solution.
+pub struct DenseSolve;
+
+impl Rule for DenseSolve {
+    fn pull<V: Coef>(shared: Kept<'_, V>, own: Kept<'_, V>, w: &[V], back: &mut [V]) {
+        let n = shared.integers[0] as usize;
+        let (perm, lu, x) = (&shared.integers[1..], shared.values, own.values);
+        let (lambda, cells) = back.split_at_mut(n);
+        // `Aᵀ = Uᵀ Lᵀ P`: `Uᵀ t = w` forwards, `Lᵀ s = t` backwards, `λ = Pᵀ s`. The cells'
+        // places hold `s` until `λ` is whole (`n ≤ n²`).
+        let s = &mut cells[..n];
+        for i in 0..n {
+            let mut sum = w[i];
+            for k in 0..i {
+                sum = sum - lu[k * n + i] * s[k];
+            }
+            s[i] = sum * lu[i * n + i];
+        }
+        for i in (0..n).rev() {
+            let mut sum = s[i];
+            for k in i + 1..n {
+                sum = sum - lu[k * n + i] * s[k];
+            }
+            s[i] = sum;
+        }
+        for i in 0..n {
+            lambda[perm[i] as usize] = s[i];
+        }
+        for i in 0..n {
+            for j in 0..n {
+                cells[i * n + j] = -(lambda[i] * x[j]);
+            }
+        }
+    }
 }
 
 /// Determinant.
@@ -1159,6 +1249,85 @@ mod tests {
         assert!(close(det(&b), -1.0));
         let x = lu_solve(&lu(&b), &[2.0, 3.0]);
         assert!(close(x[0], 3.0) && close(x[1], 2.0));
+    }
+
+    /// Law T: the tape's derivative through a dense solve by its rule is the derivative of
+    /// the elimination recorded operation by operation, exactly over `ℤ/p`, at first and at
+    /// second order: two solves by one factorization, with rows exchanged.
+    #[cfg(feature = "std")]
+    #[test]
+    fn the_rule_of_a_dense_solve_is_the_recorded_elimination_exactly() {
+        extern crate std;
+        use crate::tape::exact::{Exact, Uniform, by_operations, first, second};
+        use crate::tape::usage;
+        use std::vec::Vec;
+
+        type M<T> = [[T; 4]; 4];
+
+        /// `lu_solve` by the ring's operations and a division. The solver's own applies the
+        /// rows' permutation by comparing numbers with halves, which `ℤ/p` has not.
+        fn substituted<T: Real>(f: &Lu<M<T>, [T; 4]>, b: &[T; 4]) -> [T; 4] {
+            let row = |i: usize| (0..4).find(|&r| f.perm[i] == T::from_i64(r as i64));
+            let mut x: [T; 4] = core::array::from_fn(|i| b[row(i).expect("a row")]);
+            for i in 0..4 {
+                for k in 0..i {
+                    x[i] = x[i] - f.lu[i][k] * x[k];
+                }
+            }
+            for i in (0..4).rev() {
+                for k in i + 1..4 {
+                    x[i] = x[i] - f.lu[i][k] * x[k];
+                }
+                x[i] = x[i] / f.lu[i][i];
+            }
+            x
+        }
+
+        /// A polynomial of the solutions of `A x = b` and `A y = c` by one factorization; the
+        /// inputs are the entries of `A` by rows, then `b` and `c`. Returns whether a row was
+        /// exchanged too.
+        fn solved<T: Real>(inputs: &[T]) -> (T, bool) {
+            let a: M<T> = core::array::from_fn(|i| core::array::from_fn(|j| inputs[4 * i + j]));
+            let sides: [[T; 4]; 2] =
+                core::array::from_fn(|s| core::array::from_fn(|i| inputs[16 + 4 * s + i]));
+            let (f, kept) = if T::RECORDS_RULES && T::rules() {
+                let f = lu(&unrecorded(&a));
+                (f, Some(keep_lu(&a, &f).expect("a derivative in progress")))
+            } else {
+                (lu(&a), None)
+            };
+            let [x, y] = sides.map(|b| {
+                if kept.is_none() {
+                    return substituted(&f, &b);
+                }
+                let mut x = substituted(&f, &b.map(T::unrecorded));
+                let (values, integers) = (core::iter::empty(), core::iter::empty());
+                T::recorded_rule::<DenseSolve>(kept, b.into_iter(), values, integers, &mut x);
+                x
+            });
+            let value = (0..4).fold(T::zero(), |sum, k| {
+                sum + x[k] * y[(k + 1) % 4] + x[k] * T::from_i64(k as i64 + 1)
+            });
+            (value, (0..4).any(|i| f.perm[i] != T::from_i64(i as i64)))
+        }
+
+        let mut uniform = Uniform(0x0de5_e501);
+        let mut exchanged = 0;
+        for _ in 0..6 {
+            let x: Vec<Exact> = (0..24).map(|_| uniform.next()).collect();
+            let v: Vec<Exact> = (0..24).map(|_| uniform.next()).collect();
+            let rule = first(|x| solved(x).0, &x);
+            // The inputs; two calls of four outputs and an entry; the polynomial's sixteen.
+            assert_eq!(usage::<Exact>().operations, 24 + 2 * 5 + 16);
+            let recorded = by_operations(|| first(|x| solved(x).0, &x));
+            assert!(usage::<Exact>().operations > 24 + 2 * 5 + 16 + 50);
+            assert_eq!(rule, recorded);
+            assert!(rule.1.iter().all(|g| *g != Exact::zero()));
+            let along = second(|x| solved(x).0, &x, &v);
+            assert_eq!(along, by_operations(|| second(|x| solved(x).0, &x, &v)));
+            exchanged += usize::from(solved(&x).1);
+        }
+        assert!(exchanged > 0);
     }
 
     #[test]

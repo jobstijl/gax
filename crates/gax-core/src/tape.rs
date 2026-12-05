@@ -79,7 +79,7 @@
 
 extern crate std;
 
-use crate::coef::{AdjointKernel, Coef, Real};
+use crate::coef::{AdjointKernel, Coef, Kept, Real, Rule, Shared};
 use crate::field::Field;
 use crate::fp::Fp;
 use crate::jet::{Dual, IntoScalar};
@@ -104,10 +104,27 @@ const GUARDED: u32 = u32::MAX;
 /// call's outputs, which are the entries just before it.
 const CALL: u32 = u32::MAX - 1;
 
+/// In place of a third operand: the entry stands for a call of a rule (ADR-079: a direct
+/// solve). Its first operand is the rule call's number and its second the first of its
+/// outputs, which are the entries just before it. The smallest of the three markers.
+const RULE: u32 = u32::MAX - 2;
+
+/// In place of a block's number: the rule's call shares none.
+const NO_BLOCK: u32 = u32::MAX;
+
+std::thread_local! {
+    /// Whether the direct solves record their rules on this thread ([`set_rules`]).
+    static RULES: Cell<bool> = const { Cell::new(true) };
+}
+
 /// The storage behind [`Recorded`]. The module is private, so no other crate can name the
 /// trait that reaches a thread's tape: its entries are written through a raw pointer.
+/// A rule's pullback as an entry keeps it: `pull(shared, own, the outputs' adjoints, the
+/// inputs' adjoints to fill)` ([`Rule::pull`] at the tape's numbers).
+type Pull<V> = fn(Kept<'_, V>, Kept<'_, V>, &[V], &mut [V]);
+
 mod slot {
-    use super::{CALL, Coef, DEFAULT_CAPACITY, Vec};
+    use super::{Coef, DEFAULT_CAPACITY, Kept, RULE, Vec};
 
     /// One recorded operation: up to three operands, the result's derivative along the first
     /// two, and one along the third (the summand of a multiply-add). An operand that is a
@@ -158,6 +175,47 @@ mod slot {
         pub inputs: usize,
     }
 
+    /// What a rule keeps in the tape's side lists (ADR-079): `kept` numbers from `values` on,
+    /// and from `operands` on the entry numbers of `inputs` inputs and then `integers`
+    /// integers.
+    #[derive(Clone, Copy)]
+    pub struct Block {
+        pub values: usize,
+        pub kept: usize,
+        pub operands: usize,
+        pub inputs: usize,
+        pub integers: usize,
+        /// Whether one of its inputs is a recorded number.
+        pub recorded: bool,
+    }
+
+    impl Block {
+        /// The entry numbers of its inputs (0 for a constant).
+        pub fn inputs(self, operands: &[u32]) -> &[u32] {
+            &operands[self.operands..self.operands + self.inputs]
+        }
+
+        /// What it keeps for a pullback.
+        pub fn kept<'a, V>(self, values: &'a [V], operands: &'a [u32]) -> Kept<'a, V> {
+            let integers = self.operands + self.inputs;
+            Kept {
+                values: &values[self.values..self.values + self.kept],
+                integers: &operands[integers..integers + self.integers],
+            }
+        }
+    }
+
+    /// A call of a rule recorded as one entry: its pullback, its own block, the block it
+    /// shares with other calls (or `NO_BLOCK`), and how many outputs it has.
+    #[derive(Clone, Copy)]
+    pub struct RuleCall<V> {
+        /// `pull(shared, own, the outputs' adjoints, the inputs' adjoints to fill)`.
+        pub pull: super::Pull<V>,
+        pub own: u32,
+        pub shared: u32,
+        pub outputs: u32,
+    }
+
     /// The tape of one value type on one thread: the operations of the call in progress.
     pub struct Tape<V> {
         /// Entry 0 is never read; then the inputs, then the operations. While a call records,
@@ -169,7 +227,12 @@ mod slot {
         pub calls: Vec<Call<V>>,
         pub values: Vec<V>,
         pub operands: Vec<u32>,
-        /// The bytes of the three in the last call.
+        /// The recorded calls of rules and the blocks they keep, in the same side lists.
+        pub rules: Vec<RuleCall<V>>,
+        pub blocks: Vec<Block>,
+        /// Where a rule's pullback writes its inputs' adjoints, kept between sweeps.
+        pub scratch: Vec<V>,
+        /// The bytes of the side lists in the last call.
         pub last_side: usize,
         pub generation: u32,
         pub active: bool,
@@ -186,6 +249,9 @@ mod slot {
                 calls: Vec::new(),
                 values: Vec::new(),
                 operands: Vec::new(),
+                rules: Vec::new(),
+                blocks: Vec::new(),
+                scratch: Vec::new(),
                 last_side: 0,
                 generation: 1,
                 active: false,
@@ -203,11 +269,22 @@ mod slot {
             self.calls.len() * size_of::<Call<V>>()
                 + self.values.len() * size_of::<V>()
                 + self.operands.len() * size_of::<u32>()
+                + self.rules.len() * size_of::<RuleCall<V>>()
+                + self.blocks.len() * size_of::<Block>()
+        }
+
+        /// Empty the side lists: no call of a kernel or of a rule is recorded.
+        pub fn clear_side(&mut self) {
+            self.calls.clear();
+            self.values.clear();
+            self.operands.clear();
+            self.rules.clear();
+            self.blocks.clear();
         }
 
         /// The most entries the capacity allows, beside the calls recorded so far.
         pub fn most(&self) -> usize {
-            (self.capacity.saturating_sub(self.side()) / Self::PER_OPERATION).min(CALL as usize - 1)
+            (self.capacity.saturating_sub(self.side()) / Self::PER_OPERATION).min(RULE as usize - 1)
         }
 
         /// Take the entries recorded through the frame into the vector's length.
@@ -247,7 +324,7 @@ mod slot {
         fn magnitude(self) -> Self;
     }
 }
-use slot::{Call, Frame, Node, Slot, Tape};
+use slot::{Block, Call, Frame, Node, RuleCall, Slot, Tape};
 
 #[cold]
 #[inline(never)]
@@ -558,6 +635,201 @@ impl<V: Recorded> Coef for Var<V> {
         }
         record_call::<V, K, I, O>(x, &values, outputs)
     }
+    const RECORDS_RULES: bool = true;
+    #[inline(always)]
+    fn rules() -> bool {
+        RULES.get()
+    }
+    #[inline(always)]
+    fn unrecorded(self) -> Self {
+        Self::constant(self.value)
+    }
+    fn keep(
+        inputs: impl Iterator<Item = Self>,
+        values: impl Iterator<Item = Self>,
+        integers: impl Iterator<Item = u32>,
+    ) -> Option<Shared> {
+        V::with_tape(|t| {
+            let block = keep_block(t, inputs, values.map(|v| v.value), integers);
+            V::set_frame(if t.active && !t.full {
+                t.frame()
+            } else {
+                Frame::closed(t.generation)
+            });
+            Some(Shared {
+                block: block?,
+                generation: t.generation,
+            })
+        })
+    }
+    fn recorded_rule<R: Rule>(
+        shared: Option<Shared>,
+        inputs: impl Iterator<Item = Self>,
+        values: impl Iterator<Item = Self>,
+        integers: impl Iterator<Item = u32>,
+        outputs: &mut [Self],
+    ) {
+        V::with_tape(|t| {
+            let shared = shared.map_or(NO_BLOCK, |shared| {
+                if !t.active || shared.generation != t.generation {
+                    stale();
+                }
+                shared.block
+            });
+            let kept = values.chain(outputs.iter().copied()).map(|v| v.value);
+            if let Some(own) = keep_block(t, inputs, kept, integers) {
+                record_rule(t, R::pull::<V>, own, shared, outputs);
+            }
+            V::set_frame(if t.active && !t.full {
+                t.frame()
+            } else {
+                Frame::closed(t.generation)
+            });
+        });
+    }
+}
+
+/// Write a block into the side lists of the call in progress: the entry numbers of `inputs`,
+/// the `values` and the `integers`. Its number, or `None` where nothing records: outside a
+/// call (every input is then a constant) and on a full tape (which the block may fill).
+fn keep_block<V: Recorded>(
+    t: &mut Tape<V>,
+    inputs: impl Iterator<Item = Var<V>>,
+    values: impl Iterator<Item = V>,
+    integers: impl Iterator<Item = u32>,
+) -> Option<u32> {
+    let (values_at, operands_at) = (t.values.len(), t.operands.len());
+    let (active, generation) = (t.active, t.generation);
+    let mut recorded = false;
+    t.operands.extend(inputs.map(|v| {
+        if v.index != 0 {
+            if !active || v.generation != generation {
+                stale();
+            }
+            recorded = true;
+        }
+        v.index
+    }));
+    let inputs = t.operands.len() - operands_at;
+    let fits = active && !t.full && {
+        // What is known of the sizes before the lists grow by them.
+        let ahead = values.size_hint().0 * size_of::<V>() + integers.size_hint().0 * 4;
+        t.side() + size_of::<Block>() + ahead <= t.capacity
+    };
+    if fits {
+        t.values.extend(values);
+        t.operands.extend(integers);
+        t.blocks.push(Block {
+            values: values_at,
+            kept: t.values.len() - values_at,
+            operands: operands_at,
+            inputs,
+            integers: t.operands.len() - operands_at - inputs,
+            recorded,
+        });
+    }
+    if !fits || t.side() + V::len() as usize * Tape::<V>::PER_OPERATION > t.capacity {
+        if fits {
+            t.blocks.pop();
+        }
+        t.values.truncate(values_at);
+        t.operands.truncate(operands_at);
+        // At the capacity: recording stops, the values stay right.
+        t.full |= active;
+        return None;
+    }
+    Some(t.blocks.len() as u32 - 1)
+}
+
+/// Record the call of a rule whose block `own` was just kept: a leaf for each output, then the
+/// call's entry. With no recorded input, of its own or of the block it shares, the outputs
+/// stay the constants they are and the block is dropped.
+fn record_rule<V: Recorded>(
+    t: &mut Tape<V>,
+    pull: Pull<V>,
+    own: u32,
+    shared: u32,
+    outputs: &mut [Var<V>],
+) {
+    let block = t.blocks[own as usize];
+    let depends = block.recorded || (shared != NO_BLOCK && t.blocks[shared as usize].recorded);
+    t.sync();
+    let first = t.nodes.len();
+    let side = t.side() + size_of::<RuleCall<V>>();
+    let room = t.capacity.saturating_sub(side) / Tape::<V>::PER_OPERATION;
+    let fits = first + outputs.len() < room.min(RULE as usize - 1);
+    if !depends || !fits {
+        t.blocks.pop();
+        t.values.truncate(block.values);
+        t.operands.truncate(block.operands);
+        // At the capacity: recording stops, the values stay right.
+        t.full |= depends;
+        return;
+    }
+    let number = t.rules.len() as u32;
+    t.rules.push(RuleCall {
+        pull,
+        own,
+        shared,
+        outputs: outputs.len() as u32,
+    });
+    let zero = V::zero();
+    for (o, output) in outputs.iter_mut().enumerate() {
+        let own = (first + o) as u32;
+        t.nodes.push(Node {
+            da: zero,
+            db: zero,
+            a: own,
+            b: own,
+            c: own,
+        });
+        *output = Var {
+            value: output.value,
+            index: own,
+            generation: t.generation,
+            here: PhantomData,
+        };
+    }
+    t.nodes.push(Node {
+        da: zero,
+        db: zero,
+        a: number,
+        b: first as u32,
+        c: RULE,
+    });
+    V::set_len(t.nodes.len() as u32);
+}
+
+/// A recorded rule's call swept back: the adjoints of its outputs, from `first` on, through
+/// the rule's pullback, added to the adjoints of its own inputs and of its shared block's.
+#[inline(never)]
+fn pull_rule<V: Recorded>(
+    rule: RuleCall<V>,
+    blocks: &[Block],
+    values: &[V],
+    operands: &[u32],
+    first: usize,
+    adjoints: &mut [V],
+    scratch: &mut Vec<V>,
+) {
+    let own = blocks[rule.own as usize];
+    let shared = (rule.shared != NO_BLOCK).then(|| blocks[rule.shared as usize]);
+    let shared_inputs = shared.map_or(&[][..], |b| b.inputs(operands));
+    scratch.clear();
+    scratch.resize(own.inputs + shared_inputs.len(), V::zero());
+    (rule.pull)(
+        shared.map_or(Kept::EMPTY, |b| b.kept(values, operands)),
+        own.kept(values, operands),
+        &adjoints[first..first + rule.outputs as usize],
+        scratch,
+    );
+    let all = own.inputs(operands).iter().chain(shared_inputs);
+    for (&operand, &back) in all.zip(scratch.iter()) {
+        if operand != 0 {
+            let at = &mut adjoints[operand as usize];
+            *at = *at + back;
+        }
+    }
 }
 
 /// Record a call of the kernel `K` at the inputs `x` (their `values`), with the `outputs`
@@ -580,7 +852,7 @@ fn record_call<V: Recorded, K: AdjointKernel<I, O>, const I: usize, const O: usi
         let first = t.nodes.len();
         let side = size_of::<Call<V>>() + I * (size_of::<V>() + size_of::<u32>());
         let room = t.capacity.saturating_sub(t.side() + side) / Tape::<V>::PER_OPERATION;
-        if t.full || first + O + 1 > room.min(CALL as usize - 1) {
+        if t.full || first + O + 1 > room.min(RULE as usize - 1) {
             // At the capacity: recording stops, the values stay right.
             t.full = true;
             return outputs.map(Var::constant);
@@ -785,7 +1057,21 @@ pub fn release<V: Recorded>() {
         t.calls = Vec::new();
         t.values = Vec::new();
         t.operands = Vec::new();
+        t.rules = Vec::new();
+        t.blocks = Vec::new();
+        t.scratch = Vec::new();
     });
+}
+
+/// Turn the rules of the direct solves on or off on this thread, and return what they were
+/// (on, at first). With the rules, a direct solve on tape values is one call with its
+/// implicit rule (docs/design.md, ADR-079); without them it is recorded operation by
+/// operation, as every other function is. Both give the same derivative: the switch is for
+/// the checks of the one against the other, and for timing them. A factorization keeps the
+/// way it was made with.
+#[doc(hidden)]
+pub fn set_rules(on: bool) -> bool {
+    RULES.replace(on)
 }
 
 /// One call's use of the tape: its inputs are entries `1..=inputs`. Dropped, it clears the
@@ -807,9 +1093,7 @@ impl<V: Recorded> Session<V> {
             t.active = true;
             t.full = false;
             t.nodes.clear();
-            t.calls.clear();
-            t.values.clear();
-            t.operands.clear();
+            t.clear_side();
             let leaf = Node {
                 da: V::zero(),
                 db: V::zero(),
@@ -890,20 +1174,26 @@ impl<V: Recorded> Session<V> {
                     *at = *at + weight;
                 }
             }
-            let (nodes, adjoints) = (&t.nodes, &mut t.adjoints);
+            let (nodes, adjoints, scratch) = (&t.nodes, &mut t.adjoints, &mut t.scratch);
             for i in (1 + self.inputs..n).rev() {
                 let (mut node, w) = (nodes[i], adjoints[i]);
                 if magnitudes {
                     (node.da, node.db) = (node.da.magnitude(), node.db.magnitude());
                 }
                 let (a, b) = (node.a as usize, node.b as usize);
-                if node.c >= CALL {
+                if node.c >= RULE {
                     if node.c == GUARDED {
                         adjoints[a] = adjoints[a] + V::chain(w, node.da);
-                    } else {
+                    } else if node.c == CALL {
                         // A kernel's call (ADR-070): its adjoint, on the plain numbers.
                         let call = t.calls[a];
                         (call.pull)(&t.values[call.at..], &t.operands[call.at..], b, adjoints);
+                    } else {
+                        // A rule's call (ADR-079): its pullback, on the plain numbers.
+                        let (values, operands) = (&t.values, &t.operands);
+                        pull_rule(
+                            t.rules[a], &t.blocks, values, operands, b, adjoints, scratch,
+                        );
                     }
                 } else {
                     adjoints[a] = node.da.mul_add(w, adjoints[a]);
@@ -935,6 +1225,22 @@ impl<V: Recorded> Session<V> {
                     }
                     continue;
                 }
+                if node.c == RULE {
+                    // A rule's call counts as one operation on each of its outputs.
+                    let rule = t.rules[node.a as usize];
+                    let inputs = |block: u32| t.blocks[block as usize].inputs(&t.operands);
+                    let shared = if rule.shared == NO_BLOCK {
+                        &[][..]
+                    } else {
+                        inputs(rule.shared)
+                    };
+                    let all = inputs(rule.own).iter().chain(shared);
+                    let deepest = all.map(|&k| depth[k as usize]).max();
+                    for d in &mut depth[node.b as usize..i] {
+                        *d = 1 + deepest.unwrap_or(0);
+                    }
+                    continue;
+                }
                 let third = if node.c == GUARDED {
                     0
                 } else {
@@ -955,9 +1261,7 @@ impl<V: Recorded> Drop for Session<V> {
             t.last = (V::len() as usize).saturating_sub(1);
             t.last_side = t.side();
             t.nodes.clear();
-            t.calls.clear();
-            t.values.clear();
-            t.operands.clear();
+            t.clear_side();
             t.generation = t.generation.wrapping_add(1);
             t.active = false;
             V::set_len(0);
@@ -1276,9 +1580,333 @@ where
     (y.value.re, form::<X>(first), form::<X>(second))
 }
 
+/// `ℤ/p` with what a pivoting solver asks of its numbers, for the exact checks of the solvers'
+/// rules (ADR-079): the order of the representatives in place of the reals' (zero is below
+/// every other number, so any pivot taken is one that can be divided by), and no elementary
+/// function. A tape of its own, and one of its dual numbers.
+#[cfg(test)]
+pub(crate) mod exact {
+    use super::*;
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub(crate) struct Exact(pub(crate) Fp);
+
+    impl Add for Exact {
+        type Output = Self;
+        fn add(self, o: Self) -> Self {
+            Exact(self.0 + o.0)
+        }
+    }
+
+    impl Sub for Exact {
+        type Output = Self;
+        fn sub(self, o: Self) -> Self {
+            Exact(self.0 - o.0)
+        }
+    }
+
+    impl Mul for Exact {
+        type Output = Self;
+        fn mul(self, o: Self) -> Self {
+            Exact(self.0 * o.0)
+        }
+    }
+
+    impl Neg for Exact {
+        type Output = Self;
+        fn neg(self) -> Self {
+            Exact(-self.0)
+        }
+    }
+
+    impl Div for Exact {
+        type Output = Self;
+        fn div(self, o: Self) -> Self {
+            Exact(self.0 / o.0)
+        }
+    }
+
+    impl Coef for Exact {
+        fn zero() -> Self {
+            Exact(Fp::zero())
+        }
+        fn one() -> Self {
+            Exact(Fp::one())
+        }
+        fn from_i64(i: i64) -> Self {
+            Exact(Fp::from_i64(i))
+        }
+        fn from_f64(f: f64) -> Self {
+            Exact(Fp::from_f64(f))
+        }
+    }
+
+    impl Real for Exact {
+        const SCALAR: bool = true;
+        fn sqrt(self) -> Self {
+            unimplemented!("ℤ/p has no elementary functions")
+        }
+        fn abs(self) -> Self {
+            self
+        }
+        fn sin(self) -> Self {
+            self.sqrt()
+        }
+        fn cos(self) -> Self {
+            self.sqrt()
+        }
+        fn sinh(self) -> Self {
+            self.sqrt()
+        }
+        fn cosh(self) -> Self {
+            self.sqrt()
+        }
+        fn atan2(self, _: Self) -> Self {
+            self.sqrt()
+        }
+        fn ln(self) -> Self {
+            self.sqrt()
+        }
+        fn select_lt(a: Self, b: Self, x: Self, y: Self) -> Self {
+            if Self::all_lt(a, b) { x } else { y }
+        }
+        fn all_lt(a: Self, b: Self) -> bool {
+            a.0.get() < b.0.get()
+        }
+        fn epsilon() -> Self {
+            Self::zero()
+        }
+    }
+
+    recorded!(chain_ring, core::convert::identity; Exact, Dual<Exact, 1>);
+
+    /// Uniform numbers of `ℤ/p` (splitmix64).
+    pub(crate) struct Uniform(pub(crate) u64);
+
+    impl Uniform {
+        pub(crate) fn next(&mut self) -> Exact {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            Exact(Fp::new(z ^ (z >> 31)))
+        }
+    }
+
+    /// The gradient of `f` at `x`, and its derivative along `v` (the Hessian applied to `v`),
+    /// exactly: forward over reverse on the tape of dual numbers.
+    pub(crate) fn second<F>(f: F, x: &[Exact], v: &[Exact]) -> (Exact, Vec<Exact>, Vec<Exact>)
+    where
+        F: FnOnce(&[Var<Dual<Exact, 1>>]) -> Var<Dual<Exact, 1>>,
+    {
+        let session = Session::<Dual<Exact, 1>>::open(x.len());
+        let lifted: Vec<_> = (0..x.len())
+            .map(|k| session.input(k, Dual::new(x[k], [v[k]])))
+            .collect();
+        let y = f(&lifted);
+        let (first, along) = unwrap(session.pull([(y, Dual::one())], |adjoints| {
+            let part = |pick: fn(&Dual<Exact, 1>) -> Exact| adjoints.iter().map(pick).collect();
+            (part(|d| d.re), part(|d| d.du[0]))
+        }));
+        (y.value().re, first, along)
+    }
+
+    /// The value and the gradient of `f` at `x`, exactly.
+    pub(crate) fn first<F>(f: F, x: &[Exact]) -> (Exact, Vec<Exact>)
+    where
+        F: FnOnce(&[Var<Exact>]) -> Var<Exact>,
+    {
+        let session = Session::<Exact>::open(x.len());
+        let lifted: Vec<_> = (0..x.len()).map(|k| session.input(k, x[k])).collect();
+        let y = f(&lifted);
+        let slope = unwrap(session.pull([(y, Exact::one())], <[Exact]>::to_vec));
+        (y.value(), slope)
+    }
+
+    /// `f` with the solvers' rules off: every solve recorded operation by operation.
+    pub(crate) fn by_operations<R>(f: impl FnOnce() -> R) -> R {
+        let were = set_rules(false);
+        let result = f();
+        set_rules(were);
+        result
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `y = c x` for a factor `c` kept in a shared block and a vector `x`: a rule with its own
+    /// inputs and a shared one, as a solve by kept factors is.
+    struct Scale;
+
+    impl Rule for Scale {
+        fn pull<V: Coef>(shared: Kept<'_, V>, own: Kept<'_, V>, w: &[V], back: &mut [V]) {
+            let (c, n) = (shared.values[0], w.len());
+            // The call keeps `x`, and then the outputs.
+            let x = &own.values[..n];
+            assert_eq!(
+                (own.values.len(), own.integers, shared.integers),
+                (2 * n, &[7][..], &[3][..])
+            );
+            for i in 0..n {
+                back[i] = c * w[i];
+                back[n] = w[i].mul_add(x[i], back[n]);
+            }
+        }
+    }
+
+    /// `c x` as one call of [`Scale`] by the block `shared`, or operation by operation.
+    fn scaled<T: Coef>(c: T, shared: Option<Shared>, x: &[T]) -> Vec<T> {
+        let Some(shared) = shared else {
+            return x.iter().map(|&x| c * x).collect();
+        };
+        let plain = c.unrecorded();
+        let mut y: Vec<T> = x.iter().map(|&x| plain * x.unrecorded()).collect();
+        let (inputs, values) = (x.iter().copied(), x.iter().copied());
+        T::recorded_rule::<Scale>(Some(shared), inputs, values, core::iter::once(7), &mut y);
+        y
+    }
+
+    /// `Σ (c x)ᵢ (c² x)ᵢ + c`, the scalings as calls of one shared block or not.
+    fn scalings<T: Coef>(c: T, x: &[T], rule: bool) -> T {
+        let shared = if rule {
+            T::keep(
+                core::iter::once(c),
+                core::iter::once(c),
+                core::iter::once(3),
+            )
+        } else {
+            None
+        };
+        let once = scaled(c, shared, x);
+        let twice = scaled(c, shared, &once);
+        once.iter().zip(&twice).fold(c, |sum, (&a, &b)| sum + a * b)
+    }
+
+    #[test]
+    fn a_rule_is_one_entry_and_the_same_gradient() {
+        let x = [1.5f64, -0.5, 2.0, 0.25];
+        let f = |rule: bool| move |[c, x @ ..]: [Var<f64>; 4]| scalings(c, &x, rule);
+        let (plain, by_operations) = gradient_array(f(false), x);
+        // Four inputs; six products, three more and three sums.
+        assert_eq!(usage::<f64>().operations, 4 + 6 + 6);
+        let (value, by_rule) = gradient_array(f(true), x);
+        assert_eq!((value, by_rule), (plain, by_operations));
+        // Four inputs; two calls of three outputs and an entry each; three products and sums.
+        let used = usage::<f64>();
+        assert_eq!(used.operations, 4 + 8 + 6);
+        // Beside the entries: three blocks and two calls; the shared block's input, value and
+        // integer; per call three inputs, an integer, and three values and three outputs.
+        let side = 3 * size_of::<Block>() + 2 * size_of::<RuleCall<f64>>();
+        assert_eq!(
+            used.bytes,
+            18 * 40 + side + (4 + 8 + 4) + 2 * (3 * 4 + 4 + 6 * 8)
+        );
+        // The depth counts a call as one operation: two calls, a product and three sums.
+        let session = Session::<f64>::open(4);
+        let lifted: [Var<f64>; 4] = core::array::from_fn(|k| session.input(k, x[k]));
+        let y = scalings(lifted[0], &lifted[1..], true);
+        assert_eq!(session.depth(y), 6);
+        drop(session);
+        // On numbers without a tape nothing is kept, and the function is itself.
+        assert_eq!(scalings(x[0], &x[1..], true), plain);
+    }
+
+    #[test]
+    fn rules_under_second_derivatives_and_exactly() {
+        use exact::{Exact, Uniform, first, second};
+        let mut uniform = Uniform(0x5ca1e);
+        let x: Vec<Exact> = (0..5).map(|_| uniform.next()).collect();
+        let v: Vec<Exact> = (0..5).map(|_| uniform.next()).collect();
+        let by_operations = first(|x| scalings(x[0], &x[1..], false), &x);
+        assert_eq!(first(|x| scalings(x[0], &x[1..], true), &x), by_operations);
+        let by_operations = second(|x| scalings(x[0], &x[1..], false), &x, &v);
+        assert_eq!(
+            second(|x| scalings(x[0], &x[1..], true), &x, &v),
+            by_operations
+        );
+    }
+
+    #[test]
+    fn a_rule_of_constants_records_nothing() {
+        let (y, g) = gradient_array(
+            |[a]| {
+                // A constant factor and constant vectors: constants out, and no block is left.
+                let c = Var::from(3.0);
+                let shared = Var::keep(
+                    core::iter::once(c),
+                    core::iter::once(c),
+                    core::iter::once(3),
+                );
+                let y = scaled(c, shared, &[Var::from(2.0), Var::from(5.0)]);
+                assert_eq!(y, [Var::from(6.0), Var::from(15.0)]);
+                // The same block with a recorded vector: a call.
+                let z = scaled(c, shared, &[a]);
+                z[0] + y[1]
+            },
+            [1.0f64],
+        );
+        assert_eq!((y, g), (18.0, [3.0]));
+        // The input; the call's output and its entry; the sum.
+        assert_eq!(usage::<f64>().operations, 4);
+        // Outside a derivative nothing is kept: the solvers then run operation by operation.
+        let c = Var::<f64>::from(3.0);
+        assert_eq!(
+            Var::keep(
+                core::iter::once(c),
+                core::iter::once(c),
+                core::iter::empty()
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_rule_that_does_not_fit_fills_the_tape() {
+        let x = [1.5f64, -0.5, 2.0, 0.25];
+        let f = |[c, x @ ..]: [Var<f64>; 4]| scalings(c, &x, true);
+        // Room for the inputs, the shared block and the first call, not for the second.
+        let block = size_of::<Block>();
+        let call = block + size_of::<RuleCall<f64>>() + 3 * 4 + 4 + 6 * 8;
+        set_capacity::<f64>(9 * 40 + block + 16 + call + 40);
+        let session = Session::<f64>::open(4);
+        let lifted: [Var<f64>; 4] = core::array::from_fn(|k| session.input(k, x[k]));
+        let y = f(lifted);
+        assert_eq!(y.value(), scalings(x[0], &x[1..], false));
+        assert!(session.pull([(y, 1.0)], |_| ()).is_err());
+        drop(session);
+        // Not even for the shared block.
+        set_capacity::<f64>(5 * 40 + 8);
+        let session = Session::<f64>::open(4);
+        let lifted: [Var<f64>; 4] = core::array::from_fn(|k| session.input(k, x[k]));
+        assert_eq!(f(lifted).value(), scalings(x[0], &x[1..], false));
+        assert!(session.pull([(lifted[0], 1.0)], |_| ()).is_err());
+        drop(session);
+        set_capacity::<f64>(DEFAULT_CAPACITY);
+        assert_eq!(
+            gradient_array(f, x),
+            gradient_array(|[c, x @ ..]| scalings(c, &x, false), x)
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "outside the call")]
+    fn a_stale_block_panics() {
+        let mut kept = None;
+        let _ = gradient_array(
+            |[a]| {
+                kept = Var::keep(
+                    core::iter::once(a),
+                    core::iter::once(a),
+                    core::iter::once(3),
+                );
+                a
+            },
+            [1.0f64],
+        );
+        let _ = gradient_array(|[b]| scaled(b, kept, &[b])[0], [2.0f64]);
+    }
 
     #[test]
     fn entries_are_32_bytes_in_f64() {
