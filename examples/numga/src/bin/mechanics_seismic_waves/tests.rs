@@ -1,5 +1,8 @@
 //! numga's tests of the seismic waves: affine material response, rigid motions, the liquid's
-//! missing shear stiffness and its viscosity, and free elastic time evolution; and the frames.
+//! missing shear stiffness and its viscosity, free elastic time evolution and the fixture's
+//! normal modes; its scenario's checks of the planet's ring-down; and the frames. The tests
+//! keep the sizes of numga 35797de (the head shrank its fixture to 5 divisions, the free run to
+//! 20 steps and the uniform disk to 4) and its two fluid tests apart.
 
 use super::seismic::*;
 use gax::field::Field;
@@ -188,6 +191,54 @@ fn viscous_liquid_drags_shear_but_not_rigid_motion() {
         .map(|(f, v)| (f & v).s())
         .sum();
     assert!(rate > 0.0, "{rate}");
+}
+
+/// numga 6e6dbaa4's fact on its fixture: of the two-layer disk's six lowest squared
+/// frequencies the first three vanish (its rigid motions, within 1e-10) and the others are
+/// positive.
+#[test]
+fn normal_modes_begin_with_the_three_rigid_motions() {
+    let (ops, _, _) = disk_operators();
+    let (values, _) = ops.normal_modes(RIGID_MOTIONS + 3);
+    assert!(
+        values[..RIGID_MOTIONS].iter().all(|v| v.abs() < 1e-10),
+        "{values:?}"
+    );
+    assert!(
+        values[RIGID_MOTIONS..].iter().all(|v| *v > 0.0),
+        "{values:?}"
+    );
+}
+
+/// numga 6e6dbaa4's scenario checks, on the planet of the animation (64 divisions) through
+/// its 800 damped steps after the blow: a shift and a turn of the whole planet raise no force
+/// (1e-11); the energy falls from every frame to the next and more than half of it is left at
+/// the end; and the damping, which acts on rates of strain only, leaves the momentum and the
+/// angular momentum about the centre as the blow gave them (1e-11).
+#[test]
+fn the_planet_rings_down_and_keeps_its_momenta() {
+    let planet = planet(RADIAL_DIVISIONS);
+    let ops = &planet.operators;
+    let shift = ops.vertices().map(|_| ex());
+    let turn = ops.vertices().map(|v| v.commutator(Bivector::new(1.0)));
+    for rigid in [shift, turn] {
+        let force = ops.stiffness.of(&rigid);
+        let largest = force.iter().map(|f| f.norm()).fold(0.0, larger);
+        assert!(largest < 1e-11, "{largest:e}");
+    }
+    let (_, blow) = moon();
+    let start = blow_velocity(ops.vertices(), blow);
+    let rest = Field::<Point>::zeros(start.len());
+    let states = evolve(ops, rest, start.clone(), DAMPING_TIME, DT, FRAMES, SUBSTEPS);
+    assert_eq!(states.len(), FRAMES + 1);
+    let energies: Vec<f64> = states.iter().map(|(d, v)| ops.energy(d, v)).collect();
+    assert!(energies.windows(2).all(|e| e[1] < e[0]), "{energies:?}");
+    assert!(energies[FRAMES] / energies[0] > 0.5);
+    let last = &states[FRAMES].1;
+    let drift = (ops.momentum(last) - ops.momentum(&start)).norm();
+    assert!(drift < 1e-11, "{drift:e}");
+    let turned = ops.angular_momentum(last) - ops.angular_momentum(&start);
+    assert!(turned.abs() < 1e-11, "{turned:e}");
 }
 
 /// The ball's lowest modes, on a coarse mesh: its three rigid motions, then modes orthonormal

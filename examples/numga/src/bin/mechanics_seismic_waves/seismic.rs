@@ -187,6 +187,16 @@ impl Operators {
             .sum()
     }
 
+    /// The angular momentum about the origin: each rest vertex joined with its momentum (in
+    /// the plane a signed number), summed.
+    #[cfg(test)]
+    pub fn angular_momentum(&self, velocity: &Field<Point>) -> f64 {
+        let momenta = self.masses.iter().zip(velocity.iter());
+        (self.vertices().iter().zip(momenta))
+            .map(|(x, (m, v))| (x & (v * m.s())).s())
+            .sum()
+    }
+
     /// The `count` lowest normal modes: their angular frequencies squared and their shapes,
     /// orthonormal in the masses. The stiffness, a map from displacements to forces, becomes a
     /// map of displacements to themselves through the dual that takes a force to a point, and so
