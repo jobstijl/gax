@@ -112,6 +112,14 @@ numga has since folded its stress-energy into `constitutive` (6e38d341).
   (`fixtures/numga_photoelasticity.txt`). numga sums the beads' stress deviators in a shader
   with no reference on the CPU; the port's sum is gax, held in a test against the principal
   stresses of the disk's stress for the same contacts.
+  numga's lens camera up to `35797de` traced the blur outline against its directions: the
+  cone's form paired point first negates the quadratic's coefficients in PGA3D, so its
+  `(root - b) / a` was the step to the far side. `6e6dbaa4` pairs plane first and its samples
+  lie along their directions; the port takes the positive step whatever the pairing's sign,
+  and a test holds both roots against numga's numbers (`fixtures/numga_lens_camera.txt`).
+  numga's rainbow calls its `time` the direction "pairing to +1 with unit-frequency
+  sunlight"; `sunlight_wave & time` is −1 (`fixtures/numga_rainbow.txt`), which nothing
+  depends on, the frequency entering squared.
 * **Scale.** Large batches are scaled to stay interactive (crystal waves' headings, the
   dispersion scans, Kane-Mele's mass sweep), with the tests at numga's sizes where it matters;
   independent scans and runs at start-up are spread over the cores (`par_map`).
