@@ -733,6 +733,22 @@ mod tests {
         assert!(energies.windows(2).all(|w| w[1] > w[0]));
     }
 
+    /// The formation check of numga's `main` at `6e6dbaa4`: with the gate's inside at the
+    /// outside's potential the wire is gapped, its lowest excitation above 1; lowered to
+    /// `INSIDE` the segment is topological, and the lowest excitation, the pair of boundary
+    /// modes, lies below 1e-4.
+    #[test]
+    fn lowering_the_gate_forms_the_boundary_modes() {
+        let (potentials, energies) = formation(super::SPECTRAL_SAMPLES, super::ENERGIES);
+        assert_eq!(
+            (potentials[0], potentials[potentials.len() - 1]),
+            (OUTSIDE, INSIDE)
+        );
+        let (gapped, formed) = (energies[0][0], energies[energies.len() - 1][0]);
+        assert!(gapped > 1.0, "{gapped}");
+        assert!(formed < 1e-4, "{formed}");
+    }
+
     /// numga's `test_scenes_draw`: the frames draw, and two records apart they differ (the
     /// transport and the closing ends both move between them).
     #[test]
