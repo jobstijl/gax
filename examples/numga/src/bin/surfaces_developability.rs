@@ -363,9 +363,18 @@ mod tests {
 
     #[test]
     fn a_cylinder_is_developable() {
-        // Around every vertex of a cylinder the face normals lie on one great circle.
+        // Around every vertex of a cylinder the face normals lie on one great circle (numga's
+        // 1e-10 since `6e6dbaa4`; its earlier 1e-13 holds).
         let (mesh, vertices) = cylinder(6, 24);
         assert!(energies(&mesh, &vertices).iter().all(|e| e.abs() < 1e-13));
+        // numga's fact since `6e6dbaa4`: the energy's gradient vanishes there too, at every
+        // vertex (1e-10).
+        let (edges, angles) = corner_angles(&mesh, &vertices);
+        let (normals, spreads) = spread(&mesh, &edges, &angles);
+        let (_, directions) = least(&spreads);
+        let g = gradient(&mesh, &edges, &angles, &normals, &directions);
+        assert_eq!(g.len(), vertices.len());
+        assert!(g.iter().all(|g| g.norm() < 1e-10));
     }
 
     #[test]
