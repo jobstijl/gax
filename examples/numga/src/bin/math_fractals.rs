@@ -229,6 +229,12 @@ mod tests {
         let far = complex(2.5, 0.0);
         assert_eq!(escape(far, far, MANDELBROT_STEPS).1, 0);
 
+        // numga's check since `6e6dbaa4`: the slicing bivector is a unit one, at the first
+        // and at the last turn of the slice.
+        for angle in [0.0, super::QUARTER] {
+            assert!((slice_direction(angle).norm() - 1.0).abs() < 1e-12);
+        }
+
         let direction = slice_direction(0.0);
         let size = julia().grade::<2>().norm();
         let shadow = complex(-0.2, size);
