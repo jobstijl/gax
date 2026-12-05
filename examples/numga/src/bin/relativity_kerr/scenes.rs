@@ -1,12 +1,13 @@
 //! numga's `kerr/scenarios.py`: equatorial rays as the spin sweeps, and a coordinate-static
 //! camera looking at a thin disk around a spinning hole.
 
+use crate::coframe::{self, LocalRay, Polarized};
 use crate::disk::{
-    Coherency, Crossing, Disk, Resolution, disk_coherency, disk_temperature, frequency_ratio,
-    innermost_stable_orbit, resolve,
+    Coherency, Crossing, Disk, Resolution, coherency, disk_coherency, disk_temperature,
+    frequency_ratio, innermost_stable_orbit, resolve,
 };
 use crate::kerr::{
-    D, Hole, PolarizedRay, Ray, Rotor, along_x, along_y, along_z, camera_rays, camera_screen,
+    D, Hole, PolarizedRay, Ray, Rotor, V, along_x, along_y, along_z, camera_rays, camera_screen,
     camera_trace, initial_momentum, polarized_rates, rates, trace, x, xy, z,
 };
 use gax_numga_examples::par_map;
@@ -141,24 +142,57 @@ pub struct Glint {
 /// The crossing as the camera sees it. The gas orbits with the hole in its equatorial
 /// plane, and a blackbody shifted in frequency is a blackbody at the shifted temperature.
 pub fn glint(crossing: &Crossing<PolarizedRay>) -> Glint {
-    let hole = camera_hole();
     let PolarizedRay { ray, screen } = crossing.state;
-    let shift = frequency_ratio(ray.event, ray.momentum, eye(), xy(), hole);
+    let light = disk_coherency(
+        ray.event,
+        ray.momentum,
+        screen,
+        z(),
+        camera_hole(),
+        POLARIZATION_DEGREE,
+    );
+    seen(crossing, ray.event, ray.momentum, light)
+}
+
+/// A crossing at an event with a momentum and its light's coherency, as the camera sees it.
+fn seen<S>(crossing: &Crossing<S>, event: D, momentum: V, coherency: Coherency) -> Glint {
+    let hole = camera_hole();
+    let shift = frequency_ratio(event, momentum, eye(), xy(), hole);
     let temperature = disk_temperature(crossing.radius, xy(), hole, DISK_TEMPERATURE_SCALE);
     Glint {
-        event: ray.event,
+        event,
         radius: crossing.radius,
         weight: crossing.weight,
         temperature: shift * temperature,
-        coherency: disk_coherency(
-            ray.event,
-            ray.momentum,
-            screen,
-            z(),
-            hole,
-            POLARIZATION_DEGREE,
-        ),
+        coherency,
     }
+}
+
+/// What each camera pixel's ray met in the coframe formulation: the same camera, its rays
+/// their local null headings, stepped by Lorentz rotors.
+pub fn coframe_resolutions(size: [usize; 2]) -> Vec<Resolution<LocalRay<Polarized>>> {
+    let hole = camera_hole();
+    let disk = disk(hole);
+    let rays = coframe::camera_state(eye(), orientation(), size, half_view(), hole);
+    par_map(&rays, |ray| {
+        let steps = coframe::camera_trace_rotor(*ray, hole, STEP_FRACTION, CAMERA_STEPS);
+        resolve(steps, &disk, ESCAPE_RADIUS, capture_radius(hole), hole).0
+    })
+}
+
+/// A crossing of the coframe's ray as the camera sees it: its heading lowered to the momentum
+/// the gas reads, its coherency from the heading and the screen as they are.
+pub fn coframe_glint(crossing: &Crossing<LocalRay<Polarized>>) -> Glint {
+    let LocalRay { event, carried } = crossing.state;
+    let momentum = coframe::covector_momentum(event, carried.heading, camera_hole());
+    let light = coherency(
+        event,
+        carried.heading,
+        carried.screen,
+        z(),
+        POLARIZATION_DEGREE,
+    );
+    seen(crossing, event, momentum, light)
 }
 
 #[cfg(test)]
@@ -188,5 +222,35 @@ mod tests {
             let seen = glint(crossing);
             assert!(seen.temperature.is_finite() && seen.temperature >= 0.0);
         }
+    }
+
+    /// The same checks of the coframe's view, at the animation's 96 x 64 pixels (the port's
+    /// own: numga's scenes do not trace by the coframe). The rotors keep a heading null at the
+    /// ends of its steps, but a crossing is read between two of them, and a blend of two null
+    /// headings is not null: the same tolerance as the gauge view's, for the same steps.
+    #[test]
+    fn the_coframe_view_passes_the_scenes_checks() {
+        let image = coframe_resolutions([96, 64]);
+        for ((disk, sky), r) in shares(&image).iter().zip(&image) {
+            assert!(disk + sky <= 1.0 + 1e-13);
+            if r.sky.is_some() {
+                assert!((disk + sky - 1.0).abs() < 1e-13);
+            }
+        }
+        let hole = camera_hole();
+        assert!(image.iter().any(|r| !r.disk.is_empty()));
+        let mut nullity = 0.0;
+        for crossing in image.iter().flat_map(|r| &r.disk) {
+            let LocalRay { event, carried } = crossing.state;
+            let ray = Ray {
+                event,
+                momentum: coframe::covector_momentum(event, carried.heading, hole),
+            };
+            let defect = (ray.momentum & rates(ray, hole).event).s().abs();
+            nullity = gax_numga_examples::testing::larger(nullity, defect);
+            let seen = coframe_glint(crossing);
+            assert!(seen.temperature.is_finite() && seen.temperature >= 0.0);
+        }
+        assert!(nullity < 7e-2, "{nullity}");
     }
 }

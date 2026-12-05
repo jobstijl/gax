@@ -3,8 +3,8 @@
 //! its emission, and how a camera ray shares its light between the disk, the sky and the hole.
 
 use crate::kerr::{
-    B, D, Field, Hole, RayState, ScreenFrame, Step, V, field, local, proper_squared, rates, read,
-    space, squared, t, time,
+    B, D, Field, Hole, RayState, ScreenFrame, Step, V, field, local, proper_squared, read, space,
+    squared, t, time,
 };
 use gax::sta::{ScreenSlice, Vector, intrinsic};
 
@@ -21,7 +21,6 @@ pub fn screen_slice() -> Vector<(ScreenSlice,)> {
 
 /// Unit-intensity disk emission resolved along the transported camera axes; `normal` is the
 /// disk's plane, the slice that measures height above it.
-#[allow(clippy::disallowed_methods)] // a degree of polarization: the square of its share
 pub fn disk_coherency(
     event: D,
     momentum: V,
@@ -31,6 +30,19 @@ pub fn disk_coherency(
     polarization_degree: f64,
 ) -> Coherency {
     let heading = local(&field(event, hole), momentum);
+    coherency(event, heading, screen, normal, polarization_degree)
+}
+
+/// The same from the ray's heading in the local frame (numga `6e6dbaa4`'s `disk.coherency`,
+/// which each formulation calls with its own heading and local screen).
+#[allow(clippy::disallowed_methods)] // a degree of polarization: the square of its share
+pub fn coherency(
+    event: D,
+    heading: D,
+    screen: ScreenFrame,
+    normal: V,
+    polarization_degree: f64,
+) -> Coherency {
     let direction = space(heading) * read(t(), heading).recip();
     // The magnetic direction circles the normal, square to the plane through the normal and
     // the emitter. Emission is polarized perpendicular to it across the ray: in that plane,
@@ -169,9 +181,9 @@ pub fn crossing_fraction(start: D, end: D, normal: V) -> f64 {
 /// A ray's state where its step from `start` to `end` crosses the central plane `normal`,
 /// and its oblate radius there.
 pub fn disk_crossing<S: RayState>(start: S, end: S, normal: V, hole: Hole) -> (S, f64) {
-    let fraction = crossing_fraction(start.ray().event, end.ray().event, normal);
+    let fraction = crossing_fraction(start.event(), end.event(), normal);
     let state = start * (1.0 - fraction) + end * fraction;
-    (state, field(state.ray().event, hole).radius)
+    (state, field(state.event(), hole).radius)
 }
 
 /// The crossings of the disk a camera ray keeps: its direct, secondary and tertiary images,
@@ -266,8 +278,8 @@ pub fn resolve<S: RayState>(
         if step.crosses(disk.normal) {
             let (state, radius) = disk_crossing(step.start, step.end, disk.normal, hole);
             if disk.spans(radius) {
-                let at = state.ray();
-                let weight = remaining * disk.opacity(at.event, at.momentum, radius, hole);
+                let weight =
+                    remaining * disk.opacity(state.event(), state.momentum(hole), radius, hole);
                 remaining -= weight;
                 if filled < CROSSINGS && weight > 0.0 {
                     resolution.disk.push(Crossing {
@@ -281,7 +293,7 @@ pub fn resolve<S: RayState>(
         }
         if remaining > 0.0 && step.radius > escape_radius {
             resolution.sky = Some(Escape {
-                direction: rates(step.end.ray(), hole).event,
+                direction: step.end.tangent(hole),
                 weight: remaining,
             });
         }

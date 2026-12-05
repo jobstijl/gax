@@ -295,20 +295,38 @@ impl Mul<f64> for PolarizedRay {
     }
 }
 
-/// A state the integrator steps and the disk reads: a ray, with whatever it carries along.
+/// A state the integrator steps and the disk reads: a ray in any formulation, with whatever
+/// it carries along. It adds and scales, so a crossing of the disk is read between two states.
 pub trait RayState: Copy + Add<Output = Self> + Mul<f64, Output = Self> {
-    fn ray(&self) -> Ray;
+    /// Where the ray is.
+    fn event(&self) -> D;
+    /// Its covector momentum there, which the disk's gas reads.
+    fn momentum(&self, hole: Hole) -> V;
+    /// Its tangent there, the direction it is traced in.
+    fn tangent(&self, hole: Hole) -> D;
 }
 
 impl RayState for Ray {
-    fn ray(&self) -> Ray {
-        *self
+    fn event(&self) -> D {
+        self.event
+    }
+    fn momentum(&self, _: Hole) -> V {
+        self.momentum
+    }
+    fn tangent(&self, hole: Hole) -> D {
+        rates(*self, hole).event
     }
 }
 
 impl RayState for PolarizedRay {
-    fn ray(&self) -> Ray {
-        self.ray
+    fn event(&self) -> D {
+        self.ray.event
+    }
+    fn momentum(&self, _: Hole) -> V {
+        self.ray.momentum
+    }
+    fn tangent(&self, hole: Hole) -> D {
+        rates(self.ray, hole).event
     }
 }
 
@@ -438,28 +456,36 @@ pub fn unit_length(d: D) -> D {
     d * squared(d).sqrt().recip()
 }
 
-/// Pixel-centre rays of a coordinate-static camera at `eye`, row by row, looking along its
-/// orientation's `−Z`, with right `+Y` and up `−X`; `half_view` is the tangent of half the
-/// vertical field of view.
-pub fn camera_rays(
-    eye: D,
+/// The unit directions a camera looks along through its pixel centres, row by row, in its
+/// rest frame: along its orientation's `−Z`, with right `+Y` and up `−X`; `half_view` is the
+/// tangent of half the vertical field of view.
+pub fn sightlines(
     orientation: Rotor,
     [width, height]: [usize; 2],
     half_view: f64,
-    hole: Hole,
-) -> Vec<Ray> {
+) -> impl Iterator<Item = D> {
     let centre = |i: usize, n: usize| (i as f64 + 0.5) / n as f64 * 2.0 - 1.0;
     let aspect = width as f64 / height as f64;
+    (0..width * height).map(move |k| {
+        let across = centre(k % width, width) * half_view * aspect;
+        let up = -centre(k / width, height) * half_view;
+        unit_length(orientation >> (camera_forward() + camera_right() * across + camera_up() * up))
+    })
+}
+
+/// Pixel-centre rays of a coordinate-static camera at `eye`, along its [`sightlines`].
+pub fn camera_rays(
+    eye: D,
+    orientation: Rotor,
+    size: [usize; 2],
+    half_view: f64,
+    hole: Hole,
+) -> Vec<Ray> {
     let geometry = field(eye, hole);
     let boost = camera_boost(&geometry);
     let inverse = gauge_inverse(&geometry);
-    (0..width * height)
-        .map(|k| {
-            let across = centre(k % width, width) * half_view * aspect;
-            let up = -centre(k / width, height) * half_view;
-            let look =
-                orientation >> (camera_forward() + camera_right() * across + camera_up() * up);
-            let direction = unit_length(look);
+    sightlines(orientation, size, half_view)
+        .map(|direction| {
             // The future photon arrives opposite the direction the camera looks; its rest
             // frame is boosted into the Kerr–Schild frame before its heading is lowered into a
             // coordinate momentum.
@@ -479,12 +505,18 @@ pub fn screen_frame(right: D, up: D) -> ScreenFrame {
 }
 
 /// Orthonormal transverse camera axes, with horizontal `x` and vertical `y` screen inputs.
-#[allow(clippy::disallowed_methods)] // a length: the square root of its square
 pub fn camera_screen(ray: Ray, orientation: Rotor, hole: Hole) -> ScreenFrame {
     let geometry = field(ray.event, hole);
     let boost = camera_boost(&geometry);
     let heading = boost << local(&geometry, ray.momentum);
     let direction = space(heading) * -read(t(), heading).recip();
+    sightline_screen(boost, direction, orientation)
+}
+
+/// The camera's screen for the unit direction it looks along in its rest frame, carried into
+/// the local frame by its boost.
+#[allow(clippy::disallowed_methods)] // a length: the square root of its square
+pub fn sightline_screen(boost: Rotor, direction: D, orientation: Rotor) -> ScreenFrame {
     // The turn carrying the camera's forward onto the direction it looks to see the ray: the
     // reflection in the forward, then in the direction halfway between the two.
     let forward = orientation >> camera_forward();
@@ -507,7 +539,7 @@ pub struct Step<S> {
 impl<S: RayState> Step<S> {
     /// Whether the step crosses the central plane `normal`, the slice of height above it.
     pub fn crosses(&self, normal: V) -> bool {
-        read(normal, self.start.ray().event) * read(normal, self.end.ray().event) <= 0.0
+        read(normal, self.start.event()) * read(normal, self.end.event()) <= 0.0
     }
 }
 
@@ -521,14 +553,26 @@ pub fn camera_trace<S: RayState>(
     steps: usize,
     dynamics: fn(S, Hole) -> S,
 ) -> impl Iterator<Item = Step<S>> {
+    let advance = move |state, size| runge_kutta(|s| dynamics(s, hole), state, size);
+    camera_steps(start, hole, step_fraction, steps, advance)
+}
+
+/// The same steps by any integrator: `advance` takes a state one step of a given size.
+pub fn camera_steps<S: RayState>(
+    start: S,
+    hole: Hole,
+    step_fraction: f64,
+    steps: usize,
+    advance: impl Fn(S, f64) -> S,
+) -> impl Iterator<Item = Step<S>> {
     let mut state = start;
-    let mut radius = field(start.ray().event, hole).radius;
+    let mut radius = field(start.event(), hole).radius;
     (0..steps).map(move |_| {
-        let end = runge_kutta(|s| dynamics(s, hole), state, step_fraction * radius);
+        let end = advance(state, step_fraction * radius);
         let step = Step {
             start: state,
             end,
-            radius: field(end.ray().event, hole).radius,
+            radius: field(end.event(), hole).radius,
         };
         (state, radius) = (end, step.radius);
         step
@@ -808,6 +852,75 @@ pub mod tests {
                 assert!(((end.momentum & time()).s() - energy).abs() < ROUND_OFF);
             }
         }
+    }
+
+    /// The profile and the null direction of [`field`] over any coefficient, for jets to
+    /// differentiate: the same expressions, without the closed-form derivatives.
+    fn potential<T: gax::Real>(
+        position: intrinsic::Trivector<(), T>,
+        hole: Hole,
+    ) -> (T, intrinsic::Trivector<(), T>) {
+        let c = T::from_f64;
+        let (slice, time, turning) = (
+            t().map_coefs(c),
+            time().map_coefs(c),
+            hole.turning().map_coefs(c),
+        );
+        let spatial = position - time * (slice & position).s();
+        let volume = spatial.anticommutator(turning);
+        let height = volume ^ turning;
+        let volume_squared = volume.dot(volume).s();
+        let spin_squared = c(hole.spin_squared());
+        let offset = spatial.dot(spatial).s() - spin_squared;
+        let discriminant = (offset * offset - volume_squared * c(4.0)).sqrt();
+        let radius_squared = (offset + discriminant) * c(0.5);
+        let radius = radius_squared.sqrt();
+        let direction = (spatial * radius - spatial.commutator(turning) - height * radius.recip())
+            * (radius_squared + spin_squared).recip();
+        let denominator = radius_squared * radius_squared - volume_squared;
+        let profile = c(hole.mass) * radius * radius * radius / denominator;
+        (profile, time - direction)
+    }
+
+    /// The field's closed-form derivatives are numga's, by hand. Here jets take them from the
+    /// field's values: the profile's gradient, the null direction's derivative, and from that
+    /// the null covector's curl as numga defines it, `−(Vector ∧ D(Antivector)*)` traced over
+    /// the slices and the directions they read. To rounding, where the centred differences of
+    /// `directional_derivatives_drive_hamiltonian_rates` reach 2e-9.
+    #[test]
+    fn closed_form_gradients_and_curl_are_the_jets_of_the_field() {
+        use gax::jet::{gradient, jacobian};
+        let positions = [
+            event(0.0, 4.0, 2.0, 1.0),
+            event(3.0, -3.0, 1.0, 2.0),
+            event(-1.0, 2.0, -4.0, -1.0),
+        ];
+        let holes = [
+            tilted_hole(),
+            Hole::about_z(0.0, 1.0),
+            Hole::about_z(0.99, 1.0),
+        ];
+        let mut worst = [0.0; 5];
+        for hole in holes {
+            for position in positions {
+                let geometry = field(position, hole);
+                let (profile, profile_gradient) = gradient(|p| potential(p, hole).0, position);
+                let (null, null_gradient) = jacobian(|p| potential(p, hole).1, position);
+                worst[0] = larger(worst[0], (profile - geometry.profile).abs());
+                worst[1] = larger(worst[1], null.max_abs_diff(&geometry.null));
+                for d in directions() {
+                    let along = (geometry.profile_gradient & d).s();
+                    worst[2] = larger(worst[2], (profile_gradient.of(d).s() - along).abs());
+                }
+                worst[3] = larger(
+                    worst[3],
+                    null_gradient.max_abs_diff(&geometry.null_gradient),
+                );
+                let curl: B = -(V::slot() ^ null_gradient.hodge()).trace_inputs();
+                worst[4] = larger(worst[4], curl.max_abs_diff(&geometry.null_curl));
+            }
+        }
+        assert!(worst.into_iter().all(|e| e < 1e-14), "{worst:?}");
     }
 
     /// The inverse of a 4 × 4 matrix, by Gauss–Jordan elimination with partial pivoting.

@@ -13,8 +13,8 @@
 use crate::disk::Coherency;
 use crate::kerr::{
     B, D, Field, Hole, PolarizedRay, Ray, Rotor, ScreenFrame, V, camera_forward, camera_right,
-    camera_up, clock, field, gauge, gauge_inverse, overlap_gradient, read, screen_frame, space,
-    squared, t, time, unit_length,
+    camera_up, clock, field, gauge, gauge_inverse, overlap_gradient, read, screen_frame,
+    sightlines, space, squared, t, time,
 };
 use gax::sta::{Scalar, Screen, Vector, intrinsic};
 
@@ -193,22 +193,16 @@ pub fn camera_boost(geometry: &Field) -> Rotor {
 pub fn camera_rays(
     eye: D,
     orientation: Rotor,
-    [width, height]: [usize; 2],
+    size: [usize; 2],
     half_view: f64,
     hole: Hole,
 ) -> Vec<Ray> {
-    let centre = |i: usize, n: usize| (i as f64 + 0.5) / n as f64 * 2.0 - 1.0;
-    let aspect = width as f64 / height as f64;
     let geometry = field(eye, hole);
     let boost = camera_boost(&geometry);
     let lower = metric(&geometry).of(source_frame(&geometry));
-    (0..width * height)
-        .map(|k| {
-            let across = centre(k % width, width) * half_view * aspect;
-            let up = -centre(k / width, height) * half_view;
-            let look =
-                orientation >> (camera_forward() + camera_right() * across + camera_up() * up);
-            let heading = boost >> (time() - unit_length(look));
+    sightlines(orientation, size, half_view)
+        .map(|direction| {
+            let heading = boost >> (time() - direction);
             let momentum = lower.of(heading);
             Ray {
                 event: eye,

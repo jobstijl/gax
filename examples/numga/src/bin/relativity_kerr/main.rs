@@ -32,6 +32,15 @@
 //! polarization. numga's GPU variant renders the same camera in a WGSL shader; the CPU canvas
 //! stands in for it, and its shader tests are not ported.
 //!
+//! Since `6e6dbaa4` numga has a third formulation, `coframe.rs` here: the coframe (the gauge
+//! field's inverse) and its exterior derivative give the Levi-Civita connection by algebra, a
+//! map from a direction to the bivector that turns frames along it, built from maps of maps
+//! (an adjugate, the outermorphism onto planes, a trace over a pair of slots). A ray is its
+//! event and its null heading in the local frame, and the heading and the camera's screen are
+//! turned by Lorentz rotors, so they stay null and orthonormal to rounding. Its tests are
+//! numga's four, against both other formulations; the small view at the bottom is the same
+//! camera traced that way.
+//!
 //! Differences from numga: numga's screen directions and slices (`X Y` and `x y`) are STA's slot
 //! declarations `Screen` and `ScreenSlice`, which take part in no product, so the coherency's
 //! output and the polarization are held as trivectors; numga's batched loops become one loop per ray;
@@ -42,15 +51,17 @@
 //! <https://academic.oup.com/mnras/article/515/1/1316/6631564>.
 //!
 //! `kerr.rs` holds the geometry and the rays, `disk.rs` the disk, `metric.rs` the metric
-//! formulation, `scenes.rs` numga's two scenes, and `emission.rs` the colours of the disk's
-//! and the sky's light.
+//! formulation, `coframe.rs` the coframe's, `scenes.rs` numga's two scenes, and `emission.rs`
+//! the colours of the disk's and the sky's light.
 
+mod coframe;
 mod disk;
 mod emission;
 mod kerr;
 mod metric;
 mod scenes;
 
+use disk::{Crossing, Resolution};
 use emission::{Clumps, Sky, blackbody, blackbody_colour, emissivity, flowing_waves};
 use gax::{vga2d, vga3d};
 use gax_numga_examples::points;
@@ -70,6 +81,8 @@ const SECONDS: f32 = 6.4;
 const SWEEP_FRAMES: usize = 160;
 /// The camera's pixels, numga's: 68 000 rays, traced at start-up.
 const CAMERA_SIZE: [usize; 2] = [320, 213];
+/// The pixels of the same camera traced by the coframe formulation, for the small view.
+const COFRAME_SIZE: [usize; 2] = [96, 64];
 /// A star's image is this share of a pixel wide (numga's is that share of a texel of its sky
 /// texture).
 const STAR_WIDTH: f64 = 0.6;
@@ -84,12 +97,18 @@ struct Shine {
     glow: Light,
 }
 
-/// What the frames share: the sweep's equatorial paths at each spin, as points of the plane,
-/// the camera's disk crossings and the sky's light in each pixel, and the disk's clumps.
-struct Scene {
-    sweep: Vec<Vec<Vec<Point2>>>,
+/// A camera's view: its disk crossings, and the sky's light in each pixel.
+struct View {
     shines: Vec<Shine>,
     sky: Vec<Light>,
+}
+
+/// What the frames share: the sweep's equatorial paths at each spin, as points of the plane,
+/// the camera's view, the same by the coframe formulation, and the disk's clumps.
+struct Scene {
+    sweep: Vec<Vec<Vec<Point2>>>,
+    view: View,
+    coframe: View,
     clumps: Clumps,
 }
 
@@ -121,13 +140,17 @@ fn sweep_paths() -> Vec<Vec<Vec<Point2>>> {
     })
 }
 
-/// The camera's view: each disk crossing's glint and glow, and the light each pixel's
-/// escaped ray brings from the sky.
-fn camera_view() -> (Vec<Shine>, Vec<Light>) {
-    let resolutions = scenes::camera_resolutions(CAMERA_SIZE);
-    let star_width = STAR_WIDTH * 2.0 * scenes::half_view() / CAMERA_SIZE[1] as f64;
+/// A camera's view from what its rays met, in any formulation: each disk crossing's glint and
+/// glow, and the light each pixel's escaped ray brings from the sky. `height` is the camera's,
+/// in pixels.
+fn camera_view<S: Copy + Send + Sync>(
+    resolutions: &[Resolution<S>],
+    seen: fn(&Crossing<S>) -> Glint,
+    height: usize,
+) -> View {
+    let star_width = STAR_WIDTH * 2.0 * scenes::half_view() / height as f64;
     let sky = Sky::new();
-    let skies = par_map(&resolutions, |r| {
+    let skies = par_map(resolutions, |r| {
         // A captured ray, or one the disk absorbed whole, brings no sky.
         r.sky.map_or(light(0.0, 0.0, 0.0, 1.0), |escape| {
             // The direction's part in the lab's space, at unit length.
@@ -142,52 +165,52 @@ fn camera_view() -> (Vec<Shine>, Vec<Light>) {
         .flat_map(|(pixel, r)| r.disk.iter().map(move |c| (pixel, *c)))
         .collect();
     let shines = par_map(&crossings, |(pixel, crossing)| {
-        let glint = scenes::glint(crossing);
+        let glint = seen(crossing);
         Shine {
             pixel: *pixel,
             glow: blackbody(glint.temperature) * glint.weight as f32,
             glint,
         }
     });
-    (shines, skies)
+    View { shines, sky: skies }
 }
 
 fn scene() -> Scene {
-    let (shines, sky) = camera_view();
+    let gauge = scenes::camera_resolutions(CAMERA_SIZE);
+    let coframe = scenes::coframe_resolutions(COFRAME_SIZE);
     Scene {
         sweep: sweep_paths(),
-        shines,
-        sky,
+        view: camera_view(&gauge, scenes::glint, CAMERA_SIZE[1]),
+        coframe: camera_view(&coframe, scenes::coframe_glint, COFRAME_SIZE[1]),
         clumps: Clumps::new(),
     }
 }
 
-/// The camera's pixels at time `t`, as seen and through the polarizer: the sky, and each
+/// A view's pixels at time `t`, as seen and through the polarizer: the sky, and each
 /// disk crossing's glow, textured where its gas is. Through the polarizer each crossing
 /// passes its transmitted power, doubled to make up for the half of unpolarized light a
 /// polarizer stops.
-fn camera_lights(s: &Scene, t: f32) -> (Vec<Light>, Vec<Light>) {
+fn camera_lights(view: &View, clumps: &Clumps, t: f32) -> (Vec<Light>, Vec<Light>) {
     let progress = f64::from(t / SECONDS);
     let turn = core::f64::consts::PI * progress;
     // From `x` towards `y`: `exp(−½ turn xy)` in `x+y+z+t-`.
     let analyzer = (kerr::xy() * (-turn / 2.0)).exp() >> x();
-    let lit = par_map(&s.shines, |shine| {
-        let waves = flowing_waves(&s.clumps, &shine.glint, progress);
+    let lit = par_map(&view.shines, |shine| {
+        let waves = flowing_waves(clumps, &shine.glint, progress);
         let light = shine.glow * emissivity(shine.glint.radius, waves) as f32;
         let passed = 2.0 * disk::transmitted(shine.glint.coherency, analyzer);
         (light, light * passed as f32)
     });
-    let (mut seen, mut polarized) = (s.sky.clone(), s.sky.clone());
-    for (shine, (light, passed)) in s.shines.iter().zip(lit) {
+    let (mut seen, mut polarized) = (view.sky.clone(), view.sky.clone());
+    for (shine, (light, passed)) in view.shines.iter().zip(lit) {
         seen[shine.pixel] += light;
         polarized[shine.pixel] += passed;
     }
     (seen, polarized)
 }
 
-/// The camera's pixels over `rect`, blended between pixel centres.
-fn draw_view(c: &mut Canvas, rect: Rect, pixels: &[Light]) {
-    let [width, height] = CAMERA_SIZE;
+/// A camera's `width` by `height` pixels over `rect`, blended between pixel centres.
+fn draw_view(c: &mut Canvas, rect: Rect, pixels: &[Light], [width, height]: [usize; 2]) {
     let at = |i: isize, j: isize| {
         let (i, j) = (
             i.clamp(0, width as isize - 1),
@@ -211,8 +234,8 @@ fn draw_view(c: &mut Canvas, rect: Rect, pixels: &[Light]) {
 }
 
 /// A camera view with its title above it.
-fn titled_view(c: &mut Canvas, rect: Rect, pixels: &[Light], title: &str) {
-    draw_view(c, rect, pixels);
+fn titled_view(c: &mut Canvas, rect: Rect, pixels: &[Light], size: [usize; 2], title: &str) {
+    draw_view(c, rect, pixels, size);
     let at = rect.lo + Point2::direction(0.0, -7.0);
     c.text(title, at, 12.0, palette::INK, Align::Left);
 }
@@ -262,14 +285,14 @@ fn draw_temperature_bar(c: &mut Canvas, rect: Rect) {
     });
     c.unclip();
     let size = 11.0;
-    for k in [3000.0, 6000.0, 9000.0] {
+    for k in [3000.0, 9000.0] {
         let fraction = ((k - RANGE[0]) / (RANGE[1] - RANGE[0])) as f32;
         let foot = rect.bottom_left() + Point2::direction(fraction * rect.width(), size * 1.4);
         let label = format!("{k:.0}");
         c.text(&label, foot, size, palette::INK, Align::Center);
     }
     let title = rect.lo + Point2::direction(0.0, -size * 0.6);
-    let name = "OBSERVED TEMPERATURE, K";
+    let name = "OBSERVED, K";
     c.text(name, title, size, palette::INK, Align::Left);
 }
 
@@ -298,12 +321,13 @@ fn draw(c: &mut Canvas, s: &Scene, t: f32) {
     );
 
     // The camera's view on the right, and below it the polarized view and the colours.
-    let (seen, polarized) = camera_lights(s, t);
+    let (seen, polarized) = camera_lights(&s.view, &s.clumps, t);
     let aspect = CAMERA_SIZE[1] as f32 / CAMERA_SIZE[0] as f32;
     let view_width = (h * 0.56) / aspect;
     let left = w - margin - view_width;
     let view = Rect::new(left, top, w - margin, top + view_width * aspect);
-    titled_view(c, view, &seen, "THE CAMERA, 75 DEG FROM THE SPIN AXIS");
+    let title = "THE CAMERA, 75 DEG FROM THE SPIN AXIS";
+    titled_view(c, view, &seen, CAMERA_SIZE, title);
 
     let below = view.hi.to_euclidean()[1] + size * 2.0;
     let small_height = h - margin * 0.5 - below;
@@ -313,12 +337,24 @@ fn draw(c: &mut Canvas, s: &Scene, t: f32) {
         left + small_height / aspect,
         below + small_height,
     );
-    titled_view(c, small, &polarized, "THROUGH A POLARIZER");
-    let glyph = small.top_right() + Point2::direction(size * 2.0, size * 1.5);
-    draw_analyzer(c, glyph, size, core::f32::consts::PI * t / SECONDS);
+    titled_view(c, small, &polarized, CAMERA_SIZE, "POLARIZED");
 
-    let bar_left = small.hi.to_euclidean()[0] + size * 4.5;
-    let bar = Rect::new(bar_left, below + size * 4.0, w - margin, below + size * 5.4);
+    // The same camera by the coframe formulation, beside it.
+    let (by_coframe, _) = camera_lights(&s.coframe, &s.clumps, t);
+    let third_left = small.hi.to_euclidean()[0] + size * 1.3;
+    let third = Rect::new(
+        third_left,
+        below,
+        third_left + small.width(),
+        below + small_height,
+    );
+    titled_view(c, third, &by_coframe, COFRAME_SIZE, "BY THE COFRAME");
+
+    // The polarizer's axis and the colours, in the corner left.
+    let corner = third.hi.to_euclidean()[0] + size * 1.3;
+    let glyph = Point2::xy(corner + size, below + size);
+    draw_analyzer(c, glyph, size, core::f32::consts::PI * t / SECONDS);
+    let bar = Rect::new(corner, below + size * 4.4, w - margin, below + size * 5.8);
     draw_temperature_bar(c, bar);
     caption(
         c,
