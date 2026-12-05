@@ -184,6 +184,20 @@ fn through_a_solver_that_skips_zeros() {
     for ((_, _, cell), (_, _, want)) in curvature.couplings().zip(second.couplings()) {
         assert!(cell.abs_diff_eq(&want, 1e-12));
     }
+    // That was the solve as one call with its rule (ADR-079), whose pass over the cells
+    // reaches the ones that are zero here. Recorded operation by operation: the same.
+    let rules = tape::set_rules(false);
+    let (v3, recorded) = field::gradient(settled, &x);
+    let (_, _, by_operations) = field::hessian(settled, &x);
+    tape::set_rules(rules);
+    assert_eq!(value.to_bits(), v3.to_bits());
+    for (a, b) in slope.iter().zip(recorded.iter()) {
+        assert!(a.abs_diff_eq(&b, 1e-13 * size));
+    }
+    assert_eq!(curvature.couplings_len(), by_operations.couplings_len());
+    for ((_, _, cell), (_, _, want)) in curvature.couplings().zip(by_operations.couplings()) {
+        assert!(cell.abs_diff_eq(&want, 1e-12));
+    }
 }
 
 /// In floats the Hessian by columns is the forward one within rounding, with its blocks, and
