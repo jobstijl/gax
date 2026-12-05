@@ -24,17 +24,6 @@ pub fn ellipsoid_in(centre: P, frame: [Plane; 3], semi: [f64; 3]) -> Quadric {
     q
 }
 
-/// The Euclidean inner product of two directions: of the planes through the origin they are
-/// normal to.
-pub fn dot(a: Direction, b: Direction) -> f64 {
-    (a.dual() | b.dual()).s()
-}
-
-/// The Euclidean length of a direction: the norm of the planes normal to it.
-pub fn length(d: Direction) -> f64 {
-    d.dual().norm()
-}
-
 /// The value with its magnitude held to the limit (numga's, branch free: the smaller of the
 /// magnitude and the limit, over the magnitude).
 pub fn clamp(value: f64, limit: f64) -> f64 {
@@ -99,7 +88,7 @@ pub fn lowest_point(surface: Quadric, normal: Direction) -> P {
 
 /// The direction less its part along the ground's normal: its part in the ground's plane.
 pub fn along_ground(d: Direction, normal: Direction) -> Direction {
-    d - normal * dot(d, normal)
+    d - normal * d.ideal_dot(normal)
 }
 
 /// The body's twist per unit forque along a line, and its compliance along that line.
@@ -152,7 +141,7 @@ pub fn project_contacts(
         // limit: back toward where the contact's material point was, in the ground's plane.
         let shift = contact - (before >> (motor << contact));
         let slip = along_ground(shift.cast::<Direction>(), normal);
-        let slip_length = length(slip);
+        let slip_length = slip.ideal_norm();
         let line = contact & (slip / -(slip_length + 1e-12));
         let (step, give) = compliance(motor, inertia_inv, line);
         let stick = slip_length / (give + 1e-12);
@@ -168,7 +157,7 @@ pub fn project_contacts(
         // pressing impulse.
         let velocity = contact.commutator(motor >> rate).cast::<Direction>();
         let sliding = along_ground(velocity, normal);
-        let speed = length(sliding);
+        let speed = sliding.ideal_norm();
         let line = contact & (sliding / -(speed + 1e-12));
         let (step, give) = compliance(motor, inertia_inv, line);
         rate += step * clamp(speed / (give + 1e-12), press * dynamic / dt);

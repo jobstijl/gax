@@ -324,7 +324,8 @@ fn render(c: &mut Canvas, motor: M, parts: &[Quadric], ground: Quadric, view: Re
     // along its +z), and up and to the right on screen (its +y and -x).
     let to64 = |p: Point<(), f32>| p.map_coefs(f64::from);
     let lamp = to64(cam.pose >> Point::direction(0.3, 0.8, -1.0)).cast::<Direction>();
-    let facing = |n: Direction| (dot(n, lamp) / (length(n) * length(lamp))).abs() as f32;
+    let facing =
+        |n: Direction| (n.ideal_dot(lamp) / (n.ideal_norm() * lamp.ideal_norm())).abs() as f32;
     // The parts in the world, and four planes through the top's axis an eighth of a turn
     // apart: crossing any of them flips the sign of the product of a point's distances to
     // them, so that sign alternates from one eighth of a turn about the axis to the next.
@@ -461,7 +462,7 @@ mod tests {
         let tangent = e.of(p).dual().cast::<Direction>();
         let across = (Point::from(tangent) & Point::from(slanted)).norm();
         assert!(
-            across < 1e-12 && dot(tangent, slanted) < 0.0,
+            across < 1e-12 && tangent.ideal_dot(slanted) < 0.0,
             "facing against the normal"
         );
         let ground = bowl(BASE.ground_curvature);

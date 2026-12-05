@@ -509,7 +509,7 @@ mod tests {
         for trial in [[0.2, -0.3, 0.15], [-0.1, 0.25, -0.12]].map(Twist::from_coeffs) {
             for ((m, dir), t) in mounts().iter().zip(directions()).zip(thrusters) {
                 let v = m.commutator(trial);
-                let power = dir.e20() * v.e20() + dir.e01() * v.e01();
+                let power = dir.ideal_dot(v);
                 assert!((power - (t & trial).s()).abs() < 1e-10, "{power}");
             }
         }
