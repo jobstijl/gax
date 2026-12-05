@@ -284,7 +284,7 @@ fn shown() -> Shown {
     Shown { mesh, dual_edges }
 }
 
-/// One turn of the boosts: numga's 48 frames of 80 ms.
+/// One turn of the boosts: numga's 96 frames of 40 ms.
 const SECONDS: f32 = 3.84;
 /// The points drawn around each circle on the sphere.
 const CIRCLE_SAMPLES: usize = 64;
@@ -414,7 +414,7 @@ mod tests {
     use gax_numga_examples::mesh::Vector3;
 
     /// numga's frames of one turn of the boosts.
-    const FRAMES: usize = 48;
+    const FRAMES: usize = 96;
 
     /// The distance from the centre to the line of each edge between apexes: the area of the
     /// parallelogram of its ends over its length.
@@ -433,6 +433,10 @@ mod tests {
         values.into_iter().all(|v| (v - target).abs() < tolerance)
     }
 
+    /// The checks of numga's `main()`, over every frame of the turn. numga's own test at
+    /// `6e6dbaa4` takes the first of two frames, and the boosts of a turn cut in two are both
+    /// the identity (the rapidity goes as `sin²` of the turn angle, 0 and π); the port keeps
+    /// the boosted frames.
     #[test]
     fn circles_touch_along_every_edge_and_both_polyhedra_touch_the_sphere_under_every_boost() {
         let mesh = centred();
