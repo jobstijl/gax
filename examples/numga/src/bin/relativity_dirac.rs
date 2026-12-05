@@ -450,6 +450,7 @@ mod tests {
     use gax::vga3d;
 
     use gax_numga_examples::rng::{Draw, rng};
+    use gax_numga_examples::testing::larger;
 
     /// `ψ >> v == ρ (R >> v)` for vectors; on bivectors the spinor's sandwich is its frame's
     /// extension times `exp(I β) / ρ`.
@@ -516,6 +517,21 @@ mod tests {
         let h = hamiltonian(p, MASS);
         let unit = Even::slot() * spin_plane();
         assert!(h.of(unit.of(probe)).max_abs_diff(&unit.of(h.of(probe))) < 1e-12);
+    }
+
+    /// The scene's fact at numga `6e6dbaa4`: the even mixture of positive and negative energy
+    /// has no net drift along the momentum. Every point of its path, over the scene's whole
+    /// run, stays within 0.01 of the plane `z = 0`; the electron with a tenth of negative
+    /// energy drifts well out of it.
+    #[test]
+    fn the_even_mixture_has_no_net_drift_along_the_momentum() {
+        let p = momentum(0.0, 0.0, 0.3);
+        let (_, _, paths) = trembling(p, super::DURATION, super::SAMPLES);
+        let level = gax::pga3d::Plane::new(0.0, 0.0, 1.0, 0.0);
+        let rise =
+            |path: &[Place]| (path.iter()).fold(0.0, |m, at| larger(m, (level & *at).s().abs()));
+        assert!(rise(&paths[2]) < 1e-2, "{}", rise(&paths[2]));
+        assert!(rise(&paths[0]) > 1.0, "{}", rise(&paths[0]));
     }
 
     #[test]
