@@ -5,9 +5,13 @@
 //! In numga's spacetime of the plane (`x+y+t-`, `shared/sta2d.rs`), the planes of space
 //! (`Spatial`, `x y`) read positions and displacements, which are their intrinsic complements
 //! (`Temporal`, `xt yt`, intrinsic: numga's `Point-`); an electric field is a plane through time
-//! (`Temporal`, extrinsic), a charge an intrinsic amount. The elastic map pairs two changes of
-//! shape, each a displacement with the gradient it varies along; the piezoelectric map sends one
-//! to a polarization; the dielectric map sends a field to the polarization it induces.
+//! (`Temporal`, extrinsic), a charge an intrinsic amount. A polarization or an electric
+//! displacement is an excitation, the sheet a direction sweeps through time (`Spatial`, intrinsic:
+//! the field's dual kind, which a field reads by `&` with nothing between). The elastic map pairs
+//! two changes of shape, each a displacement with the gradient it varies along; the piezoelectric
+//! map sends one to an excitation; the dielectric map sends a field to the excitation it induces.
+//! (Until numga `6e6dbaa4` the two maps returned directions, and every use swept them through
+//! time: the same numbers, with `& time` now once, in `constitutive`.)
 
 use gax::field::{BlockMap, Field, SparseMap};
 use gax::mesh::Topology;
@@ -28,10 +32,13 @@ pub type Amount = sta2d::intrinsic::Pseudoscalar;
 pub type Strain = sta2d::Spatial<(Point,)>;
 /// The elastic form, pairing two changes of shape (numga's `Elastic`).
 pub type Elastic = sta2d::Scalar<(Point, Plane, Point, Plane)>;
-/// The piezoelectric map, a change of shape to a polarization (numga's `Polarization`).
-pub type Polarization = sta2d::intrinsic::Temporal<(Point, Plane)>;
-/// The dielectric map, a field to the polarization it induces (numga's `Permittivity`).
-pub type Permittivity = sta2d::intrinsic::Temporal<(Electric,)>;
+/// A polarization or an electric displacement: the sheet a direction sweeps through time, the
+/// field's dual kind (numga's `Excitation-`, `x y` intrinsic).
+pub type Excitation = sta2d::intrinsic::Spatial;
+/// The piezoelectric map, a change of shape to its polarization (numga's `Polarization`).
+pub type Polarization = sta2d::intrinsic::Spatial<(Point, Plane)>;
+/// The dielectric map, a field to the excitation it induces (numga's `Permittivity`).
+pub type Permittivity = sta2d::intrinsic::Spatial<(Electric,)>;
 /// The blocks' cells: displacement to force, potential to force, potential to charge.
 pub type MechanicalMap = sta2d::Spatial<(Point,)>;
 pub type CouplingMap = sta2d::Spatial<(Scalar,)>;
@@ -65,6 +72,11 @@ pub fn pole() -> Point {
     dual(y())
 }
 
+/// The sheet a direction sweeps through time: the excitation along it.
+pub fn sheet(direction: Point) -> Excitation {
+    (direction & time()).cast::<sta2d::Spatial>()
+}
+
 /// A point's place, read by `x` and `y`.
 pub fn coordinates(p: Point) -> [f64; 2] {
     [(x() & p).s(), (y() & p).s()]
@@ -96,8 +108,8 @@ pub struct Material {
 /// The constitutive maps from orthonormal material planes, transverse then parallel to poling.
 /// Each plane reads extension along its own direction: a displacement read by the plane, times
 /// the gradient read on the plane's direction; the mixed reading is shear. Extension polarizes
-/// along the poling direction, shear across it; the field is read on each material direction
-/// swept through time.
+/// along the poling direction's sheet through time, shear along the transverse one's; the field
+/// is read on each material direction's sheet.
 pub fn constitutive(directions: [Plane; 2], c: &Constants) -> Material {
     let [transverse, poled] = directions;
     let reading = |d: Plane, along: Plane| (d & Point::slot()) * (Plane::slot() & dual(along));
@@ -107,15 +119,15 @@ pub fn constitutive(directions: [Plane; 2], c: &Constants) -> Material {
         + stretches[1] * stretches[1] * c.stretch_stiffness[1]
         + (stretches[0] * stretches[1] + stretches[1] * stretches[0]) * c.cross_stiffness
         + shear * shear * c.shear_stiffness;
-    let polarization = (dual(poled)
+    let [transverse_sheet, poling_sheet] = directions.map(|d| sheet(dual(d)));
+    let polarization = (poling_sheet
         * (stretches[0] * c.stretch_polarization[0] + stretches[1] * c.stretch_polarization[1])
-        + dual(transverse) * shear * c.shear_polarization)
-        .cast::<sta2d::Temporal>();
-    let permittivity = (0..2)
-        .map(|i| {
-            let d = dual(directions[i]);
-            (d * (Electric::slot() & (d & time())) * c.permittivities[i]).cast::<sta2d::Temporal>()
-        })
+        + transverse_sheet * shear * c.shear_polarization)
+        .cast::<sta2d::Spatial>();
+    let permittivity = [transverse_sheet, poling_sheet]
+        .into_iter()
+        .zip(c.permittivities)
+        .map(|(s, weight)| (s * (Electric::slot() & s) * weight).cast::<sta2d::Spatial>())
         .fold(Permittivity::zero(), |a, b| a + b);
     Material {
         elastic,
@@ -196,8 +208,8 @@ pub struct Blocks {
 
 /// The blocks of a strip: each shape gradient bound into the continuum maps gives a triangle's
 /// nodal work, polarization and field, the test corner first; the work form read as the force
-/// paired with a test displacement; the polarization swept through time, the field's work-dual,
-/// read backwards for the converse effect; and every triangle's blocks summed onto the pairs of
+/// paired with a test displacement; the polarization, the field's work-dual, read backwards for
+/// the converse effect; and every triangle's blocks summed onto the pairs of
 /// its corners, weighted by its area and the strip's width.
 pub fn assemble(
     mesh: &Topology<3>,
@@ -221,10 +233,9 @@ pub fn assemble(
                 let work = material.elastic.at::<1>().of(g[b]).at::<2>().of(g[a]);
                 let force: MechanicalMap = pairing.solve(work);
                 mechanical.push((va, vb, force * weight));
-                let mixed = -((polarized[a] & time()).adjugate().of(fields[b]));
-                coupling.push((va, vb, mixed.cast::<sta2d::Spatial>() * weight));
-                let induced =
-                    (material.permittivity.of(fields[b]) & time()).cast::<sta2d::Spatial>();
+                let mixed: CouplingMap = -(polarized[a].adjugate().of(fields[b]));
+                coupling.push((va, vb, mixed * weight));
+                let induced = material.permittivity.of(fields[b]);
                 let charge = -(fields[a].adjugate().of(induced));
                 dielectric.push((va, vb, charge * weight));
             }

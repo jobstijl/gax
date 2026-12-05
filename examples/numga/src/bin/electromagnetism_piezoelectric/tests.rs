@@ -1,11 +1,12 @@
-//! numga's tests: the material's covariance under rigid motions, its stress-free response
+//! numga's tests (at `6e6dbaa4`; on the strips numga's tests had at `35797de`, which are finer
+//! than the head's and pass at the same bounds): the material's covariance under rigid motions, its stress-free response
 //! against the measured PZT-5A data, the patch tests, reciprocity of actuation and sensing, the
 //! floating electrode, reversed poling, the assembled loads as the variation of the enthalpy, and
 //! convergence to the slender bimorph's response.
 
 use super::piezo::*;
 use super::scenes::*;
-use crate::sta2d::{self, time};
+use crate::sta2d;
 use gax::field::Field;
 
 const DEVICE_WIDTH: f64 = 5.0;
@@ -53,6 +54,16 @@ impl Motion {
         }
     }
 
+    fn excitation(self, e: Excitation) -> Excitation {
+        let v = sta2d::intrinsic::Vector::from(e);
+        match self {
+            Motion::Rotation => {
+                (sta2d::Bivector::new(0.27, 0.0, 0.0).exp() >> v).cast::<sta2d::Spatial>()
+            }
+            Motion::Reflection => (sta2d::x_plane() >> v).cast::<sta2d::Spatial>(),
+        }
+    }
+
     fn electric(self, e: Electric) -> Electric {
         let b = sta2d::Bivector::from(e);
         match self {
@@ -91,10 +102,11 @@ fn material_follows_its_directions_under_rigid_transformations() {
             .polarization
             .of(motion.point(displacement))
             .of(motion.plane(gradient));
-        let expected = motion.point(material.polarization.of(displacement).of(gradient));
+        // numga: 1e-12 since `6e6dbaa4`; the port passes at 1e-13.
+        let expected = motion.excitation(material.polarization.of(displacement).of(gradient));
         assert!(small((polarized - expected).c, 1e-13));
         let induced = moved.permittivity.of(motion.electric(electric));
-        let expected = motion.point(material.permittivity.of(electric));
+        let expected = motion.excitation(material.permittivity.of(electric));
         assert!(small((induced - expected).c, 1e-13));
     }
 }
@@ -141,14 +153,14 @@ fn stress_free_response_matches_measured_pzt5a_data() {
                 .polarization
                 .of(test_displacement)
                 .of(test_gradient);
-            let electrical = (electric & (polarized & time())).s();
+            let electrical = (electric & polarized).s();
             assert!((mechanical - electrical).abs() < 1e-5);
         }
         let induced = changes
             .iter()
             .map(|&(d, g, amplitude)| material.polarization.of(d).of(g) * amplitude)
             .fold(material.permittivity.of(electric), |a, b| a + b);
-        let measured = direction * (free_permittivity * EPSILON_0 / PERMITTIVITY_UNIT);
+        let measured = sheet(direction) * (free_permittivity * EPSILON_0 / PERMITTIVITY_UNIT);
         assert!(small((induced - measured).c, 1e-5));
     }
 }
@@ -349,9 +361,7 @@ fn enthalpy(
             let polarized = m.polarization.of(deformation).trace_inputs() * poling[f];
             let field = fields[f];
             let induced = m.permittivity.of(field);
-            let density = stored / 2.0
-                - (field & (polarized & time())).s()
-                - (field & (induced & time())).s() / 2.0;
+            let density = stored / 2.0 - (field & polarized).s() - (field & induced).s() / 2.0;
             DEVICE_WIDTH * d.areas.site(f).s() * density
         })
         .sum()
@@ -431,15 +441,28 @@ fn refinement_approaches_the_slender_bimorph_response() {
     assert!(errors[2] < 0.08, "{errors:?}");
 }
 
+/// The scenario's device at its size: the actuator bends, and the sensor's floating electrode
+/// reads a voltage; and the three facts numga's `main()` asserts since `6e6dbaa4`: the tip's
+/// motion per volt is the short-circuited top electrode's charge per newton, the floating
+/// electrode of the sensor carries no net charge, and the clamped nodes stay.
 #[test]
 fn the_scenario_bends_and_senses() {
-    // The scenario's device at its size: the actuator bends, and the sensor's floating
-    // electrode reads a voltage.
     let d = Device::new(LENGTH, THICKNESS, N_LENGTH, N_THICKNESS, WIDTH);
     let (actuated, _, _) = d.solve(APPLIED_VOLTAGE, 0.0, false);
-    let (_, sensed, _) = d.solve(0.0, APPLIED_FORCE, true);
+    let (_, sensed, sensor_charges) = d.solve(0.0, APPLIED_FORCE, true);
     assert!(d.strip.tip_motion(&actuated).abs() > 1e-3);
     assert!(sensed.site(d.strip.top[0]).s().abs() > 0.0);
+    let (_, _, short_charges) = d.solve(0.0, APPLIED_FORCE, false);
+    let motion_per_voltage = d.strip.tip_motion(&actuated) / APPLIED_VOLTAGE;
+    let short_charge = charge_on(&short_charges, &d.strip.top);
+    let mismatch = (motion_per_voltage - short_charge / APPLIED_FORCE).abs();
+    assert!(mismatch < 1e-9 * motion_per_voltage.abs(), "{mismatch}");
+    let floating = charge_on(&sensor_charges, &d.strip.top).abs();
+    assert!(floating < 1e-10 * short_charge.abs(), "{floating}");
+    assert!(small(
+        d.strip.clamped.iter().flat_map(|&v| actuated.site(v).c),
+        1e-12
+    ));
 }
 
 #[test]

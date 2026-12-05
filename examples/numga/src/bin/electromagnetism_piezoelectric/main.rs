@@ -2,8 +2,10 @@
 //! strip, a PZT-5A bimorph used as an actuator and as a sensor.
 //!
 //! Displacements are intrinsic directions, the complements of the planes of space that read
-//! them; electric fields are planes through time, in numga's spacetime of the plane `x+y+t-`
-//! (`shared/sta2d.rs`). A material's elastic, piezoelectric and dielectric maps, built from its
+//! them; electric fields are planes through time, and polarization and electric displacement
+//! are excitations, the sheets directions sweep through time (numga `6e6dbaa4`; they were
+//! directions before), in numga's spacetime of the plane `x+y+t-` (`shared/sta2d.rs`). A
+//! material's elastic, piezoelectric and dielectric maps, built from its
 //! two material planes, give one electric enthalpy, and pulling their work back through the
 //! finite-element readings (each shape gradient bound into the maps, the corners' incidences run
 //! back and forth) gives the nodes' equilibrium and their charge balance. The coupling block read
