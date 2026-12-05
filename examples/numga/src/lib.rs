@@ -41,6 +41,7 @@ pub mod shared {
     pub mod mechanics_simplex;
     pub mod mechanics_vga2d;
     pub mod mechanics_vga3d;
+    pub mod optics_spectrum;
     pub mod quadrics_diagonal_cga;
     pub mod quadrics_s3;
     pub mod quadrics_tracing;

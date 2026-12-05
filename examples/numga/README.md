@@ -104,6 +104,14 @@ numga has since folded its stress-energy into `constitutive` (6e38d341).
   one) from where the objective's gradient vanishes. The port takes the Jacobian from the
   mismatches themselves (`gax::field::jacobian_of_terms`) and keeps numga's in a test, where it
   reproduces numga's iterates on numga's graphs (`fixtures/numga_odometry.txt`).
+  numga `6e6dbaa4`'s pile of photoelastic beads leaves a stretch in the friction spring of
+  every pair that does not touch (`pile.contacts`, whose description says "nothing where
+  nothing touches"), so a contact that forms has no damping along it in its first step. The
+  port keeps a stretch only where two surfaces touch; on a pile of five beads the two agree to
+  round-off until a contact forms and are 0.09 mm apart 950 steps later
+  (`fixtures/numga_photoelasticity.txt`). numga sums the beads' stress deviators in a shader
+  with no reference on the CPU; the port's sum is gax, held in a test against the principal
+  stresses of the disk's stress for the same contacts.
 * **Scale.** Large batches are scaled to stay interactive (crystal waves' headings, the
   dispersion scans, Kane-Mele's mass sweep), with the tests at numga's sizes where it matters;
   independent scans and runs at start-up are spread over the cores (`par_map`).
