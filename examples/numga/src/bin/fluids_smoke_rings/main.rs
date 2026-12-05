@@ -26,10 +26,18 @@
 //! moves a ring exactly rigidly. One transformation of a straight line makes Hasimoto's soliton,
 //! a loop running along the line, through which the tangent turns once around.
 //!
-//! The animation shows numga's figures and animations together: the wavy ring's Hashimoto
-//! surface, a trefoil of vortex flowing, the leapfrogging rings over the tubes they sweep (their
-//! near halves cut away), the discrete-time surface, the soliton running over the surface it
-//! sweeps, and the turning angles along it through time. Curves are coloured by their speed.
+//! The animation shows numga's figures and animations together: the wavy ring flowing over the
+//! Hashimoto surface it sweeps, a trefoil of vortex flowing, the leapfrogging rings over the
+//! tubes they sweep (their near halves cut away), the wavy ring flowing in discrete time over
+//! its surface, the soliton running over the surface it sweeps, and the turning angles along it
+//! through time. Curves are coloured by their speed. (numga's head animates the wavy ring and
+//! the discrete rings beside its figures of their surfaces; here the curve runs over the sheet.)
+//!
+//! Three of numga's tests stay tests at `6e6dbaa4` (the velocity across both edges, the
+//! Bäcklund step, the fold as a Lorentz transformation); the others it now checks in its
+//! `main()` only, and two it dropped: that the discrete flow follows the continuous one, and
+//! that a lone ring's induced velocity is uniform. All of them are tests here, the two the
+//! port's own.
 
 // The checks' quantities (heights, radii, impulses, the passes) serve numga's tests alone.
 #[cfg_attr(not(test), allow(dead_code))]
@@ -55,9 +63,11 @@ const FROG_STRIDE: usize = 2;
 /// Everything computed once.
 struct Scenes {
     surface: Vec<Vec<Point>>,
+    surface_speeds: Vec<Vec<f64>>,
     knot: Vec<Vec<Point>>,
     knot_speeds: Vec<Vec<f64>>,
     discrete: Vec<Vec<Point>>,
+    discrete_speeds: Vec<Vec<f64>>,
     soliton: Vec<Vec<Point>>,
     soliton_speeds: Vec<Vec<f64>>,
     soliton_angles: Vec<Vec<f64>>,
@@ -69,23 +79,33 @@ fn speeds(rate: &[Point]) -> Vec<f64> {
     rate.iter().map(|v| v.norm()).collect()
 }
 
+/// The smoke ring flow's speed at every vertex of each closed curve.
+fn flow_speeds(curves: &[Vec<Point>]) -> Vec<Vec<f64>> {
+    let velocities = smoke_ring_velocity(curves);
+    velocities.iter().map(|v| speeds(v)).collect()
+}
+
 fn scenes() -> Scenes {
-    let knot = knot();
-    let knot_speeds = knot
-        .iter()
-        .map(|c| speeds(&velocity(c, circulation())))
+    let surface = wavy_surface();
+    let knot = knot_curves();
+    let discrete: Vec<Vec<Point>> = discrete_curves()
+        .into_iter()
+        .map(|[_, wavy]| wavy)
         .collect();
-    let soliton = soliton();
-    let frogs: Vec<Vec<Vec<Point>>> = leapfrog().into_iter().step_by(FROG_STRIDE).collect();
+    let soliton = soliton_curves();
+    let frogs: Vec<Vec<Vec<Point>>> = leapfrog_rings().into_iter().step_by(FROG_STRIDE).collect();
     let frog_speeds = frogs
         .iter()
-        .map(|rings| pushed(rings).iter().map(|r| speeds(r)).collect())
+        .map(|rings| leapfrog_velocity(rings).iter().map(|r| speeds(r)).collect())
         .collect();
     Scenes {
-        surface: wavy_surface(),
+        surface_speeds: flow_speeds(&surface),
+        surface,
+        knot_speeds: flow_speeds(&knot),
         knot,
-        knot_speeds,
-        discrete: discrete().into_iter().map(|[_, wavy]| wavy).collect(),
+        // The discrete curves are coloured by the continuous flow's speed, as numga's are.
+        discrete_speeds: flow_speeds(&discrete),
+        discrete,
         soliton_speeds: soliton.iter().map(|c| line_speeds(c)).collect(),
         soliton_angles: soliton.iter().map(|c| turn_angles(c)).collect(),
         soliton,
@@ -181,11 +201,19 @@ fn moved(points: &[Vec<Point>], centre: Point) -> Vec<Vec<Point>> {
         .collect()
 }
 
-/// A swept surface, coloured from early to late.
-fn draw_surface(c: &mut Canvas, rect: Rect, curves: &[Vec<Point>]) {
+/// A swept surface, coloured from early to late, and over it the curve of one of its times,
+/// coloured by its speed.
+fn draw_surface(
+    c: &mut Canvas,
+    rect: Rect,
+    curves: &[Vec<Point>],
+    speeds: &[Vec<f64>],
+    frame: usize,
+) {
     let (centre, reach) = frame_of(curves.iter().flatten());
     let curves = moved(curves, centre);
     let last = (curves.len() - 1) as f32;
+    let fastest = speeds.iter().flatten().copied().fold(0.0, f64::max);
     panel3(c, rect, camera(rect, reach), |s| {
         strips(
             s,
@@ -195,6 +223,7 @@ fn draw_surface(c: &mut Canvas, rect: Rect, curves: &[Vec<Point>]) {
             |t| age_light(t as f32 / last),
             |_, _| true,
         );
+        curve(s, &curves[frame], &speeds[frame], fastest, true, 2.2);
     });
 }
 
@@ -332,13 +361,15 @@ fn draw(c: &mut Canvas, s: &Scenes, t: f32) {
         let at = rect.top_middle() - Point2::direction(0.0, 4.0);
         c.text(text, at, 9.0, palette::INK, Align::Center);
     };
-    draw_surface(c, cell(0, 0), &s.surface);
-    label(c, cell(0, 0), "A WAVY RING'S HASHIMOTO SURFACE");
+    let wavy = at(s.surface.len());
+    draw_surface(c, cell(0, 0), &s.surface, &s.surface_speeds, wavy);
+    label(c, cell(0, 0), "A WAVY RING SWEEPS ITS SURFACE");
     draw_knot(c, cell(1, 0), s, at(s.knot.len()));
     label(c, cell(1, 0), "A TREFOIL OF VORTEX FLOWING");
     draw_frogs(c, cell(2, 0), s, at(s.frogs.len()));
     label(c, cell(2, 0), "TWO RINGS LEAPFROGGING (BIOT-SAVART)");
-    draw_surface(c, cell(0, 1), &s.discrete);
+    let step = at(s.discrete.len());
+    draw_surface(c, cell(0, 1), &s.discrete, &s.discrete_speeds, step);
     label(c, cell(0, 1), "DISCRETE TIME: BACKLUND STEPS");
     let soliton = at(s.soliton.len());
     draw_soliton(c, cell(1, 1), s, soliton);

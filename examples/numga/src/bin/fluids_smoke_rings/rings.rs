@@ -94,7 +94,11 @@ pub fn impulse(points: &[Point]) -> Patch {
 /// induced by every segment of every filament (Biot–Savart, the vortex filament of Rosenhead and
 /// Moore): the commutator of the vertex's separation from the segment's middle with the segment,
 /// over the softened cube of the separation.
-pub fn induced(rings: &[Vec<Point>], circulations: &[f64], core_radius: f64) -> Vec<Vec<Point>> {
+pub fn induced_velocity(
+    rings: &[Vec<Point>],
+    circulations: &[f64],
+    core_radius: f64,
+) -> Vec<Vec<Point>> {
     let segments: Vec<(Point, Point, Circulation)> = rings
         .iter()
         .zip(circulations)
@@ -174,7 +178,7 @@ pub fn flow(
 /// The next offset of a Bäcklund transformation across an edge: the current one turned about
 /// the diagonal `edge - offset` of the quad between them, by the quaternion the diagonal and the
 /// parameter make together. The quaternion enters twice, so its orientation does not matter.
-pub fn fold(edge: Point, offset: Point, twist: Circulation) -> Point {
+pub fn next_offset(edge: Point, offset: Point, twist: Circulation) -> Point {
     let diagonal: Bivector = (edge - offset).with_orientation();
     let quaternion = diagonal.cast::<Rotor>() + Rotor::new(twist.s(), 0.0, 0.0, 0.0);
     quaternion.unit() >> offset
@@ -186,7 +190,7 @@ pub fn backlund(points: &[Point], start: Point, twist: Circulation) -> Vec<Point
     let mut offset = start;
     let mut result = vec![points[0] + offset];
     for (side, p) in sides(points).iter().zip(&points[1..]) {
-        offset = fold(*side, offset, twist);
+        offset = next_offset(*side, offset, twist);
         result.push(*p + offset);
     }
     result
@@ -227,7 +231,7 @@ pub fn carried(rotor: Multivector, offset: Point) -> Point {
 /// The unit offset at the first vertex of a closed polygon of unit edges that comes round to
 /// itself after a lap: minus the last edge, carried once around by the lap's Lorentz rotor,
 /// which lands it on the lap's attracting fixed point.
-pub fn periodic(points: &[Point], twist: f64) -> Point {
+pub fn periodic_offset(points: &[Point], twist: f64) -> Point {
     let sides = edges(points);
     let (rapidity, angle) = fold_rapidity_and_angle(twist);
     // The first fold acts first: the lap is the product of the folds' rotors, the last on the
@@ -251,8 +255,8 @@ pub fn closed(points: &[Point]) -> Vec<Point> {
 /// One step of the discrete-time smoke ring flow of a closed polygon of unit edges: the
 /// Bäcklund transformation with periodic offsets, relabelled by one vertex, a time of about half
 /// the parameter along the flow.
-pub fn advance(points: &[Point], twist: f64) -> Vec<Point> {
-    let start = periodic(points, twist);
+pub fn time_step(points: &[Point], twist: f64) -> Vec<Point> {
+    let start = periodic_offset(points, twist);
     backlund(&closed(points), start, intrinsic(twist))[1..].to_vec()
 }
 
@@ -347,7 +351,7 @@ pub const KNOT_STEP: f64 = 1.0 / 30.0;
 pub const KNOT_STEPS: usize = 3600;
 pub const KNOT_STRIDE: usize = 40;
 pub const DISCRETE: usize = 40;
-pub const PARAMETER: f64 = 0.5;
+pub const DISCRETE_TWIST: f64 = 0.5;
 pub const DISCRETE_STEPS: usize = 100;
 pub const FROG_RADIUS: f64 = 5.0;
 pub const FROG: usize = 48;
@@ -358,9 +362,9 @@ pub const FROG_STEP: f64 = 0.4 / 3.0;
 pub const FROG_STEPS: usize = 150;
 pub const SOLITON: usize = 75;
 pub const SOLITON_OFFSET_LENGTH: f64 = 4.0;
-pub const SOLITON_PARAMETER: f64 = 2.0;
+pub const SOLITON_TWIST: f64 = 2.0;
 pub const SOLITON_LEAN: f64 = 1e-5;
-pub const CARRY_PARAMETER: f64 = 1.0;
+pub const CARRY_TWIST: f64 = 1.0;
 pub const SOLITON_STEPS: usize = 90;
 
 /// The smoke ring flow's own circulation, one in its rescaled time.
@@ -369,7 +373,7 @@ pub fn circulation() -> Circulation {
 }
 
 /// The smoke ring flow's velocity at every vertex of each closed curve.
-pub fn flying(curves: &[Vec<Point>]) -> Vec<Vec<Point>> {
+pub fn smoke_ring_velocity(curves: &[Vec<Point>]) -> Vec<Vec<Point>> {
     curves.iter().map(|c| velocity(c, circulation())).collect()
 }
 
@@ -388,19 +392,19 @@ pub fn line_speeds(curve: &[Point]) -> Vec<f64> {
 }
 
 /// The velocity the leapfrogging rings induce at their vertices.
-pub fn pushed(rings: &[Vec<Point>]) -> Vec<Vec<Point>> {
-    induced(rings, &FROG_CIRCULATIONS, FROG_CORE)
+pub fn leapfrog_velocity(rings: &[Vec<Point>]) -> Vec<Vec<Point>> {
+    induced_velocity(rings, &FROG_CIRCULATIONS, FROG_CORE)
 }
 
 /// A curve through the smoke ring flow, every `stride` steps.
-pub fn sweep(points: Vec<Point>, step: f64, steps: usize, stride: usize) -> Vec<Vec<Point>> {
-    let kept = flow(vec![points], flying, step, steps, stride);
+pub fn flow_curves(points: Vec<Point>, step: f64, steps: usize, stride: usize) -> Vec<Vec<Point>> {
+    let kept = flow(vec![points], smoke_ring_velocity, step, steps, stride);
     kept.into_iter().map(|mut c| c.remove(0)).collect()
 }
 
 /// The Hashimoto surface of the wavy ring: its curves through the flow.
 pub fn wavy_surface() -> Vec<Vec<Point>> {
-    sweep(
+    flow_curves(
         wavy_ring(WAVY, WAVY_MODE, WAVY_TILT),
         SURFACE_STEP,
         SURFACE_STEPS,
@@ -409,10 +413,10 @@ pub fn wavy_surface() -> Vec<Vec<Point>> {
 }
 
 /// The trefoil of vortex through the flow.
-pub fn knot() -> Vec<Vec<Point>> {
+pub fn knot_curves() -> Vec<Vec<Point>> {
     let (a, b) = KNOT_WINDINGS;
     let (major, minor) = KNOT_RADII;
-    sweep(
+    flow_curves(
         torus_knot(a, b, major, minor, KNOT),
         KNOT_STEP,
         KNOT_STEPS,
@@ -422,11 +426,11 @@ pub fn knot() -> Vec<Vec<Point>> {
 
 /// The plain and the wavy ring through the discrete-time flow, one Bäcklund transformation per
 /// step: `[steps + 1][rings]`, the wavy ring's sweeping a discrete Hashimoto surface.
-pub fn discrete() -> Vec<[Vec<Point>; 2]> {
+pub fn discrete_curves() -> Vec<[Vec<Point>; 2]> {
     let mut now = [ring(DISCRETE), wavy_ring(DISCRETE, WAVY_MODE, WAVY_TILT)];
     let mut kept = vec![now.clone()];
     for _ in 0..DISCRETE_STEPS {
-        now = now.map(|c| advance(&c, PARAMETER));
+        now = now.map(|c| time_step(&c, DISCRETE_TWIST));
         kept.push(now.clone());
     }
     kept
@@ -434,18 +438,18 @@ pub fn discrete() -> Vec<[Vec<Point>; 2]> {
 
 /// A loop made on a straight vortex line by one Bäcklund transformation, from an offset leaning
 /// just off the line's forward direction, and carried along it by the discrete-time flow.
-pub fn soliton() -> Vec<Vec<Point>> {
+pub fn soliton_curves() -> Vec<Vec<Point>> {
     let line: Vec<Point> = (0..SOLITON)
         .map(|k| x_point() * (k as f64 - SOLITON as f64 / 2.0))
         .collect();
     let zx = Bivector::new(0.0, 1.0, 0.0);
     let start = ((zx * SOLITON_LEAN).exp() >> x_point()) * SOLITON_OFFSET_LENGTH;
-    let mut curve = backlund(&line, start, intrinsic(SOLITON_PARAMETER));
+    let mut curve = backlund(&line, start, intrinsic(SOLITON_TWIST));
     let mut kept = vec![curve.clone()];
     for _ in 0..SOLITON_STEPS {
         // Offsets of unit length from minus the first side: on the straight end each vertex
         // moves onto the one before, and relabelled the end stays where it is.
-        let moved = backlund(&curve, curve[0] - curve[1], intrinsic(CARRY_PARAMETER));
+        let moved = backlund(&curve, curve[0] - curve[1], intrinsic(CARRY_TWIST));
         let mut next = moved[1..].to_vec();
         // The line runs on straight past its last vertex.
         let n = next.len();
@@ -458,9 +462,9 @@ pub fn soliton() -> Vec<Vec<Point>> {
 
 /// Two coaxial vortex rings moving each other by the Biot–Savart law, through two cycles of
 /// leapfrogging.
-pub fn leapfrog() -> Vec<Vec<Vec<Point>>> {
+pub fn leapfrog_rings() -> Vec<Vec<Vec<Point>>> {
     let rings = coaxial_rings(FROG_RADIUS, FROG, &FROG_HEIGHTS);
-    flow(rings, pushed, FROG_STEP, FROG_STEPS, 1)
+    flow(rings, leapfrog_velocity, FROG_STEP, FROG_STEPS, 1)
 }
 
 /// The mean height and radius of each ring at each time, and the times just before one ring

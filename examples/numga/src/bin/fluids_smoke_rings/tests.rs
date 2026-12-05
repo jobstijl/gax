@@ -1,4 +1,6 @@
-//! numga's tests of the smoke rings, and its scenario checks.
+//! numga's tests of the smoke rings, and its scenario checks. Since `6e6dbaa4` numga keeps the
+//! first three as tests and the others as checks of its `main()`; two it dropped, which are the
+//! port's own now and say so.
 
 use super::rings::*;
 use gax_numga_examples::rng::{self, Draw};
@@ -37,7 +39,7 @@ fn a_backlund_transformation_is_a_step_of_the_flow() {
     let points = wavy_ring(DISCRETE, WAVY_MODE, WAVY_TILT);
     let rate = velocity(&points, circulation());
     for parameter in [0.02, 0.01] {
-        let moved = advance(&points, parameter);
+        let moved = time_step(&points, parameter);
         assert!(off_unit(&edges(&moved)) <= 1e-13);
         let step = moved
             .iter()
@@ -61,7 +63,7 @@ fn a_fold_is_a_lorentz_transformation_of_the_offsets() {
     for _ in 0..6 {
         let offset = point(rng.direction());
         let folded = carried(rotor, offset);
-        let difference = folded - fold(edge, offset, intrinsic(parameter));
+        let difference = folded - next_offset(edge, offset, intrinsic(parameter));
         assert!(
             difference.c.iter().all(|x| x.abs() <= 1e-13),
             "{difference:?}"
@@ -73,7 +75,7 @@ fn a_fold_is_a_lorentz_transformation_of_the_offsets() {
 fn a_ring_flies_rigidly_and_the_flow_keeps_edges_and_impulse() {
     let velocities = velocity(&ring(RING), circulation());
     assert!(largest(velocities.iter().map(|v| *v - velocities[0])) <= 1e-13);
-    let curves = sweep(wavy_ring(WAVY, WAVY_MODE, WAVY_TILT), SURFACE_STEP, 20, 10);
+    let curves = flow_curves(wavy_ring(WAVY, WAVY_MODE, WAVY_TILT), SURFACE_STEP, 20, 10);
     let lengths = |c: &[Point]| -> Vec<f64> { edges(c).iter().map(|e| e.norm()).collect() };
     let first = lengths(&curves[0]);
     for c in &curves {
@@ -88,7 +90,7 @@ fn a_ring_flies_rigidly_and_the_flow_keeps_edges_and_impulse() {
 
 #[test]
 fn the_soliton_keeps_unit_edges_and_turns_once_through_its_loop() {
-    for curve in soliton() {
+    for curve in soliton_curves() {
         assert!(off_unit(&sides(&curve)) <= 1e-12);
         let total: f64 = turn_angles(&curve).iter().sum();
         assert!((total - core::f64::consts::TAU).abs() <= 1e-3, "{total}");
@@ -99,7 +101,7 @@ fn the_soliton_keeps_unit_edges_and_turns_once_through_its_loop() {
 /// passing.
 #[test]
 fn two_rings_leapfrog_the_narrower_passing_through_the_wider() {
-    let frogs = leapfrog();
+    let frogs = leapfrog_rings();
     let (heights, radii, crossings) = passes(&frogs);
     assert!(crossings.len() >= 4, "{crossings:?}");
     for t in crossings {
@@ -119,11 +121,10 @@ fn the_flows_keep_edges_and_impulse() {
     for v in &velocities {
         assert!((height(*v) / expected - 1.0).abs() <= 1e-12);
     }
-    for curves in [wavy_surface(), knot()] {
+    for curves in [wavy_surface(), knot_curves()] {
         let lengths = |c: &[Point]| -> Vec<f64> { edges(c).iter().map(|e| e.norm()).collect() };
         let first = lengths(&curves[0]);
         let area = impulse(&curves[0]);
-        let scale = area.c.iter().map(|x| x.abs()).fold(0.0, larger);
         for c in &curves {
             assert!(
                 lengths(c)
@@ -131,19 +132,18 @@ fn the_flows_keep_edges_and_impulse() {
                     .zip(&first)
                     .all(|(a, b)| (a - b).abs() <= 1e-9)
             );
-            let now = impulse(c);
-            for (a, b) in now.c.iter().zip(area.c) {
-                assert!((a - b).abs() <= 1e-3 * scale + 1e-3 * b.abs());
-            }
+            assert!((impulse(c) - area).norm() < 1e-3 * area.norm());
         }
     }
 }
 
 /// In discrete time every edge stays exactly of unit length, the ring moves rigidly, and each
-/// step is a time of about half the parameter along the smoke ring flow.
+/// step is a time of about half the parameter along the smoke ring flow: after all the steps
+/// the wavy ring is within a fifth of its travel of the continuous flow run for that time. (The
+/// last is the port's own: numga dropped it at `6e6dbaa4`.)
 #[test]
 fn the_discrete_flow_is_rigid_and_follows_the_flow() {
-    let stepped = discrete();
+    let stepped = discrete_curves();
     for rings in &stepped {
         for c in rings {
             assert!(off_unit(&edges(c)) <= 1e-12);
@@ -155,9 +155,9 @@ fn the_discrete_flow_is_rigid_and_follows_the_flow() {
         assert!((height(*p) - height(moved[0])).abs() <= 1e-12);
     }
     let wavy = &stepped[0][1];
-    let continuous = sweep(
+    let continuous = flow_curves(
         wavy.clone(),
-        PARAMETER / 2.0,
+        DISCRETE_TWIST / 2.0,
         DISCRETE_STEPS,
         DISCRETE_STEPS,
     );
@@ -171,7 +171,7 @@ fn the_discrete_flow_is_rigid_and_follows_the_flow() {
 /// than its width.
 #[test]
 fn the_soliton_keeps_its_shape_and_travels() {
-    let moments: Vec<(f64, f64)> = soliton()
+    let moments: Vec<(f64, f64)> = soliton_curves()
         .iter()
         .map(|curve| {
             let angles = turn_angles(curve);
@@ -202,12 +202,13 @@ fn the_soliton_keeps_its_shape_and_travels() {
     assert!(last_centre - first_centre > 2.0 * width);
 }
 
-/// A ring alone flies along its axis without changing shape, and the leapfrogging rings keep
-/// their impulse, each ring's vector area times its circulation.
+/// A ring alone flies along its axis without changing shape (the port's own: numga dropped it
+/// at `6e6dbaa4`), and the leapfrogging rings keep their impulse, each ring's vector area times
+/// its circulation.
 #[test]
 fn the_leapfrogging_rings_keep_their_impulse() {
-    let frogs = leapfrog();
-    let alone = induced(&frogs[0][..1], &FROG_CIRCULATIONS[..1], FROG_CORE);
+    let frogs = leapfrog_rings();
+    let alone = induced_velocity(&frogs[0][..1], &FROG_CIRCULATIONS[..1], FROG_CORE);
     assert!(largest(alone[0].iter().map(|v| *v - alone[0][0])) <= 1e-12);
     let total = |rings: &[Vec<Point>]| -> Patch {
         rings
@@ -217,15 +218,8 @@ fn the_leapfrogging_rings_keep_their_impulse() {
             .sum()
     };
     let first = total(&frogs[0]);
-    let scale = first.c.iter().map(|x| x.abs()).fold(0.0, larger);
     for rings in &frogs {
-        let now = total(rings);
-        assert!(
-            now.c
-                .iter()
-                .zip(first.c)
-                .all(|(a, b)| (a - b).abs() <= 3e-3 * scale)
-        );
+        assert!((total(rings) - first).norm() < 3e-3 * first.norm());
     }
 }
 
