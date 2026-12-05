@@ -1,7 +1,7 @@
 //! numga's tests of `surfaces/weighted_dual`, and the checks of its scenes.
 
 use super::dual::*;
-use super::program::{unit_rows, widest};
+use super::program::{collect, row_lengths, unit_rows, widest};
 use super::scenes::*;
 use super::surfaces_hull::{POINTS, beside, directions, hull};
 use gax::field::Field;
@@ -148,4 +148,40 @@ fn a_mesh_that_is_no_hull_at_any_distances_has_no_rescue() {
         .fold(f64::INFINITY, f64::min);
     assert!(smallest > 1e-3, "{smallest}");
     assert!(margin < -1e-3, "{margin}");
+}
+
+/// A row's length is read from its couplings, a column's repeated couplings summed into one
+/// entry first: the fold map's rows have the lengths of its dense matrix's rows to the last
+/// bit, and a map that splits an entry over two couplings has the lengths of the map that holds
+/// it whole.
+#[test]
+fn row_lengths_are_those_of_the_dense_rows() {
+    let points = directions(POINTS);
+    let map = fold_map(&points, &Mesh::new(points.clone(), hull(&points)));
+    let (rows, columns) = map.shape();
+    let mut dense = vec![vec![0.0; columns]; rows];
+    for (r, c, cell) in map.couplings() {
+        dense[r][c] += cell.s();
+    }
+    #[allow(clippy::disallowed_methods)] // the reference: a dense row's length
+    let expected = (dense.iter()).map(|row| row.iter().map(|x| x * x).sum::<f64>().sqrt());
+    let lengths = row_lengths(&map);
+    assert_eq!(lengths.len(), rows);
+    assert!(lengths.iter().zip(expected).all(|(l, e)| l.s() == e));
+    // A row of 3 and 4, the 4 as 1 + 3 in two couplings: its length is 5, where the squares
+    // of the couplings would add up to 19.
+    let s = Scalar3::new;
+    let split = collect(
+        vec![
+            (0, 0, s(3.0)),
+            (0, 1, s(1.0)),
+            (1, 1, s(2.0)),
+            (0, 1, s(3.0)),
+        ],
+        (2, 2),
+    );
+    let lengths = row_lengths(&split);
+    assert_eq!([lengths.site(0).s(), lengths.site(1).s()], [5.0, 2.0]);
+    let unit = row_lengths(&unit_rows(&split));
+    assert!(unit.iter().all(|l| (l.s() - 1.0).abs() < 1e-15));
 }

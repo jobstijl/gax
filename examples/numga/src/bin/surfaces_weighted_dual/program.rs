@@ -196,17 +196,25 @@ pub fn nearest(
     program.solve(inside)
 }
 
-/// Each condition scaled to unit size: every row of the map divided by its length.
-pub fn unit_rows(conditions: &SparseMap<Scalar3>) -> SparseMap<Scalar3> {
-    let (rows, columns) = conditions.shape();
-    let mut dense = vec![vec![0.0; columns]; rows];
-    for (r, c, cell) in conditions.couplings() {
-        dense[r][c] += cell.s();
+/// The length of every row of a map of numbers: the root of the summed squares of the row's
+/// entries, read from the couplings. A map may hold several couplings for one row and column,
+/// which add up to one entry, so they are summed before they are squared: sorted by row and
+/// column (the sort keeps their order), each run of equals is an entry.
+pub fn row_lengths(map: &SparseMap<Scalar3>) -> Numbers {
+    let mut couplings: Vec<Coupling> = map.couplings().collect();
+    couplings.sort_by_key(|&(row, column, _)| (row, column));
+    let mut squares = vec![0.0; map.shape().0];
+    for entry in couplings.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) {
+        let value: f64 = entry.iter().map(|(_, _, cell)| cell.s()).sum();
+        squares[entry[0].0] += value * value;
     }
     #[allow(clippy::disallowed_methods)] // a row's length over the weights, not a geometric one
-    let lengths: Field<Scalar3> = dense
-        .iter()
-        .map(|row| Scalar3::new(1.0 / row.iter().map(|x| x * x).sum::<f64>().sqrt()))
-        .collect();
-    &SparseMap::from_diagonal(&lengths) * conditions
+    let lengths = squares.into_iter().map(|s| Scalar3::new(s.sqrt()));
+    lengths.collect()
+}
+
+/// Each condition scaled to unit size: every row of the map divided by its length.
+pub fn unit_rows(conditions: &SparseMap<Scalar3>) -> SparseMap<Scalar3> {
+    let scales = row_lengths(conditions).map(|length| Scalar3::new(1.0 / length.s()));
+    &SparseMap::from_diagonal(&scales) * conditions
 }
