@@ -1,23 +1,28 @@
 //! numga's `relativity/ligo`: gravitational-wave antenna patterns, how strongly an L-shaped
 //! interferometer such as LIGO responds to a wave from each direction on the sky, in the
-//! geometric algebra of space (VGA3D).
+//! spacetime algebra (STA, `x+y+z+t-`; numga `6e6dbaa4`, which at `35797de` wrote it in the
+//! algebra of space).
 //!
-//! A passing gravitational wave stretches space along one direction across its path and
-//! squeezes it along the other: a strain, a map on offsets with the offset left open,
-//! `Vector<(Vector,)>`. For a wave from a given direction two strains span them all: plus,
-//! `e (e · x) - n (n · x)` with `e` and `n` the axes across the wave, and cross,
-//! `e (n · x) + n (e · x)`, the same turned by an eighth of a turn. An arm along the unit vector
-//! `a` lengthens by the fraction `a · S(a) / 2`, and the interferometer reads the difference of
-//! its two arms. The responses to a direction's plus and cross strains are the detector's antenna
-//! patterns. Turning the axes across the wave by an angle turns the pair of responses by twice
-//! that angle (the strain is a spin-two field), so the pair's length does not depend on it: the
-//! detector's sensitivity to that direction, one straight overhead and zero for waves in the
-//! plane of the arms along the lines halfway between them.
+//! A displacement between two free masses, an arm of the detector and a direction on the sky
+//! are directions of spacetime that lie in the observer's space, intrinsic trivectors (numga's
+//! antivectors, ADR-051): the slice of the observer's time reads them as zero, `t & arm = 0`. A
+//! passing gravitational wave stretches space along one direction across its path and squeezes
+//! it along the other: a strain, a map from displacements to the slices that read them,
+//! `Vector<(Direction,)>`. For a wave from a given direction two strains span them all: plus,
+//! `e (e ∨ d) - n (n ∨ d)` with `e` and `n` the slices across the wave's two axes, and cross,
+//! `e (n ∨ d) + n (e ∨ d)`, the same turned by an eighth of a turn. An arm along the unit
+//! displacement `a` lengthens by the fraction `(S(a) ∨ a) / 2`, and the interferometer reads the
+//! difference of its two arms. The responses to a direction's plus and cross strains are the
+//! detector's antenna patterns. Turning the axes across the wave by an angle turns the pair of
+//! responses by twice that angle (the strain is a spin-two field), so the pair's length does
+//! not depend on it: the detector's sensitivity to that direction, one straight overhead and
+//! zero for waves in the plane of the arms along the lines halfway between them. Every response
+//! is quadratic in the arm and in the two slices, so the numbers are those of space.
 //!
-//! Places on Earth and directions on the sky share one frame: the rotor that turns the first axis
-//! to the point at a latitude and longitude turns the second to east and the third to north
-//! there. At a detector's site it gives the level plane its arms lie in; for a direction on the
-//! sky, the axes across a wave from there.
+//! Places on Earth and directions on the sky share one frame: the spatial rotor that turns the
+//! first axis to the point at a latitude and longitude turns the second to east and the third to
+//! north there. At a detector's site it gives the level plane its arms lie in; for a direction
+//! on the sky, the axes across a wave from there.
 //!
 //! The animation: a ring of free masses across a wave from straight above Hanford, stretched by
 //! the plus strain as its polarization turns half around (left, the strain far beyond any real
@@ -26,60 +31,57 @@
 //! detectors' combined sensitivity, and how alike their readings of one wave are (nearly
 //! opposite over most of the sky, as they were built).
 
-use gax::vga3d::Vector;
-
 use gax_numga_examples::points::circle;
+use gax_numga_examples::shared::spacetime;
 use gax_numga_examples::{
     Align, Anim, Axes, Canvas, Light, Marker, ORIGIN2, Point2, Rect, backdrop, caption, colormap,
     palette, plot, run_with,
 };
+use spacetime::Direction;
 
 mod ligo {
+    use super::spacetime::{Bivector, Direction, Even, Vector, x, y, z};
     use gax::Unit;
-    use gax::vga3d::{Rotor, Vector};
 
-    /// A frame: the rotor turning the axes to a place's zenith (or a wave's direction), east and
-    /// north.
-    pub type Frame = Unit<Rotor>;
-    /// A strain: the fractional stretch of each offset.
-    pub type Strain = Vector<(Vector,)>;
+    /// A frame: the spatial rotor turning the axes to a place's zenith (or a wave's direction),
+    /// east and north.
+    pub type Frame = Unit<Even>;
+    /// A displacement in the observer's space: an arm, the offset of a free mass, a direction
+    /// on the sky.
+    pub type Offset = Direction;
+    /// A strain: from each displacement to the slice that reads its stretch.
+    pub type Strain = Vector<(Direction,)>;
     /// A detector's responses to the plus and cross strains of one wave, as a vector of the plane
     /// of polarizations: a turn of the axes across the wave turns it by twice the angle.
     pub type Responses = gax::vga2d::Vector;
 
-    /// Fixed to the Earth: to longitude zero on the equator.
-    pub fn x() -> Vector {
-        Vector::new(1.0, 0.0, 0.0)
+    /// The plane two slices cross in, the generator of the turn from the second to the first.
+    fn plane(a: Vector, b: Vector) -> Bivector {
+        (a ^ b).cast::<Bivector>()
     }
 
-    /// To ninety degrees east on the equator.
-    pub fn y() -> Vector {
-        Vector::new(0.0, 1.0, 0.0)
-    }
-
-    /// To the north pole.
-    pub fn z() -> Vector {
-        Vector::new(0.0, 0.0, 1.0)
+    /// The unit displacement a slice reads as one: square to it, numga's `dual()`.
+    pub fn along(slice: Vector) -> Offset {
+        slice.hodge()
     }
 
     /// The frame at a latitude and longitude, in radians: a turn from the equator towards the
     /// pole, then about the pole.
-    pub fn place(latitude: f64, longitude: f64) -> Frame {
-        // From the equator towards the pole is about −y.
-        Rotor::rotation(z(), longitude) * Rotor::rotation(-y(), latitude)
+    pub fn earth_frame(latitude: f64, longitude: f64) -> Frame {
+        (plane(x(), y()) * (-longitude / 2.0)).exp() * (plane(x(), z()) * (-latitude / 2.0)).exp()
     }
 
     /// The frame turned about its first axis, the wave's direction, by a polarization angle.
-    pub fn polarized(frame: Frame, angle: f64) -> Frame {
-        frame * Rotor::rotation(x(), angle)
+    pub fn polarized_frame(frame: Frame, angle: f64) -> Frame {
+        frame * (plane(y(), z()) * (-angle / 2.0)).exp()
     }
 
     /// The plus and cross strains of a wave from the direction of the frame's first axis, with
     /// its second and third axes across the wave.
-    pub fn strains(frame: Frame) -> [Strain; 2] {
+    pub fn wave_strains(frame: Frame) -> [Strain; 2] {
         let (east, north) = (frame >> y(), frame >> z());
-        // The dyad `a (b · x)`: offsets along `b` to `a`.
-        let dyad = |a: Vector, b: Vector| a * (b | Vector::slot());
+        // The dyad `a (b ∨ d)`: displacements along `b` to the slice `a`.
+        let dyad = |a: Vector, b: Vector| a * (b & Direction::slot());
         [
             dyad(east, east) - dyad(north, north),
             dyad(east, north) + dyad(north, east),
@@ -88,28 +90,28 @@ mod ligo {
 
     /// A detector's arms at its site, from their azimuths in radians clockwise from north: north
     /// turned towards east in the site's level plane.
-    pub fn arms(site: Frame, azimuths: [f64; 2]) -> [Vector; 2] {
+    pub fn detector_arms(site: Frame, azimuths: [f64; 2]) -> [Offset; 2] {
         let (east, north) = (site >> y(), site >> z());
-        azimuths.map(|azimuth| ((north ^ east) * (-azimuth / 2.0)).exp() >> north)
+        azimuths.map(|azimuth| (plane(north, east) * (-azimuth / 2.0)).exp() >> along(north))
     }
 
     /// The interferometer's reading: the difference of its arms' stretches, each lengthening by
-    /// the fraction `a · S(a) / 2`.
-    pub fn response(arms: [Vector; 2], strain: Strain) -> f64 {
-        let stretch = |arm: Vector| (arm | strain.of(arm)).s() / 2.0;
+    /// the fraction `(S(a) ∨ a) / 2`.
+    pub fn arm_response(arms: [Offset; 2], strain: Strain) -> f64 {
+        let stretch = |arm: Offset| (strain.of(arm) & arm).s() / 2.0;
         stretch(arms[0]) - stretch(arms[1])
     }
 
     /// The detector's responses to the plus and cross strains of a wave from the frame's first
     /// axis.
-    pub fn responses(arms: [Vector; 2], frame: Frame) -> Responses {
-        let [plus, cross] = strains(frame);
-        Responses::new(response(arms, plus), response(arms, cross))
+    pub fn responses(arms: [Offset; 2], frame: Frame) -> Responses {
+        let [plus, cross] = wave_strains(frame);
+        Responses::new(arm_response(arms, plus), arm_response(arms, cross))
     }
 
     /// The sensitivity: the length of the pair of responses, the same for every turn of the axes
     /// across the wave.
-    pub fn sensitivity(responses: Responses) -> f64 {
+    pub fn directional_sensitivity(responses: Responses) -> f64 {
         responses.norm()
     }
 
@@ -126,12 +128,12 @@ mod ligo {
     impl Detector {
         /// The frame at its site.
         pub fn site(&self) -> Frame {
-            place(self.latitude.to_radians(), self.longitude.to_radians())
+            earth_frame(self.latitude.to_radians(), self.longitude.to_radians())
         }
 
         /// Its arms.
-        pub fn arms(&self) -> [Vector; 2] {
-            arms(self.site(), self.azimuths.map(f64::to_radians))
+        pub fn arms(&self) -> [Offset; 2] {
+            detector_arms(self.site(), self.azimuths.map(f64::to_radians))
         }
     }
 
@@ -167,11 +169,11 @@ mod ligo {
 
     /// The frame of each direction on the sky, row by row from the south pole: its first axis
     /// to the direction, the others across.
-    pub fn sky() -> Vec<Frame> {
+    pub fn sky_grid() -> Vec<Frame> {
         (0..SKY_SAMPLES * SKY_COLUMNS)
             .map(|k| {
                 let (row, column) = (k / SKY_COLUMNS, k % SKY_COLUMNS);
-                place(latitude(row).to_radians(), longitude(column).to_radians())
+                earth_frame(latitude(row).to_radians(), longitude(column).to_radians())
             })
             .collect()
     }
@@ -184,14 +186,15 @@ mod ligo {
     /// A ring of free masses across a wave from straight above the site, stretched by the plus
     /// strain at the polarization angle: straight overhead, the axes across the wave are the
     /// site's east and north.
-    pub fn ring(site: Frame, angle: f64) -> Vec<Vector> {
+    pub fn ring(site: Frame, angle: f64) -> Vec<Offset> {
         let (east, north) = (site >> y(), site >> z());
-        let [overhead, _] = strains(polarized(site, angle));
+        let [overhead, _] = wave_strains(polarized_frame(site, angle));
         (0..MASSES)
             .map(|k| {
                 let turn = core::f64::consts::TAU * k as f64 / MASSES as f64;
-                let rest = ((east ^ north) * (-turn / 2.0)).exp() >> east;
-                rest + overhead.of(rest) * STRAIN_SHOWN
+                let rest = (plane(east, north) * (-turn / 2.0)).exp() >> along(east);
+                // The slice that reads the stretch, as the displacement it reads as one.
+                rest + along(overhead.of(rest)) * STRAIN_SHOWN
             })
             .collect()
     }
@@ -214,17 +217,22 @@ struct Sky {
 }
 
 fn sky_maps() -> Sky {
-    let frames = sky();
+    let frames = sky_grid();
     let arms = DETECTORS.map(|d| d.arms());
     let pairs: Vec<[Responses; 2]> = frames
         .iter()
         .map(|f| arms.map(|a| responses(a, *f)))
         .collect();
     Sky {
-        hanford: pairs.iter().map(|[h, _]| sensitivity(*h)).collect(),
+        hanford: pairs
+            .iter()
+            .map(|[h, _]| directional_sensitivity(*h))
+            .collect(),
         network: pairs
             .iter()
-            .map(|[h, l]| Responses::new(sensitivity(*h), sensitivity(*l)).norm())
+            .map(|[h, l]| {
+                Responses::new(directional_sensitivity(*h), directional_sensitivity(*l)).norm()
+            })
             .collect(),
         alike: pairs
             .iter()
@@ -291,11 +299,9 @@ fn signed(value: f64) -> Light {
 fn draw_ring(c: &mut Canvas, rect: Rect, angle: f64) {
     let detector = &DETECTORS[0];
     let site = detector.site();
-    // East and north of a vector at the site: its coordinates in the site's frame.
-    let level = |v: Vector| {
-        let local = site << v;
-        Point2::xy(local.e2() as f32, local.e3() as f32)
-    };
+    // East and north of a displacement at the site: its readings by the site's two slices.
+    let (east, north) = (site >> spacetime::y(), site >> spacetime::z());
+    let level = |d: Direction| Point2::xy((east & d).s() as f32, (north & d).s() as f32);
     // A square view, so that the stretched ring and the arms fit across as well as up.
     let side = rect.width().min(rect.height());
     let square = Rect::around(rect.centre(), Point2::direction(side / 2.0, side / 2.0));
@@ -332,7 +338,7 @@ fn draw(c: &mut Canvas, s: &Sky, t: f32) {
     let plus_responses: Vec<f64> = s
         .frames
         .iter()
-        .map(|f| response(arms, strains(polarized(*f, angle))[0]))
+        .map(|f| arm_response(arms, wave_strains(polarized_frame(*f, angle))[0]))
         .collect();
     let maps = Rect::new(w * 0.37, top, w * 0.99, h - h * 0.03);
     let cell = |i: usize, j: usize| {
@@ -367,7 +373,7 @@ fn draw(c: &mut Canvas, s: &Sky, t: f32) {
     caption(
         c,
         "LIGO: GRAVITATIONAL-WAVE ANTENNA PATTERNS",
-        "VGA3D: A STRAIN IS A MAP ON OFFSETS; THE RESPONSE PAIR TURNS AT TWICE THE POLARIZATION",
+        "STA: A STRAIN TAKES OFFSETS TO THEIR READINGS; THE RESPONSES TURN AT TWICE THE POLARIZATION",
     );
 }
 
@@ -379,49 +385,60 @@ fn main() {
 mod tests {
     use super::ligo::*;
     use super::sky_maps;
-    use gax::vga3d::Vector;
+    use super::spacetime::{t, x};
     use gax_numga_examples::signal::phasor;
 
     /// For arms along two horizontal axes at the pole, a wave from polar angle `θ` and azimuth
     /// `φ` from the first arm is seen with the squared sensitivity
-    /// `((1 + cos²θ) / 2)² cos²2φ + cos²θ sin²2φ`.
+    /// `((1 + cos²θ) / 2)² cos²2φ + cos²θ sin²2φ` (within the 1e-12 of `35797de`; numga's head
+    /// asks 1e-10), and the arms lie in the observer's space, the head's new fact.
     #[test]
     #[allow(clippy::disallowed_methods)] // the closed form it is checked against
-    fn sensitivity_is_the_closed_form_for_a_detector_at_the_pole() {
-        let pole = place(core::f64::consts::FRAC_PI_2, 0.0);
-        let arms = arms(pole, [0.0, 90f64.to_radians()]);
+    fn the_pole_detector_matches_the_analytic_antenna_pattern() {
+        let pole = earth_frame(core::f64::consts::FRAC_PI_2, 0.0);
+        let arms = detector_arms(pole, [0.0, 90f64.to_radians()]);
         for i in 0..9 {
             let latitude = (-80.0 + 20.0 * i as f64).to_radians();
             for j in 0..13 {
                 let longitude = (-170.0 + 340.0 * j as f64 / 12.0).to_radians();
-                let seen = sensitivity(responses(arms, place(latitude, longitude)));
+                let seen =
+                    directional_sensitivity(responses(arms, earth_frame(latitude, longitude)));
                 let (polar, azimuth) = (core::f64::consts::FRAC_PI_2 - latitude, longitude);
                 let (c, c2, s2) = (polar.cos(), (2.0 * azimuth).cos(), (2.0 * azimuth).sin());
                 let expected = ((1.0 + c * c) / 2.0).powi(2) * c2 * c2 + c * c * s2 * s2;
                 assert!((seen * seen - expected).abs() < 1e-12, "{seen} {expected}");
             }
         }
+        for arm in arms {
+            assert!((t() & arm).s().abs() < 1e-12);
+            assert!((arm.norm() - 1.0).abs() < 1e-12);
+        }
     }
 
-    /// The smallest turn that carries the unit vector `from` to the unit vector `to`.
-    fn turning(from: Vector, to: Vector) -> Frame {
-        (gax::vga3d::Rotor::from(gax::vga3d::Scalar::new(1.0)) + to * from).unit()
+    /// The smallest turn that carries the unit displacement `from` to the unit displacement
+    /// `to`: the square root of their ratio.
+    fn turning(from: Offset, to: Offset) -> Frame {
+        (to * from.inverse()).sqrt()
     }
 
     /// numga's scenario checks: straight overhead each detector the sensitivity is one, and
     /// nowhere is it more; a wave along the line halfway between the arms, in their plane, is
     /// not seen at all; turning the axes across the wave by an angle mixes plus and cross by
     /// twice that angle; over most of the sky the two detectors read a wave with opposite
-    /// signs.
+    /// signs. At the 1e-12 of `35797de` (the head asks 1e-10); the scenario's arms too lie in
+    /// the observer's space.
     #[test]
     fn scenes_pass_their_checks() {
         let sky = sky_maps();
         for d in &DETECTORS {
             let arms = d.arms();
-            assert!((sensitivity(responses(arms, d.site())) - 1.0).abs() < 1e-12);
+            assert!(arms.iter().all(|arm| (t() & *arm).s().abs() < 1e-12));
+            assert!((directional_sensitivity(responses(arms, d.site())) - 1.0).abs() < 1e-12);
             let halfway = (arms[0] + arms[1]).normalized();
-            let blind = turning(x(), halfway);
-            assert!(sensitivity(responses(arms, blind)) < 1e-12);
+            let blind = turning(along(x()), halfway);
+            // The frame's first axis is the bisector.
+            assert!((along(blind >> x()) - halfway).norm() < 1e-12);
+            assert!(directional_sensitivity(responses(arms, blind)) < 1e-12);
         }
         assert!(sky.hanford.iter().all(|s| *s <= 1.0 + 1e-12));
         let arms = DETECTORS[0].arms();
@@ -430,7 +447,7 @@ mod tests {
             let mix = phasor(2.0 * angle);
             for frame in sky.frames.iter().step_by(37) {
                 let [plus, cross] = responses(arms, *frame).c;
-                let turned = response(arms, strains(polarized(*frame, angle))[0]);
+                let turned = arm_response(arms, wave_strains(polarized_frame(*frame, angle))[0]);
                 assert!((turned - (plus * mix.e20() + cross * mix.e01())).abs() < 1e-12);
             }
         }
