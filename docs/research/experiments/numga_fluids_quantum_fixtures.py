@@ -27,6 +27,12 @@ tabulated temperatures (ascending, two each); the cavity of 5 by 3 vertices of n
 its dual areas, the thermometer and the barometer (their readings of unit mass and unit
 entropy), and the states of the heat pulse and of the steady heater after 14 and 28 steps, each
 vertex's mass and entropy read by `m &` and `s &`.
+
+condensate: the trap's disk of 6 rings: its triangles (scipy's Delaunay; the port builds its
+topology of these) and coordinates, the amplitudes and phase angles of the cloud at rest with
+numpy's draws in them, the dual areas, and the wave at the start and after 2 and 4 steps of the
+scenario (a wave on `a b`); and of a wave that turns once about a place off the vertices, the
+triangles' windings and the counts of vortices within three radii.
 """
 import os
 import sys
@@ -115,8 +121,30 @@ def superfluid() -> None:
             line(f"{name}{frame}_entropy", (mv.s & state).to_array())
 
 
+def condensate() -> None:
+    from examples.quantum.condensate import core, scenarios
+
+    mv = core.mv
+    n_rings, n_steps, stride = 6, 4, 2
+    topology, coordinates = scenarios.trap_disk(n_rings)
+    amplitudes, angles = scenarios.initial_cloud(coordinates)
+    line("faces", topology.elements[2])
+    line("coordinates", coordinates)
+    line("amplitudes", amplitudes)
+    line("angles", angles)
+    topology, vertices, dual_areas, states = scenarios.trap_evolution(n_rings, n_steps, stride)
+    line("dual_areas", dual_areas)
+    for frame, wave in enumerate(states):
+        line(f"wave{frame}", wave)
+    turning = np.arctan2(coordinates[:, 1] - 0.3, coordinates[:, 0] - 0.2)
+    vortex = ((mv.ab * (-turning / 2)).exp() >> mv.a).field()
+    line("vortex_turns", core.triangle_windings(topology, vortex).scalar_product(~mv.ab))
+    radii = np.array([0.1, 1.0, 8.0])
+    line("vortex_counts", core.vortex_counts(topology, vertices, vortex, radii, scenarios.vortex_threshold))
+
+
 if __name__ == "__main__":
     fixture = sys.argv[1]
     print(f"# numga {os.environ.get('NUMGA_REV', 'unknown')}: {fixture}, by "
           "docs/research/experiments/numga_fluids_quantum_fixtures.py")
-    {"mhd_sphere": mhd_sphere, "skyrmions": skyrmions, "superfluid": superfluid}[fixture]()
+    {"mhd_sphere": mhd_sphere, "skyrmions": skyrmions, "superfluid": superfluid, "condensate": condensate}[fixture]()
