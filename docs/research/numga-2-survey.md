@@ -233,8 +233,10 @@ What cuts across the units:
   are the pin's.
 * **Upstream defects seen on the way** (none is copied into a port without a note):
   `kerr`'s CPU path stores an escaped ray's sky direction with the opposite sign, so its CPU
-  pictures show the antipodal sky and disagree with its own shader; `lens_camera`'s
-  `cone_section` pairs plane-first, which in PGA3D selects the opposite root; `sphere_vortices`'
+  pictures show the antipodal sky and disagree with its own shader; (`lens_camera`'s
+  `cone_section` was listed here as selecting the opposite root by pairing plane-first; the
+  oracle showed in WP5 that the head's root is the right one and the pin's the far one, so
+  this was no defect;) `sphere_vortices`'
   midpoint step averages weighted bivectors without normalizing (about `1e-5` a step);
   `qem` lost its "no legal contraction remains" guard, so its loop cannot end; `koebe`'s
   "boosted" test frame is the identity boost; `spin_groups` asserts

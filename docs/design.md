@@ -4361,9 +4361,10 @@ ADR-074 and the ones after it build what it lists.*
   matched by construction: a port compares quantities that do not depend on the order of
   vertices, or reads the mesh from a fixture the oracle wrote.
 * **Upstream defects met on the way** (not followed; listed in the survey): the sign of
-  kerr's sky, `lens_camera`'s root, `sphere_vortices`' midpoint, a guard in `qem`, koebe's
-  identity boost, and probably the seam of the periodic strip in `convection` and
-  `saltfingers`.
+  kerr's sky, `sphere_vortices`' midpoint, a guard in `qem`, koebe's identity boost, and
+  the seam of the periodic strip in `convection` and `saltfingers` (confirmed on the oracle
+  in WP4). The survey also named `lens_camera`'s root, wrongly: the oracle shows the head's
+  root is the right one and the pin's, which the port had followed, the far one (WP5).
 
 ## ADR-074: What the idioms pass found missing (Phase 16, WP2)
 *Status: built (Phase 16, WP2). It adds to ADR-051, ADR-052 and ADR-057; one clause of
