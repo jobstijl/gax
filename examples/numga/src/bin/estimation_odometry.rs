@@ -4,11 +4,29 @@
 //!
 //! A small error of a pose is a twist on its right, `pose * (twist / 2).exp()`, and its
 //! uncertainty a covariance, `Covariance = Twist <- Forque`, whose inverse, the information, is a
-//! quadric on twists. A reading measures the twist at its head minus the twist at its tail
-//! carried there, `relative << twist`. The mismatches pull on the poses (the gradient), the pull
-//! of what a correction measures is the curvature, applied but never assembled; conjugate
-//! gradients solve it and Gauss-Newton moves the poses. Each pose's own uncertainty is the solve
-//! of the pull of every unit error a reading or an anchor allows.
+//! quadric on twists. A reading's mismatch is the twist from what was read to the relative pose
+//! of the two poses it links, twice the logarithm of their quotient. How the mismatches change
+//! with the poses' errors is their Jacobian, a sparse field map with a cell `Twist <- Twist`
+//! from each pose a mismatch reads. The mismatches pull on the poses through its adjugate (the
+//! gradient), the pull of what a correction measures is the curvature, applied but never
+//! assembled; conjugate gradients solve it and Gauss-Newton moves the poses. Each pose's own
+//! uncertainty is the solve of the pull of every unit error a reading or an anchor allows.
+//!
+//! The Jacobian is taken by `gax::field::jacobian_of_terms`: each mismatch is evaluated once on
+//! jets along the errors of its tail and its head, so nothing is linearized by hand. numga
+//! writes it out, and leaves the logarithm's derivative out of it: a reading measures the twist
+//! at its head minus the twist at its tail carried there, `relative << twist`, which is exact
+//! only where the mismatch vanishes. The port keeps numga's as `Jacobian::Truncated`, for its
+//! tests: with it the three full steps reproduce numga's own iterates on numga's own graphs
+//! (fixture `numga_odometry.txt`) within 3e-13. The run uses the exact one, because its steps
+//! end where the objective's own gradient vanishes; numga's end 9e-4 of a standard deviation
+//! from there on the planar lap and 3e-4 on the spatial one, where the gradient's
+//! covariance-weighted square is 3e-15 and 1.4e-14 of dead reckoning's (within numga's bound of
+//! 1e-12, and nothing in the picture moves). The exact one costs little: both converge at the
+//! same rate (the weighted square falls about ten thousandfold a step, since mismatches remain
+//! at the optimum; one step meets numga's bound and seven reach rounding with either), and a
+//! full step takes 223 µs against 214 µs on the planar lap (111 unknowns; the linearization is
+//! 13.5 µs against 5.5 µs, the rest conjugate gradients) and 74 µs against 60 µs in space.
 //!
 //! The core is written once, as a macro instantiated for PGA2D and for PGA3D (numga instantiates
 //! one module per algebra). The animation closes the lap a fifth of the way at a time: in the
@@ -35,8 +53,9 @@ const VAGUE: (f64, f64) = (100.0, 30.0);
 macro_rules! odometry_core {
     ($ga:ident) => {
         use super::{CLOSING, Draw, KNOWN, READING, VAGUE, rng};
+        use gax::field::{Field, SparseMap, jacobian_of_terms};
         use gax::$ga::{Forque, Motor, Twist};
-        use gax::{ApproxEq, Kind, Unit};
+        use gax::{ApproxEq, Kind, Real, Unit};
         use gax_numga_examples::testing::larger;
 
         pub type M = Unit<Motor>;
@@ -64,17 +83,29 @@ macro_rules! odometry_core {
             ))
         }
 
-        /// The pose after a small error on its right.
-        pub fn nudged(pose: M, twist: Tw) -> M {
-            pose * twist.gp(0.5).exp()
+        /// The pose after a small error on its right. Generic over the coefficients, as
+        /// `mismatch` is, so that jets carry a mismatch's derivative by the errors.
+        pub fn nudged<T: Real>(
+            pose: Unit<Motor<(), T>>,
+            twist: Twist<(), T>,
+        ) -> Unit<Motor<(), T>> {
+            pose * twist.gp(T::from_f64(0.5)).exp()
+        }
+
+        /// A pose or a reading, a constant, among the coefficients of a derivative.
+        fn constant<T: Real>(motor: M) -> Unit<Motor<(), T>> {
+            Unit::new_unchecked(motor.into_inner().map_coefs(T::from_f64))
         }
 
         // --- problem ------------------------------------------------------------------------
 
         /// How far a relative motor is from what was read: a twist on the right of the reading.
-        pub fn mismatch(reading: M, relative: M) -> Tw {
+        pub fn mismatch<T: Real>(
+            reading: Unit<Motor<(), T>>,
+            relative: Unit<Motor<(), T>>,
+        ) -> Twist<(), T> {
             let r = (reading.inverse() * relative).log();
-            r.gp(2.0)
+            r.gp(T::from_f64(2.0))
         }
 
         /// The covariance of a reading with isotropic translation noise and rotation noise
@@ -101,18 +132,60 @@ macro_rules! odometry_core {
             lines.as_ref().iter().map(|l| uncertainty.of(*l)).collect()
         }
 
+        /// How the mismatches' derivative by the poses' errors is taken.
+        #[derive(Clone, Copy, PartialEq, Debug)]
+        pub enum Jacobian {
+            /// By `gax::field::jacobian_of_terms`: each mismatch on jets along the errors of
+            /// the poses it reads, the logarithm's derivative included.
+            Exact,
+            /// numga's, written out: a reading measures the error at its head less the error
+            /// at its tail carried there, an anchor the error itself. It leaves the
+            /// logarithm's derivative out, which is the identity where the mismatch vanishes.
+            #[cfg_attr(not(test), allow(dead_code))]
+            Truncated,
+        }
+
         /// The readings and their covariances and the poses they link (a reading reads its
-        /// head from its tail), and every pose's anchor and prior.
+        /// head from its tail: `edges[k]` is its tail and its head), and every pose's anchor
+        /// and prior.
         #[derive(Clone)]
         pub struct Problem {
             pub readings: Vec<M>,
             pub noises: Vec<Covariance>,
             pub weights: Vec<Information>,
-            pub tails: Vec<usize>,
-            pub heads: Vec<usize>,
+            pub edges: Vec<[usize; 2]>,
             pub anchors: Vec<M>,
             pub priors: Vec<Covariance>,
             pub anchor_weights: Vec<Information>,
+            pub jacobian: Jacobian,
+        }
+
+        /// The mismatches at some poses and how they change with a small error of each pose:
+        /// the residuals of the readings and of the anchors, their Jacobians (field maps with
+        /// a cell `Twist <- Twist` from each pose a residual reads), and the pull of a
+        /// mismatch on the poses, its weight carried back by the Jacobian's adjugate (cells
+        /// `Forque <- Twist` from each residual to the poses it reads).
+        pub struct Linearization {
+            pub at_readings: Field<Tw>,
+            pub at_anchors: Field<Tw>,
+            pub by_readings: SparseMap<Twist<(Twist,)>>,
+            pub by_anchors: SparseMap<Twist<(Twist,)>>,
+            pub pull_of_readings: SparseMap<Information>,
+            pub pull_of_anchors: SparseMap<Information>,
+        }
+
+        /// The pull of a residual on the poses it reads: its weight, then the adjugate of the
+        /// Jacobian's cell.
+        fn pull(
+            jacobian: &SparseMap<Twist<(Twist,)>>,
+            weights: &[Information],
+        ) -> SparseMap<Information> {
+            let (residuals, poses) = jacobian.shape();
+            let cells = jacobian.couplings();
+            SparseMap::from_triples(
+                cells.map(|(r, pose, cell)| (pose, r, cell.adjugate().of(weights[r]))),
+                (poses, residuals),
+            )
         }
 
         impl Problem {
@@ -124,80 +197,109 @@ macro_rules! odometry_core {
                     readings: self.readings[..count].to_vec(),
                     noises: self.noises[..count].to_vec(),
                     weights: self.weights[..count].to_vec(),
-                    tails: self.tails[..count].to_vec(),
-                    heads: self.heads[..count].to_vec(),
+                    edges: self.edges[..count].to_vec(),
                     ..self.clone()
                 }
             }
 
             /// Each reading's head, from its tail.
             pub fn relative(&self, poses: &[M]) -> Vec<M> {
-                self.tails
-                    .iter()
-                    .zip(&self.heads)
-                    .map(|(t, h)| poses[*t].inverse() * poses[*h])
+                (self.edges.iter())
+                    .map(|[tail, head]| poses[*tail].inverse() * poses[*head])
                     .collect()
             }
 
-            /// What mismatches at the readings and at the anchors pull on every pose: each
-            /// weighted by the inverse of its covariance, a reading's at its head, and carried
-            /// to its tail with the opposite sign; an anchor's at its pose.
-            pub fn pose_forques(
-                &self,
-                relative: &[M],
-                at_readings: &[Tw],
-                at_anchors: &[Tw],
-            ) -> Vec<Fq> {
-                let mut pulled: Vec<Fq> = self
-                    .anchor_weights
-                    .iter()
-                    .zip(at_anchors)
-                    .map(|(w, a)| w.of(*a))
-                    .collect();
-                for k in 0..self.readings.len() {
-                    let weighted = self.weights[k].of(at_readings[k]);
-                    pulled[self.heads[k]] += weighted;
-                    pulled[self.tails[k]] -= relative[k] >> weighted;
+            /// The mismatches at the poses with their derivatives by a small error on the
+            /// right of every pose, taken as `self.jacobian` says.
+            pub fn linearization(&self, poses: &[M]) -> Linearization {
+                let (at_readings, by_readings, at_anchors, by_anchors) = match self.jacobian {
+                    Jacobian::Exact => {
+                        // The errors are the unknowns, a field of twists, zero at the poses.
+                        let errors = Field::<Tw>::zeros(poses.len());
+                        let (at_readings, by_readings) = jacobian_of_terms(
+                            &self.edges,
+                            |k, [tail, head]| {
+                                let [from, to] = self.edges[k];
+                                let seen = nudged(constant(poses[from]), tail).inverse()
+                                    * nudged(constant(poses[to]), head);
+                                mismatch(constant(self.readings[k]), seen)
+                            },
+                            &errors,
+                        );
+                        let sites: Vec<[usize; 1]> = (0..poses.len()).map(|i| [i]).collect();
+                        let (at_anchors, by_anchors) = jacobian_of_terms(
+                            &sites,
+                            |i, [error]| {
+                                mismatch(
+                                    constant(self.anchors[i]),
+                                    nudged(constant(poses[i]), error),
+                                )
+                            },
+                            &errors,
+                        );
+                        (at_readings, by_readings, at_anchors, by_anchors)
+                    }
+                    Jacobian::Truncated => {
+                        let relative = self.relative(poses);
+                        let at_readings = Field::from_fn(relative.len(), |k| {
+                            mismatch(self.readings[k], relative[k])
+                        });
+                        let by_readings =
+                            SparseMap::from_columns(&self.edges, poses.len(), |k, end| {
+                                if end == 0 {
+                                    -(relative[k] << twists())
+                                } else {
+                                    twists()
+                                }
+                            });
+                        let at_anchors =
+                            Field::from_fn(poses.len(), |i| mismatch(self.anchors[i], poses[i]));
+                        let by_anchors =
+                            SparseMap::from_diagonal(&Field::from_fn(poses.len(), |_| twists()));
+                        (at_readings, by_readings, at_anchors, by_anchors)
+                    }
+                };
+                Linearization {
+                    pull_of_readings: pull(&by_readings, &self.weights),
+                    pull_of_anchors: pull(&by_anchors, &self.anchor_weights),
+                    at_readings,
+                    at_anchors,
+                    by_readings,
+                    by_anchors,
                 }
-                pulled
             }
 
             /// The gradient of half the squared mismatches of every reading and of every pose
             /// from its anchor, each measured by its covariance: their pull.
-            pub fn objective_gradient(&self, poses: &[M]) -> Vec<Fq> {
-                let relative = self.relative(poses);
-                let at_readings: Vec<Tw> = self
-                    .readings
-                    .iter()
-                    .zip(&relative)
-                    .map(|(r, q)| mismatch(*r, *q))
-                    .collect();
-                let at_anchors: Vec<Tw> = self
-                    .anchors
-                    .iter()
-                    .zip(poses)
-                    .map(|(a, p)| mismatch(*a, *p))
-                    .collect();
-                self.pose_forques(&relative, &at_readings, &at_anchors)
+            pub fn objective_gradient(&self, poses: &[M]) -> Field<Fq> {
+                let at = self.linearization(poses);
+                at.pose_forques(&at.at_readings, &at.at_anchors)
             }
 
-            /// The information applied to a correction of every pose: the pull of what the
-            /// readings and the anchors measure of it.
-            pub fn information_product(&self, relative: &[M], twists: &[Tw]) -> Vec<Fq> {
-                let measured: Vec<Tw> = (0..self.readings.len())
-                    .map(|k| twists[self.heads[k]] - (relative[k] << twists[self.tails[k]]))
-                    .collect();
-                self.pose_forques(relative, &measured, twists)
+            /// One damped Gauss-Newton step: solve the information at the poses for the
+            /// correction the gradient asks for, and move by the damping's share of it.
+            pub fn gauss_newton_step(&self, poses: &[M], damping: f64) -> Vec<M> {
+                let at = self.linearization(poses);
+                let descent = -at.pose_forques(&at.at_readings, &at.at_anchors);
+                let correction = self.conjugate_gradients(&at, &descent);
+                (poses.iter().zip(correction.iter()))
+                    .map(|(p, c)| nudged(*p, c.gp(damping)))
+                    .collect()
             }
 
-            /// How sharply the objective curves as each pose moves alone: its anchor's weight,
-            /// every reading's at its head, and the weight carried back to its tail.
-            pub fn diagonal_information(&self, relative: &[M]) -> Vec<Information> {
-                let mut alone = self.anchor_weights.clone();
-                for k in 0..self.readings.len() {
-                    let w = self.weights[k];
-                    alone[self.heads[k]] += w;
-                    alone[self.tails[k]] += relative[k] >> w.of(relative[k] << twists());
+            /// How sharply the objective curves as each pose moves alone: over the residuals
+            /// that read it, their weights met through the Jacobian's cell and carried back
+            /// by its adjugate (an anchor's weight, every reading's at its head, and the
+            /// weight carried back to its tail).
+            pub fn diagonal_information(&self, at: &Linearization) -> Vec<Information> {
+                let mut alone = vec![Forque::zero(); at.by_anchors.shape().1];
+                for (jacobian, weights) in [
+                    (&at.by_readings, &self.weights),
+                    (&at.by_anchors, &self.anchor_weights),
+                ] {
+                    for (residual, pose, cell) in jacobian.couplings() {
+                        alone[pose] += cell.adjugate().of(weights[residual].of(cell));
+                    }
                 }
                 alone
             }
@@ -205,56 +307,33 @@ macro_rules! odometry_core {
             /// The correction the information sends to the given pull, by conjugate gradients
             /// preconditioned by each pose's curvature alone; exact after as many steps as
             /// there are unknowns. Stops early only if the residual vanishes exactly.
-            pub fn conjugate_gradients(&self, relative: &[M], right: &[Fq]) -> Vec<Tw> {
-                let alone = self.diagonal_information(relative);
-                let pair = |a: &[Fq], b: &[Tw]| -> f64 {
-                    a.iter().zip(b).map(|(f, t)| (*f & *t).s()).sum()
+            pub fn conjugate_gradients(&self, at: &Linearization, right: &Field<Fq>) -> Field<Tw> {
+                let alone = self.diagonal_information(at);
+                let pair = |a: &Field<Fq>, b: &Field<Tw>| -> f64 {
+                    a.iter().zip(b.iter()).map(|(f, t)| (f & t).s()).sum()
                 };
-                let solve = |r: &[Fq]| -> Vec<Tw> {
-                    alone.iter().zip(r).map(|(a, f)| a.solve(*f)).collect()
+                let solve = |r: &Field<Fq>| -> Field<Tw> {
+                    Field::from_fn(r.len(), |i| alone[i].solve(r.site(i)))
                 };
-                let mut correction = vec![Tw::zero(); right.len()];
-                let mut residual = right.to_vec();
+                let mut correction = Field::<Tw>::zeros(right.len());
+                let mut residual = right.clone();
                 let mut direction = solve(&residual);
                 let mut aligned = pair(&residual, &direction);
                 for _ in 0..SIZE * right.len() {
-                    let pushed = self.information_product(relative, &direction);
+                    let pushed = at.information_product(&direction);
                     let curv = pair(&pushed, &direction);
                     if aligned == 0.0 || curv == 0.0 {
                         break;
                     }
                     let step = aligned / curv;
-                    for (c, d) in correction.iter_mut().zip(&direction) {
-                        *c += d.gp(step);
-                    }
-                    for (r, p) in residual.iter_mut().zip(&pushed) {
-                        *r -= p.gp(step);
-                    }
+                    correction = correction + &direction * step;
+                    residual = residual - &pushed * step;
                     let preconditioned = solve(&residual);
                     let realigned = pair(&residual, &preconditioned);
-                    let beta = realigned / aligned;
-                    for (d, p) in direction.iter_mut().zip(&preconditioned) {
-                        *d = *p + d.gp(beta);
-                    }
+                    direction = preconditioned + direction * (realigned / aligned);
                     aligned = realigned;
                 }
                 correction
-            }
-
-            /// One damped Gauss-Newton step: solve the information at the poses for the
-            /// correction the gradient asks for, and move by the damping's share of it.
-            pub fn gauss_newton_step(&self, poses: &[M], damping: f64) -> Vec<M> {
-                let right: Vec<Fq> = self
-                    .objective_gradient(poses)
-                    .into_iter()
-                    .map(|g| -g)
-                    .collect();
-                let correction = self.conjugate_gradients(&self.relative(poses), &right);
-                poses
-                    .iter()
-                    .zip(&correction)
-                    .map(|(p, c)| nudged(*p, c.gp(damping)))
-                    .collect()
             }
 
             /// Each pose's uncertainty under dead reckoning, along the readings from each pose
@@ -279,7 +358,7 @@ macro_rules! odometry_core {
             /// reading or an anchor allows asks for, the outer products summed at each pose.
             /// The unit errors are solved for independently, on all cores.
             pub fn marginal_covariances(&self, poses: &[M]) -> Vec<Covariance> {
-                let relative = self.relative(poses);
+                let at = self.linearization(poses);
                 let (readings, count) = (self.readings.len(), poses.len());
                 let sites: Vec<(usize, Tw)> = self
                     .noises
@@ -293,17 +372,17 @@ macro_rules! odometry_core {
                 let partial = gax_numga_examples::par_map(&parts, |part| {
                     let mut sum = vec![Twist::zero(); count];
                     for (site, mode) in *part {
-                        let mut at_readings = vec![Tw::zero(); readings];
-                        let mut at_anchors = vec![Tw::zero(); count];
+                        let mut at_readings = Field::<Tw>::zeros(readings);
+                        let mut at_anchors = Field::<Tw>::zeros(count);
                         if *site < readings {
-                            at_readings[*site] = *mode;
+                            at_readings.sites_mut()[*site] = *mode;
                         } else {
-                            at_anchors[*site - readings] = *mode;
+                            at_anchors.sites_mut()[*site - readings] = *mode;
                         }
-                        let right = self.pose_forques(&relative, &at_readings, &at_anchors);
-                        let errors = self.conjugate_gradients(&relative, &right);
-                        for (s, e) in sum.iter_mut().zip(&errors) {
-                            *s += *e * (*e & forques());
+                        let right = at.pose_forques(&at_readings, &at_anchors);
+                        let errors = self.conjugate_gradients(&at, &right);
+                        for (s, e) in sum.iter_mut().zip(errors.iter()) {
+                            *s += e * (e & forques());
                         }
                     }
                     sum
@@ -318,9 +397,61 @@ macro_rules! odometry_core {
             }
         }
 
+        impl Linearization {
+            /// What mismatches at the readings and at the anchors pull on every pose: each
+            /// weighted by the inverse of its covariance and carried back to the poses it
+            /// reads (with the truncated Jacobian: a reading's pull at its head, and carried
+            /// to its tail with the opposite sign; an anchor's at its pose).
+            pub fn pose_forques(
+                &self,
+                at_readings: &Field<Tw>,
+                at_anchors: &Field<Tw>,
+            ) -> Field<Fq> {
+                self.pull_of_readings.of(at_readings) + self.pull_of_anchors.of(at_anchors)
+            }
+
+            /// The information applied to a correction of every pose: the pull of what the
+            /// readings and the anchors measure of it. Applied, never assembled.
+            pub fn information_product(&self, twists: &Field<Tw>) -> Field<Fq> {
+                self.pose_forques(&self.by_readings.of(twists), &self.by_anchors.of(twists))
+            }
+        }
+
+        /// The pose graph of a lap from its first pose and its readings, every step and then
+        /// the last pose from the first: dead reckoning's poses, and the problem. The first
+        /// pose is known, the others only vaguely, near where dead reckoning puts them.
+        pub fn pose_graph(first: M, readings: Vec<M>) -> (Vec<M>, Problem) {
+            let n = readings.len() - 1;
+            let mut dead = vec![first];
+            for k in 0..n {
+                dead.push(dead[k] * readings[k]);
+            }
+            let noises = reading_noises(n);
+            let mut priors = vec![body_covariance(KNOWN.0, KNOWN.1)];
+            priors.extend(vec![body_covariance(VAGUE.0, VAGUE.1); n]);
+            let problem = Problem {
+                weights: noises.iter().map(|c| c.inverse()).collect(),
+                anchor_weights: priors.iter().map(|c| c.inverse()).collect(),
+                edges: (0..n).map(|k| [k, k + 1]).chain([[0, n]]).collect(),
+                anchors: dead.clone(),
+                readings,
+                noises,
+                priors,
+                jacobian: Jacobian::Exact,
+            };
+            (dead, problem)
+        }
+
+        /// The covariances of a lap's `n` step readings and of its closing one.
+        fn reading_noises(n: usize) -> Vec<Covariance> {
+            let mut noises = vec![body_covariance(READING.0, READING.1); n];
+            noises.push(body_covariance(CLOSING.0, CLOSING.1));
+            noises
+        }
+
         /// A lap along the true steps: the true and dead-reckoned poses, and the problem. Every
-        /// step is read, then the last pose from the first; the first pose is known, the others
-        /// only vaguely, near where dead reckoning puts them.
+        /// step is read, then the last pose from the first, each with an error drawn from its
+        /// covariance.
         pub fn lap_survey(steps: &[M], seed: u64) -> (Vec<M>, Vec<M>, Problem) {
             let n = steps.len();
             let mut rng = rng(seed);
@@ -330,39 +461,17 @@ macro_rules! odometry_core {
                 let last = *truth.last().expect("a pose");
                 truth.push(last * *s);
             }
-            let tails: Vec<usize> = (0..n).chain([0]).collect();
-            let heads: Vec<usize> = (1..=n).chain([n]).collect();
-            let mut noises = vec![body_covariance(READING.0, READING.1); n];
-            noises.push(body_covariance(CLOSING.0, CLOSING.1));
-            let readings: Vec<M> = (0..=n)
-                .map(|k| {
-                    let error: Tw = covariance_modes(noises[k])
+            let ends = (0..n).map(|k| [k, k + 1]).chain([[0, n]]);
+            let readings: Vec<M> = (ends.zip(reading_noises(n)))
+                .map(|([tail, head], noise)| {
+                    let error: Tw = covariance_modes(noise)
                         .into_iter()
                         .map(|m| m.gp(rng.normal()))
                         .sum();
-                    nudged(truth[tails[k]].inverse() * truth[heads[k]], error)
+                    nudged(truth[tail].inverse() * truth[head], error)
                 })
                 .collect();
-            let mut dead = vec![truth[0]];
-            for k in 0..n {
-                dead.push(dead[k] * readings[k]);
-            }
-            let anchors: Vec<M> = [truth[0]]
-                .into_iter()
-                .chain(dead[1..].iter().copied())
-                .collect();
-            let mut priors = vec![body_covariance(KNOWN.0, KNOWN.1)];
-            priors.extend(vec![body_covariance(VAGUE.0, VAGUE.1); n]);
-            let problem = Problem {
-                weights: noises.iter().map(|c| c.inverse()).collect(),
-                anchor_weights: priors.iter().map(|c| c.inverse()).collect(),
-                readings,
-                noises,
-                tails,
-                heads,
-                anchors,
-                priors,
-            };
+            let (dead, problem) = pose_graph(truth[0], readings);
             (truth, dead, problem)
         }
 
@@ -410,9 +519,9 @@ macro_rules! odometry_core {
             }
         }
 
-        /// The largest coefficient of a list of forques (the drawing's note, in the plane).
+        /// The largest coefficient of a field of forques (the drawing's note, in the plane).
         #[allow(dead_code)]
-        pub fn max_abs(v: &[Fq]) -> f64 {
+        pub fn max_abs(v: &Field<Fq>) -> f64 {
             v.iter()
                 .map(|f| f.max_abs_diff(&Fq::zero()))
                 .fold(0.0, larger)
@@ -429,9 +538,9 @@ macro_rules! odometry_core {
         /// the poses, of the pose's forque paired with the twist its covariance sends it to. A
         /// squared size, so a millionth of an amplitude is `1e-12` of it.
         #[cfg_attr(not(test), allow(dead_code))]
-        pub fn weighted_square(uncertainty: &[Covariance], gradient: &[Fq]) -> f64 {
-            (uncertainty.iter().zip(gradient))
-                .map(|(u, g)| (u.of(*g) & *g).s())
+        pub fn weighted_square(uncertainty: &[Covariance], gradient: &Field<Fq>) -> f64 {
+            (uncertainty.iter().zip(gradient.iter()))
+                .map(|(u, g)| (u.of(g) & g).s())
                 .fold(f64::NEG_INFINITY, larger)
         }
 
@@ -760,7 +869,10 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::{FULL_STEPS, plane, space};
-    use gax::Extensor;
+    use gax::field::SparseMap;
+    use gax::{ApproxEq, Extensor, Unit};
+    use gax_numga_examples::fixture::Fixture;
+    use gax_numga_examples::testing::larger;
 
     /// Each pose's block of the inverse of the objective's curvature in the twists of every
     /// pose (42 unknowns for the lap in space), by central differences of its gradient.
@@ -823,6 +935,166 @@ mod tests {
         let (poses, _) = run.iterates.last().expect("a state");
         let expected = inverse_curvature(&run.problem, poses);
         assert_blocks(&run.problem.marginal_covariances(poses), &expected, 1e-5);
+    }
+
+    /// The largest difference between the cells of two field maps with the same couplings.
+    fn cells_apart<C: Copy + ApproxEq>(a: &SparseMap<C>, b: &SparseMap<C>) -> f64 {
+        assert_eq!(a.couplings_len(), b.couplings_len());
+        (a.couplings().zip(b.couplings()))
+            .map(|((row, column, cell), (other_row, other_column, other))| {
+                assert_eq!((row, column), (other_row, other_column));
+                cell.max_abs_diff(&other)
+            })
+            .fold(0.0, larger)
+    }
+
+    /// The two Jacobians on a lap, and the lap against numga on numga's own graph of it (the
+    /// fixture `numga_odometry.txt`, written by `docs/research/experiments/numga_odometry.py`:
+    /// numga draws its readings from numpy's stream, so the port reads them). `$probe` is the
+    /// point the fixture moved by its motors, to check how the port reads them.
+    macro_rules! against_numga {
+        ($lap:ident, $key:literal, $steps:expr, $probe:expr) => {{
+            use $lap::{Jacobian, M, Problem, SIZE, Tw};
+            // Where every mismatch vanishes the logarithm's derivative is the identity, and the
+            // Jacobian by jets is numga's written-out one: on a lap read without error, at the
+            // poses the readings give. (Their cells differ by rounding: 1.8e-15 in the plane,
+            // 4.4e-16 in space.)
+            let steps: Vec<M> = $steps;
+            let around = steps.iter().fold(M::identity(), |pose, step| pose * *step);
+            let unerring = steps.iter().copied().chain([around]).collect();
+            let (poses, exact) = $lap::pose_graph(M::identity(), unerring);
+            let truncated = Problem {
+                jacobian: Jacobian::Truncated,
+                ..exact.clone()
+            };
+            let (by_jets, written) = (exact.linearization(&poses), truncated.linearization(&poses));
+            assert!(cells_apart(&by_jets.by_readings, &written.by_readings) < 1e-13);
+            assert!(cells_apart(&by_jets.by_anchors, &written.by_anchors) < 1e-13);
+
+            let fixture = Fixture::parse(include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/fixtures/numga_odometry.txt"
+            )));
+            let numbers = |name: &str| fixture.numbers(&format!("{}_{name}", $key)).to_vec();
+            // A motor is stored as the logarithm of whichever of it and its negative has the
+            // positive scalar part, and that sign: the planar lap turns once around, and at -1
+            // the logarithm of the motor itself loses half its digits.
+            let motors = |name: &str| -> Vec<M> {
+                (fixture.rows::<SIZE>(&format!("{}_{name}s", $key)))
+                    .zip(numbers(&format!("{name}_signs")))
+                    .map(|(logarithm, sign)| {
+                        let motor: M = Tw::from_coeffs(logarithm).exp();
+                        if sign < 0.0 {
+                            Unit::new_unchecked(-motor.into_inner())
+                        } else {
+                            motor
+                        }
+                    })
+                    .collect()
+            };
+            // How far the probe moved by each motor lands from where numga's did.
+            let probes_apart = |motors: &[M], name: &str| -> f64 {
+                let theirs = numbers(name);
+                (motors
+                    .iter()
+                    .zip(theirs.chunks(theirs.len() / motors.len())))
+                .flat_map(|(motor, row)| {
+                    let moved = (*motor >> $probe).to_euclidean();
+                    moved.into_iter().zip(row.to_vec())
+                })
+                .map(|(ours, theirs)| (ours - theirs).abs())
+                .fold(0.0, larger)
+            };
+            let apart = |a: &[M], b: &[M]| -> f64 {
+                (a.iter().zip(b))
+                    .map(|(x, y)| x.into_inner().max_abs_diff(&y.into_inner()))
+                    .fold(0.0, larger)
+            };
+            let readings = motors("reading");
+            assert!(probes_apart(&readings, "reading_probes") < 1e-14);
+            let (dead, exact) = $lap::pose_graph(M::identity(), readings);
+            let truncated = Problem {
+                jacobian: Jacobian::Truncated,
+                ..exact.clone()
+            };
+            // With noise the two Jacobians differ by the logarithm's derivative, most at the
+            // closing reading, whose mismatch at dead reckoning is the lap's whole drift: a
+            // cell by 0.24 in the plane and by 0.031 in space.
+            let (by_jets, written) = (exact.linearization(&dead), truncated.linearization(&dead));
+            assert!(cells_apart(&by_jets.by_readings, &written.by_readings) > 1e-2);
+
+            // numga's Jacobian reproduces numga's three full steps. The poses miss by 3.4e-14
+            // in the plane and 2.7e-13 in space (the information's weights span ten orders of
+            // magnitude, between the vague priors and the closing reading); the bounds leave
+            // room for another platform's `sin` and `cos`.
+            let theirs = motors("iterate");
+            let mut poses = dead.clone();
+            for step in theirs.chunks(dead.len()) {
+                poses = truncated.gauss_newton_step(&poses, 1.0);
+                assert!(apart(&poses, step) < 1e-11, "{:e}", apart(&poses, step));
+            }
+            assert!(probes_apart(&poses, "optimum_probes") < 1e-11);
+            // The marginal covariances there are numga's (within 2.9e-13 of their sizes), and
+            // so are the gradient's sizes in their measure: dead reckoning's (within 7.3e-14
+            // of it), and the last iterate's, a rest 1e-20 of that (within 7.2e-7 of the rest).
+            let uncertainty = truncated.marginal_covariances(&poses);
+            for (ours, theirs) in uncertainty.iter().zip(numbers("variances")) {
+                let ours = $lap::total_variance(*ours);
+                assert!((ours - theirs).abs() < 1e-11 * theirs, "{ours} {theirs}");
+            }
+            let size = |problem: &Problem, poses: &[M]| {
+                $lap::weighted_square(&uncertainty, &problem.objective_gradient(poses))
+            };
+            let scales = numbers("gradient_scales");
+            let (at_dead, at_last) = (size(&truncated, &dead), size(&truncated, &poses));
+            assert!((at_dead - scales[0]).abs() < 1e-11 * scales[0], "{at_dead}");
+            assert!((at_last - scales[1]).abs() < 1e-4 * scales[1], "{at_last}");
+
+            // The Jacobian by jets ends elsewhere: where the objective's own gradient
+            // vanishes. Three steps bring its square below 1e-18 of dead reckoning's (3.9e-20
+            // in the plane, 5.1e-22 in space); at numga's last poses it is 3.0e-15 and
+            // 1.4e-14, no smaller for more of numga's steps, and within numga's 1e-12. The two
+            // optima lie 8.8e-4 of a standard deviation apart in the plane and 3.0e-4 in
+            // space, in the measure of the poses' own uncertainties.
+            let mut ours = dead.clone();
+            for _ in 0..FULL_STEPS {
+                ours = exact.gauss_newton_step(&ours, 1.0);
+            }
+            let at_dead = size(&exact, &dead);
+            let (own, numgas) = (size(&exact, &ours), size(&exact, &poses));
+            assert!(own < 1e-18 * at_dead, "{}", own / at_dead);
+            assert!(numgas > 1e-15 * at_dead && numgas < 1e-12 * at_dead);
+            let deviations = (ours.iter().zip(&poses).zip(&uncertainty))
+                .map(|((p, q), u)| {
+                    let between = $lap::mismatch(*q, *p);
+                    (u.inverse().of(between) & between).s()
+                })
+                .fold(0.0, larger);
+            assert!(
+                deviations > 1e-4 * 1e-4 && deviations < 2e-3 * 2e-3,
+                "{deviations}"
+            );
+        }};
+    }
+
+    #[test]
+    fn the_planar_lap_against_numga() {
+        against_numga!(
+            plane,
+            "plane",
+            plane::planar_lap_steps(plane::STEPS),
+            gax::pga2d::Point::xy(1.0, 2.0)
+        );
+    }
+
+    #[test]
+    fn the_spatial_lap_against_numga() {
+        against_numga!(
+            space,
+            "space",
+            space::spatial_lap_steps(space::STEPS),
+            gax::pga3d::Point::xyz(1.0, 2.0, 3.0)
+        );
     }
 
     /// The lap closes in the plane, every pose's ellipse lies two standard deviations out from

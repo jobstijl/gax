@@ -99,6 +99,11 @@ numga has since folded its stress-energy into `constitutive` (6e38d341).
   induce a little less than their circulation (1e-5 after a step of the leapfrogging pairs,
   6e-4 after a hundred). The port scales the middles back to the circulations and keeps
   numga's numbers for both in a test.
+  numga's odometry writes its Jacobian out without the logarithm's derivative, so its
+  Gauss-Newton steps end 9e-4 of a standard deviation (the planar lap) and 3e-4 (the spatial
+  one) from where the objective's gradient vanishes. The port takes the Jacobian from the
+  mismatches themselves (`gax::field::jacobian_of_terms`) and keeps numga's in a test, where it
+  reproduces numga's iterates on numga's graphs (`fixtures/numga_odometry.txt`).
 * **Scale.** Large batches are scaled to stay interactive (crystal waves' headings, the
   dispersion scans, Kane-Mele's mass sweep), with the tests at numga's sizes where it matters;
   independent scans and runs at start-up are spread over the cores (`par_map`).
