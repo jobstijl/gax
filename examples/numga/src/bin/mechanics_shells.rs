@@ -13,9 +13,10 @@
 //! A hinge bent away from its rest angle twists its two faces about its line, equally and
 //! oppositely: each face pushes the corner across the hinge square to its plane, by the twist
 //! over the corner's distance from the hinge, and the hinge's ends take the opposite push,
-//! shared by the lever rule. The forces are the exact downhill direction of the energy, and as
-//! internal forces they balance: the lines they act along, the joins of each vertex with its
-//! force, add up to no force and no moment.
+//! shared by the lever rule. The forces are the exact downhill direction of the energy (the
+//! tests take its gradient term by term, `gax::field::gradient_of_sum`), and as internal forces
+//! they balance: the lines they act along, the joins of each vertex with its force, add up to
+//! no force and no moment.
 //!
 //! A sheet's rest state need not fit in space. Rest lengths that grow towards the rim of a disc
 //! leave too much rim for a flat disc, which buckles into a saddle; rest angles from a natural
@@ -34,6 +35,9 @@ use gax_numga_examples::{
 };
 
 mod shells {
+    use gax::Real;
+    #[cfg(test)]
+    use gax::field::gradient_of_sum;
     use gax::field::{Field, SparseMap};
     use gax::mesh::Topology;
     use gax::pga3d::{self, Direction, Forque, Motor, Plane, Point};
@@ -88,55 +92,103 @@ mod shells {
     }
 
     /// A hinge's line and its two faces' planes, both wound as the first face, so that a flat
-    /// hinge folds by nothing.
-    fn hinge_planes(
-        end: Point,
-        tip: Point,
-        across: Point,
-        opposite: Point,
-    ) -> (Line, Plane, Plane) {
+    /// hinge folds by nothing. (Over any coefficients: the energy's terms are also evaluated on
+    /// the jets a derivative is taken on.)
+    fn hinge_planes<T: Real>(
+        end: Point<(), T>,
+        tip: Point<(), T>,
+        across: Point<(), T>,
+        opposite: Point<(), T>,
+    ) -> (Forque<(), T>, Plane<(), T>, Plane<(), T>) {
         let line = end & tip;
         // A join is intrinsic; read as the plane facing the side from which the face turns
         // counter-clockwise, extrinsic, as numga's `Plane+`.
-        let face = |corner: Point| -> Plane { (line & corner).with_orientation() };
+        let face = |corner: Point<(), T>| -> Plane<(), T> { (line & corner).with_orientation() };
         (line, face(across), -face(opposite))
     }
 
     /// The angle a hinge bends by: the product of two unit planes is twice the turn about their
     /// common line, its square root folds one onto the other, and twice its logarithm, along
     /// the unit line, is the angle.
-    fn bending_angle(line: Line, first: Plane, second: Plane) -> f64 {
-        let motor: gax::Unit<Motor> = (second.normalized() * first.normalized()).sqrt();
-        -2.0 * (motor.log() | line.normalized()).s()
+    fn bending_angle<T: Real>(line: Forque<(), T>, first: Plane<(), T>, second: Plane<(), T>) -> T {
+        let motor: gax::Unit<Motor<(), T>> = (second.normalized() * first.normalized()).sqrt();
+        (motor.log() | line.normalized()).s() * T::from_f64(-2.0)
     }
 
-    /// The elastic energy of the sheet at the given points.
+    /// The stretching energy of an edge of the given rest length between its two ends.
+    fn edge_energy<T: Real>(stiffness: f64, rest: f64, [tail, head]: [Point<(), T>; 2]) -> T {
+        let stretched = (tail & head).norm() - T::from_f64(rest);
+        stretched * stretched * T::from_f64(stiffness / (2.0 * rest))
+    }
+
+    /// The bending energy of a hinge of the given rest angle, at its ends, tip and the corners
+    /// across it.
+    fn hinge_energy<T: Real>(
+        stiffness: f64,
+        rest: f64,
+        [end, tip, across, opposite]: [Point<(), T>; 4],
+    ) -> T {
+        let (line, first, second) = hinge_planes(end, tip, across, opposite);
+        let bent = bending_angle(line, first, second) - T::from_f64(rest);
+        bent * bent * T::from_f64(stiffness / 2.0)
+    }
+
+    /// Every hinge's four vertices: its two ends, as the face on its left winds them, then the
+    /// corner across it in that face and in the other.
+    pub fn hinge_sites(mesh: &Mesh) -> Vec<[usize; 4]> {
+        let edges = simplicial::edges(&mesh.topology);
+        let hinge = |s: &gax::mesh::Sides| {
+            let [end, tip] = edges[s.facet];
+            [end, tip, s.across[0], s.across[1]]
+        };
+        mesh.topology.sides().iter().map(hinge).collect()
+    }
+
+    /// The elastic energy of the sheet at the given points: a term for every edge, of its two
+    /// ends, and for every hinge, of its four corners.
     pub fn energy(sheet: &Sheet, points: &Field<Point>) -> f64 {
         let (tails, heads) = ends(&sheet.mesh, points);
-        let stretching: f64 = tails
-            .iter()
-            .zip(&heads)
-            .zip(&sheet.lengths)
-            .map(|((t, h), rest)| {
-                let stretched = (*t & *h).norm() - rest;
-                sheet.stretching * stretched * stretched / rest
-            })
+        let stretching: f64 = (0..tails.len())
+            .map(|e| edge_energy(sheet.stretching, sheet.lengths[e], [tails[e], heads[e]]))
             .sum();
         let [ends, tips, across, opposite] = hinges(sheet, points);
         let bending: f64 = (0..ends.len())
             .map(|i| {
-                let (line, first, second) =
-                    hinge_planes(ends.site(i), tips.site(i), across.site(i), opposite.site(i));
-                let bent = bending_angle(line, first, second) - sheet.angles[i];
-                sheet.bending[i] * bent * bent
+                let corners = [ends.site(i), tips.site(i), across.site(i), opposite.site(i)];
+                hinge_energy(sheet.bending[i], sheet.angles[i], corners)
             })
             .sum();
-        (stretching + bending) / 2.0
+        stretching + bending
+    }
+
+    /// The forces as minus the energy's gradient, term by term (`gax::field::gradient_of_sum`,
+    /// one call for the edges and one for the hinges): what [`forces`], written out, is tested
+    /// and timed against. The gradient at a vertex is a form on points, a plane's pairing with
+    /// them, and the force is minus that plane's normal.
+    #[cfg(test)]
+    pub fn forces_by_gradient(sheet: &Sheet, points: &Field<Point>) -> Field<Direction> {
+        let edges = simplicial::edges(&sheet.mesh.topology);
+        let hinges = hinge_sites(&sheet.mesh);
+        let (_, stretching) = gradient_of_sum(
+            &edges,
+            |e, ends| edge_energy(sheet.stretching, sheet.lengths[e], ends),
+            points,
+        );
+        let (_, bending) = gradient_of_sum(
+            &hinges,
+            |i, corners| hinge_energy(sheet.bending[i], sheet.angles[i], corners),
+            points,
+        );
+        let pairing = Plane::slot() & Point::slot();
+        (&stretching + &bending).map(|form| -pairing.solve(form).normal().cast::<Direction>())
     }
 
     /// The force at every vertex, the energy's downhill direction: the edges' springs pulling
     /// their ends together or apart, and the hinges twisting their faces back towards their
-    /// rest angles.
+    /// rest angles. Written out, as numga has them: the relaxations take them 4 000 times, and
+    /// on the disc (367 vertices, 1 056 edges, 1 014 hinges) they take 0.21 ms where the
+    /// energy's gradient term by term takes 0.93 ms (`forces_by_gradient`, their test; the
+    /// ignored test `time_of_the_forces`).
     pub fn forces(sheet: &Sheet, points: &Field<Point>) -> Field<Direction> {
         let (tails, heads) = ends(&sheet.mesh, points);
         let pull: Field<Direction> = (0..tails.len())
@@ -229,26 +281,15 @@ mod shells {
         top: Plane,
         thickness: f64,
     ) -> Sheet {
-        // Every hinge's two ends, as the face on its left winds them, then the corner across it
-        // in that face and in the other.
-        let edges = simplicial::edges(&mesh.topology);
-        let sides = mesh.topology.sides();
+        let sites = hinge_sites(&mesh);
         let n = points.len();
-        let column = |k: usize| -> Vec<usize> {
-            sides
-                .iter()
-                .map(|s| match k {
-                    0 | 1 => edges[s.facet][k],
-                    _ => s.across[k - 2],
-                })
-                .collect()
-        };
+        let column = |k: usize| -> Vec<usize> { sites.iter().map(|hinge| hinge[k]).collect() };
         let corners: [SparseMap<Scalar>; 4] =
             core::array::from_fn(|k| SparseMap::selection(&column(k), n));
         let [ends, tips, across, opposite] = corners.each_ref().map(|c| c * points);
-        let mut angles = Vec::with_capacity(sides.len());
-        let mut bending = Vec::with_capacity(sides.len());
-        for i in 0..sides.len() {
+        let mut angles = Vec::with_capacity(sites.len());
+        let mut bending = Vec::with_capacity(sites.len());
+        for i in 0..sites.len() {
             let (line, first, second) =
                 hinge_planes(ends.site(i), tips.site(i), across.site(i), opposite.site(i));
             // The curvature across each hinge, times the distance between its faces' centres, a
@@ -608,7 +649,7 @@ fn main() {
 mod tests {
     use super::shells::*;
     use gax::field::Field;
-    use gax::pga3d::{Plane, Point};
+    use gax::pga3d::{Direction, Plane, Point};
     use gax_numga_examples::rng::{Draw, rng};
     use gax_numga_examples::testing::larger;
 
@@ -623,8 +664,21 @@ mod tests {
         )
     }
 
-    /// On a crumpled patch with natural curvature, every force matches minus the energy's
-    /// derivative by central differences, and the force lines add up to nothing.
+    /// How far the forces written out are from minus the energy's gradient, as a share of the
+    /// largest force.
+    fn off_the_gradient(sheet: &Sheet, points: &Field<Point>) -> f64 {
+        let (written, slope) = (forces(sheet, points), forces_by_gradient(sheet, points));
+        let size = |f: Direction| f.ideal_norm();
+        let off = (written.iter().zip(slope.iter()))
+            .map(|(a, b)| size(a - b))
+            .fold(0.0, larger);
+        off / written.iter().map(size).fold(0.0, larger)
+    }
+
+    /// On a crumpled patch with natural curvature, every force written out is minus the
+    /// energy's gradient (`gax::field::gradient_of_sum` over the edges and the hinges), and the
+    /// force lines add up to nothing; so are the forces of both sheets, rough and flat at the
+    /// start and settled.
     #[test]
     fn forces_are_the_energy_gradient_and_balance() {
         let mut r = rng(1);
@@ -640,39 +694,58 @@ mod tests {
         let reading = |l: Line| l | Line::slot();
         let curvature = (reading(along) * reading(along) - reading(across) * reading(across)) * 2.0;
         let sheet = sheet(mesh, &points, lengths, curvature, top(), 0.1);
-        let bent: Vec<[f64; 3]> = flat
+        let at: Field<Point> = flat
             .iter()
             .map(|&[x, y]| {
-                [
+                Point::xyz(
                     x + 0.05 * r.normal(),
                     y + 0.05 * r.normal(),
                     0.05 * r.normal(),
-                ]
+                )
             })
             .collect();
-        let at: Field<Point> = bent.iter().map(|&[x, y, z]| Point::xyz(x, y, z)).collect();
-        let pushes = forces(&sheet, &at);
-        let axes = [
-            Plane::new(1.0, 0.0, 0.0, 0.0),
-            Plane::new(0.0, 1.0, 0.0, 0.0),
-            Plane::new(0.0, 0.0, 1.0, 0.0),
-        ];
-        let shift = 1e-6;
-        for vertex in [0, bent.len() / 2] {
-            for (axis, plane) in axes.iter().enumerate() {
-                let (mut up, mut down) = (bent.clone(), bent.clone());
-                up[vertex][axis] += shift;
-                down[vertex][axis] -= shift;
-                let slope = (energy_at(&sheet, &up) - energy_at(&sheet, &down)) / (2.0 * shift);
-                let component = (*plane & pushes.site(vertex)).s();
-                assert!(
-                    (component + slope).abs() <= 1e-9 + 1e-6 * slope.abs(),
-                    "{vertex} {axis}: {component} {slope}"
-                );
+        let off = off_the_gradient(&sheet, &at);
+        assert!(off < 1e-12, "{off:e}");
+        let total = net(&at, &forces(&sheet, &at));
+        assert!(total.c.iter().all(|c| c.abs() < 1e-12), "{total:?}");
+        let s = super::scenes();
+        for r in [&s.disc, &s.strip] {
+            for k in [0, r.frames.len() - 1] {
+                let off = off_the_gradient(&r.sheet, &r.frames[k]);
+                assert!(off < 1e-10, "{k}: {off:e}");
             }
         }
-        let total = net(&at, &pushes);
-        assert!(total.c.iter().all(|c| c.abs() < 1e-12), "{total:?}");
+    }
+
+    /// The time of the forces on the disc and the strip, written out and by the gradient:
+    /// `cargo test --release --bin mechanics_shells -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "a timing, a few seconds"]
+    fn time_of_the_forces() {
+        use std::hint::black_box;
+        use std::time::Instant;
+        let s = super::scenes();
+        for (name, r) in [("disc", &s.disc), ("strip", &s.strip)] {
+            let points = &r.frames[r.frames.len() / 2];
+            let sizes = (
+                points.len(),
+                r.sheet.lengths.len(),
+                hinge_sites(&r.sheet.mesh).len(),
+            );
+            let rounds = 400;
+            let time = |by: &str, rule: fn(&Sheet, &Field<Point>) -> Field<Direction>| {
+                let start = Instant::now();
+                for _ in 0..rounds {
+                    black_box(rule(&r.sheet, black_box(points)));
+                }
+                let each = start.elapsed() / rounds;
+                println!("TIME the {name}'s forces {sizes:?} {by}: {each:.2?}");
+            };
+            for _ in 0..2 {
+                time("written out", forces);
+                time("by gradient_of_sum", forces_by_gradient);
+            }
+        }
     }
 
     /// numga's own numbers on a smoothly bent patch with natural curvature (numga 35797de):
