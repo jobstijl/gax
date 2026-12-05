@@ -36,12 +36,20 @@ fn poles_have_inner_product_one_with_their_faces_vertices_on_a_fixed_mesh() {
 fn points_on_the_sphere_give_its_delaunay_mesh_with_poles_as_circumcentres() {
     let points = directions(POINTS);
     let faces = hull(&points);
-    let centres = images(&poles(&points, &faces));
+    let duals = poles(&points, &faces);
+    let centres = images(&duals);
     // Each pole's image is equally far from the three corners of its face: their circumcentre.
     for (f, corners) in faces.iter().enumerate() {
         let distances = corners.map(|v| (points.site(v) - centres.site(f)).norm());
         assert!(distances.iter().all(|d| (d - distances[0]).abs() < 1e-10));
     }
+    // numga's two facts since `6e6dbaa4`: on the sphere some face has its pole inside its
+    // three walls, and no dual edge is crossed.
+    let walls = sides(&points, &faces, &duals);
+    let inside = |f: &usize| walls.iter().all(|side| side.site(*f).s() > 0.0);
+    assert!((0..faces.len()).filter(inside).count() > 0);
+    let mesh = Mesh::new(points.clone(), faces);
+    assert!(dual_lengths(&points, &mesh).iter().all(|l| l.s() > 0.0));
 }
 
 #[test]
