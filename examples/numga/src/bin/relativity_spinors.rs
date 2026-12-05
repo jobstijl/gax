@@ -425,7 +425,7 @@ mod tests {
     /// it (the sum port dark, the spin as it was), a quarter turn takes the spin from `z` to
     /// `-x`; the Weyl currents of the boost are null and add to the Dirac current
     /// `cosh(0.7) t + sinh(0.7) z`; the Majorana state's two shares make up its density, all of
-    /// it in `+1` at no phase and in `-1` at a quarter turn.
+    /// it in `+1` at no phase, in `-1` at a quarter turn and in `+1` again at half a turn.
     #[test]
     fn scenes_turn_twice_and_split_their_densities() {
         let pi = core::f64::consts::PI;
@@ -448,6 +448,12 @@ mod tests {
         let [fixed, _] = majorana_shares(0.0);
         let [_, negated] = majorana_shares(pi / 2.0);
         assert!((fixed - 1.0).abs() < TOLERANCE && (negated - 1.0).abs() < TOLERANCE);
+        // numga `6e6dbaa4`'s `main` adds two facts (at 1e-9; here at the port's tolerance): at
+        // half a turn of phase the density is all in `+1` again, the state its own conjugate
+        // negated; and the Dirac current is timelike.
+        let [fixed, negated] = majorana_shares(pi);
+        assert!((fixed - 1.0).abs() < TOLERANCE && negated.abs() < TOLERANCE);
+        assert!(dirac.norm_squared() < 0.0);
     }
 
     #[test]
