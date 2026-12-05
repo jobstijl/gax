@@ -31,6 +31,11 @@
 //! the flow is fast and the pressure low, cool at the stagnation points), the streamlines, and
 //! the Kutta–Joukowski lift. Right, the flow past the cylinder deformed into the flow past the
 //! wing as the critical points move apart, their images marked, with the cylinder's centre.
+//!
+//! The tests are numga's at `6e6dbaa4` (the Kutta condition at the trailing edge, the wing a
+//! streamline, the checks of the morph's last state) on top of those of `35797de`, which stay
+//! at their finer rings and tighter tolerances; the finite-difference check of the stream
+//! function, which numga dropped, is the port's own.
 
 use gax_numga_examples::points::box_map;
 use gax_numga_examples::signal::haversine;
@@ -101,16 +106,16 @@ mod wing {
     }
 
     /// The circulation that makes the trailing edge a stagnation point of the cylinder's flow.
-    pub fn circulation(wing: &Wing, stream: V) -> Pseudoscalar {
+    pub fn kutta_circulation(wing: &Wing, stream: V) -> Pseudoscalar {
         (stream ^ wing.edge()) * (2.0 * TAU)
     }
 
     /// The flow past the cylinder at a point: its velocity, the velocity's gradient map, and the
     /// stream function.
-    pub fn cylinder(wing: &Wing, stream: V, point: V) -> (V, VelocityGradient, Pseudoscalar) {
+    pub fn cylinder_flow(wing: &Wing, stream: V, point: V) -> (V, VelocityGradient, Pseudoscalar) {
         let offset = point - wing.centre;
         let radius_squared = wing.edge().norm_squared();
-        let swirl = circulation(wing, stream);
+        let swirl = kutta_circulation(wing, stream);
         let inverse = offset.inverse();
         // The stream, less its image in the cylinder, and the swirl around it.
         let image = (inverse * stream) * inverse;
@@ -129,7 +134,7 @@ mod wing {
 
     /// Where the map with the given critical point sends a point: its inverse reflected in the
     /// mirror along the critical direction, whose normal is the critical direction's dual.
-    pub fn joukowski(critical: V, point: V) -> V {
+    pub fn joukowski_image(critical: V, point: V) -> V {
         point + (critical.dual() >> point.inverse())
     }
 
@@ -150,8 +155,8 @@ mod wing {
 
     /// The flow at the image, under the Joukowski map with the given critical point, of a point
     /// around the cylinder; the wing's critical point is its trailing edge.
-    pub fn flow(wing: &Wing, stream: V, point: V, critical: V) -> Flow {
-        let (velocity, _, flux) = cylinder(wing, stream, point);
+    pub fn wing_flow(wing: &Wing, stream: V, point: V, critical: V) -> Flow {
+        let (velocity, _, flux) = cylinder_flow(wing, stream, point);
         // How the map moves a small step: less the step turned and scaled by `critical p⁻¹`.
         let jacobian = Vector::slot() - ((critical * point.inverse()) >> Vector::slot());
         // The potential keeps its value at a point's image: a step there is first undone by the
@@ -159,7 +164,7 @@ mod wing {
         let potential_gradient: PotentialGradient =
             (velocity | Vector::slot()).of(jacobian.inverse());
         Flow {
-            point: joukowski(critical, point),
+            point: joukowski_image(critical, point),
             velocity: derivative(potential_gradient),
             stream: flux,
         }
@@ -176,17 +181,17 @@ mod wing {
             second
         };
         wing.outside(outer)
-            .then(|| flow(wing, stream, outer, critical))
+            .then(|| wing_flow(wing, stream, outer, critical))
     }
 
     /// The Kutta–Joukowski lift: the density times the circulation contracted with the stream.
-    pub fn lift(wing: &Wing, stream: V, density: f64) -> V {
-        (circulation(wing, stream) | stream) * density
+    pub fn kutta_lift(wing: &Wing, stream: V, density: f64) -> V {
+        (kutta_circulation(wing, stream) | stream) * density
     }
 
     /// Points on circles around the cylinder's centre, counterclockwise, from its surface out
     /// to `reach` times its radius, half an angle step off the trailing edge: `[rings][angles]`.
-    pub fn rings(wing: &Wing, rings: usize, angles: usize, reach: f64) -> Vec<Vec<V>> {
+    pub fn cylinder_rings(wing: &Wing, rings: usize, angles: usize, reach: f64) -> Vec<Vec<V>> {
         let growth = |k: usize| {
             let share = if rings > 1 {
                 k as f64 / (rings - 1) as f64
@@ -310,10 +315,10 @@ fn draw_streamlines(c: &mut Canvas, ax: &Axes, wing: &Wing, critical: V) {
 
 /// The wing's outline: the cylinder's surface carried by the map.
 fn draw_outline(c: &mut Canvas, ax: &Axes, wing: &Wing, critical: V) {
-    let surface = &rings(wing, 1, OUTLINE, 1.0)[0];
+    let surface = &cylinder_rings(wing, 1, OUTLINE, 1.0)[0];
     let outline: Vec<Point2> = surface
         .iter()
-        .map(|p| reach2(joukowski(critical, *p)))
+        .map(|p| reach2(joukowski_image(critical, *p)))
         .collect();
     ax.fill(c, &outline, palette::BOTTOM, 1.0);
     let mut closed = outline.clone();
@@ -328,7 +333,7 @@ fn draw_flow(c: &mut Canvas, rect: Rect, wing: &Wing, critical: V) -> Axes {
     draw_pressure(c, &ax, wing, critical);
     draw_streamlines(c, &ax, wing, critical);
     draw_outline(c, &ax, wing, critical);
-    let arrow = lift(wing, stream(), DENSITY) * LIFT_SCALE;
+    let arrow = kutta_lift(wing, stream(), DENSITY) * LIFT_SCALE;
     ax.arrow(c, ORIGIN2, reach2(arrow), 2.4, 10.0, palette::GREEN);
     let corners = [rect.lo, rect.top_right(), rect.hi, rect.bottom_left()];
     c.polyline(&corners, 1.0, palette::GRID, true);
@@ -347,7 +352,7 @@ fn draw_pitching(c: &mut Canvas, rect: Rect, t: f32) {
     let attack = LOWEST_ATTACK + (HIGHEST_ATTACK - LOWEST_ATTACK) * sweep(t);
     let pitched = wing().pitched(attack.to_radians());
     draw_flow(c, rect, &pitched, pitched.trailing_edge());
-    let lift = lift(&pitched, stream(), DENSITY).norm();
+    let lift = kutta_lift(&pitched, stream(), DENSITY).norm();
     let note = format!("ATTACK {attack:.1} DEGREES, LIFT {lift:.2}");
     label(c, rect, "A WING PITCHING IN A STREAM", &note);
 }
@@ -401,15 +406,18 @@ mod tests {
     use core::f64::consts::TAU;
     use gax::vga2d::{Pseudoscalar, Rotor};
 
-    /// The rings and angles numga's checks sample, and how far out the rings reach.
+    /// The rings and angles of the checks numga made at `35797de`, and how far out the rings
+    /// reach; the rings its animation draws, which its checks at `6e6dbaa4` sample.
     const RINGS: usize = 140;
     const ANGLES: usize = 360;
     const REACH: f64 = 6.0;
+    const DRAWN_RINGS: usize = 35;
+    const DRAWN_ANGLES: usize = 90;
 
     /// The flow at every point of a ring.
     fn ring_flow(wing: &Wing, ring: &[V], critical: V) -> Vec<Flow> {
         ring.iter()
-            .map(|p| flow(wing, stream(), *p, critical))
+            .map(|p| wing_flow(wing, stream(), *p, critical))
             .collect()
     }
 
@@ -440,11 +448,6 @@ mod tests {
             .sum()
     }
 
-    /// Every coefficient within `atol` of zero.
-    fn vanishes(c: &[f64], atol: f64) -> bool {
-        c.iter().all(|x| x.abs() <= atol)
-    }
-
     /// The wing at its highest angle of attack.
     fn highest() -> Wing {
         wing().pitched(HIGHEST_ATTACK.to_radians())
@@ -453,65 +456,132 @@ mod tests {
     /// Past the cylinder the velocity has neither divergence nor vorticity.
     fn no_derivative(wing: &Wing, rings: &[Vec<V>]) {
         for p in rings.iter().flatten() {
-            let (_, gradient, _) = cylinder(wing, stream(), *p);
-            assert!(vanishes(&derivative(gradient).c, 1e-12));
+            let (_, gradient, _) = cylinder_flow(wing, stream(), *p);
+            assert!(derivative(gradient).norm() < 1e-12);
         }
     }
 
-    /// The pressure around the surface is the Kutta–Joukowski lift, with no drag.
-    fn pressure_is_the_lift(wing: &Wing) {
-        let surface = ring_flow(wing, &rings(wing, 1, ANGLES, 1.0)[0], wing.trailing_edge());
-        let force = pressure_force(&surface) - lift(wing, stream(), DENSITY);
-        assert!(vanishes(&force.c, 1e-3), "{force:?}");
+    /// The Kutta condition: the cylinder's flow stagnates at the trailing edge.
+    fn stagnates_at_the_trailing_edge(wing: &Wing) {
+        let (velocity, _, _) = cylinder_flow(wing, stream(), wing.trailing_edge());
+        assert!(velocity.norm() < 1e-12, "{velocity:?}");
     }
 
-    #[test]
-    fn the_velocity_has_no_derivative_and_the_wing_lifts_by_its_circulation() {
-        let wing = highest();
-        let (plane, edge) = (rings(&wing, 20, ANGLES, REACH), wing.trailing_edge());
-        no_derivative(&wing, &plane);
-        // A step changes the stream function by the velocity's flux through it, at the wing as
-        // at the cylinder.
-        let step = V::new(0.3, -0.2) * 1e-6;
-        for p in plane.iter().flatten() {
-            let here = flow(&wing, stream(), *p, edge);
-            let forward = flow(&wing, stream(), *p + step, edge);
-            let backward = flow(&wing, stream(), *p - step, edge);
-            let crossing = (forward.point - backward.point) / 2.0;
-            let change = (forward.stream - backward.stream) / 2.0 - (here.velocity ^ crossing);
-            assert!(vanishes(&change.c, 1e-12), "{change:?}");
+    /// The wing is a streamline: the stream function is constant around its surface, sampled
+    /// at `angles` points.
+    fn the_surface_is_a_streamline(wing: &Wing, angles: usize) {
+        let surface = &cylinder_rings(wing, 1, angles, 1.0)[0];
+        let surface = ring_flow(wing, surface, wing.trailing_edge());
+        for flow in &surface {
+            assert!((flow.stream - surface[0].stream).norm() < 1e-12);
         }
-        // Far away the flow is the stream.
-        for p in &rings(&wing, 2, 8, 1e4)[1] {
-            let far = flow(&wing, stream(), *p, edge);
-            assert!(vanishes(&(far.velocity - stream()).c, 1e-3));
-        }
-        pressure_is_the_lift(&wing);
     }
 
-    /// numga's scenario checks, on its finer rings.
-    #[test]
-    fn around_every_ring_the_circulation_and_no_flux() {
-        let wing = highest();
-        let plane = rings(&wing, RINGS, ANGLES, REACH);
-        no_derivative(&wing, &plane);
-        // Around every ring about the wing the velocity times each step adds up to the
-        // circulation, with no flux: the derivative between any two rings vanishes too.
+    /// The pressure around the surface, sampled at `angles` points, is the Kutta–Joukowski
+    /// lift, with no drag.
+    fn pressure_is_the_lift(wing: &Wing, angles: usize, tolerance: f64) {
+        let surface = &cylinder_rings(wing, 1, angles, 1.0)[0];
+        let surface = ring_flow(wing, surface, wing.trailing_edge());
+        let force = pressure_force(&surface) - kutta_lift(wing, stream(), DENSITY);
+        assert!(force.norm() < tolerance, "{force:?}");
+    }
+
+    /// Around every ring about the wing the velocity times each step adds up to the
+    /// circulation, with no flux: the same on every ring within `between` (the derivative
+    /// between any two rings vanishes too), the Kutta circulation within `to_swirl`.
+    fn every_ring_carries_the_circulation(
+        wing: &Wing,
+        plane: &[Vec<V>],
+        between: f64,
+        to_swirl: f64,
+    ) {
         let loops: Vec<Even> = plane
             .iter()
-            .map(|ring| loop_integral(&ring_flow(&wing, ring, wing.trailing_edge())))
+            .map(|ring| loop_integral(&ring_flow(wing, ring, wing.trailing_edge())))
             .collect();
-        let swirl = circulation(&wing, stream()).cast::<Even>();
+        let swirl = kutta_circulation(wing, stream()).cast::<Even>();
         for (ring, l) in plane.iter().zip(&loops) {
-            assert!(vanishes(&(*l - loops[0]).c, 1e-11), "{l:?}");
+            assert!((*l - loops[0]).norm() < between, "{l:?}");
             // Each ring's own oriented area sets the sense its sum is read in.
             let area: Pseudoscalar = (ring.iter().zip(ring.iter().cycle().skip(1)))
                 .map(|(here, next)| *here ^ *next)
                 .sum();
             let sense = area.normalized();
-            assert!(vanishes(&(*l * sense - swirl).c, 1e-3), "{l:?}");
+            assert!((*l * sense - swirl).norm() < to_swirl, "{l:?}");
         }
-        pressure_is_the_lift(&wing);
+    }
+
+    /// numga's test: the Kutta condition, the free stream far away, no derivative past the
+    /// cylinder, the wing a streamline, and the pressure's force the Kutta–Joukowski lift.
+    /// numga samples 2 rings of 180 points and bounds the force by 5e-3 since `6e6dbaa4`; the
+    /// port keeps the 20 rings of 360 and the 1e-3 of `35797de`.
+    #[test]
+    fn the_velocity_has_no_derivative_and_the_wing_lifts_by_its_circulation() {
+        let wing = highest();
+        let (plane, edge) = (
+            cylinder_rings(&wing, 20, ANGLES, REACH),
+            wing.trailing_edge(),
+        );
+        stagnates_at_the_trailing_edge(&wing);
+        // Far away the flow is the stream.
+        for p in &cylinder_rings(&wing, 2, 8, 1e4)[1] {
+            let far = wing_flow(&wing, stream(), *p, edge);
+            assert!((far.velocity - stream()).norm() < 1e-3);
+        }
+        no_derivative(&wing, &plane);
+        the_surface_is_a_streamline(&wing, ANGLES);
+        // numga's own sampling of the surface, at its tolerance of the lift there.
+        the_surface_is_a_streamline(&wing, 180);
+        pressure_is_the_lift(&wing, 180, 5e-3);
+        pressure_is_the_lift(&wing, ANGLES, 1e-3);
+    }
+
+    /// A step changes the stream function by the velocity's flux through it, at the wing as at
+    /// the cylinder: a central difference against `velocity ^ step`. (The port's own: numga
+    /// dropped it at `6e6dbaa4`.)
+    #[test]
+    fn a_step_changes_the_stream_function_by_the_flux_through_it() {
+        let wing = highest();
+        let (plane, edge) = (
+            cylinder_rings(&wing, 20, ANGLES, REACH),
+            wing.trailing_edge(),
+        );
+        let step = V::new(0.3, -0.2) * 1e-6;
+        for p in plane.iter().flatten() {
+            let here = wing_flow(&wing, stream(), *p, edge);
+            let forward = wing_flow(&wing, stream(), *p + step, edge);
+            let backward = wing_flow(&wing, stream(), *p - step, edge);
+            let crossing = (forward.point - backward.point) / 2.0;
+            let change = (forward.stream - backward.stream) / 2.0 - (here.velocity ^ crossing);
+            assert!(change.norm() < 1e-12, "{change:?}");
+        }
+    }
+
+    /// numga's scenario checks of `35797de`, at 12 degrees on its finer rings, with their
+    /// tolerances (the head checks the morph's last state instead, below).
+    #[test]
+    fn around_every_ring_the_circulation_and_no_flux() {
+        let wing = highest();
+        let plane = cylinder_rings(&wing, RINGS, ANGLES, REACH);
+        no_derivative(&wing, &plane);
+        every_ring_carries_the_circulation(&wing, &plane, 1e-11, 1e-3);
+        pressure_is_the_lift(&wing, ANGLES, 1e-3);
+    }
+
+    /// numga's scenario checks at `6e6dbaa4`: the morph's last state is the whole wing at 8
+    /// degrees, the critical point's image its sharp edge, on the 35 rings of 90 points its
+    /// animation draws, with the tolerances it gives these coarser rings.
+    #[test]
+    fn the_morph_ends_at_the_wing() {
+        let wing = wing().pitched(MORPH_ATTACK.to_radians());
+        let edge = wing.trailing_edge();
+        // Where the map folds the cylinder: the critical point goes to twice itself.
+        assert!((joukowski_image(edge, edge) - edge * 2.0).norm() < 1e-12);
+        the_surface_is_a_streamline(&wing, DRAWN_ANGLES);
+        let plane = cylinder_rings(&wing, DRAWN_RINGS, DRAWN_ANGLES, REACH);
+        no_derivative(&wing, &plane);
+        every_ring_carries_the_circulation(&wing, &plane, 1e-10, 5e-3);
+        pressure_is_the_lift(&wing, DRAWN_ANGLES, 5e-3);
     }
 
     /// The drawing takes each point of the wing's plane back through the map: the preimage
@@ -519,10 +589,10 @@ mod tests {
     #[test]
     fn points_of_the_plane_come_back_through_the_map() {
         let wing = highest();
-        for p in rings(&wing, 6, 24, REACH).iter().flatten() {
-            let z = joukowski(wing.trailing_edge(), *p);
+        for p in cylinder_rings(&wing, 6, 24, REACH).iter().flatten() {
+            let z = joukowski_image(wing.trailing_edge(), *p);
             let back = flow_at(&wing, stream(), z, wing.trailing_edge()).expect("outside");
-            assert!(vanishes(&(back.point - z).c, 1e-9), "{p:?}");
+            assert!((back.point - z).norm() < 1e-9, "{p:?}");
         }
     }
 
