@@ -128,6 +128,8 @@ use wu::*;
 const SECONDS: f32 = 6.0;
 /// The coil's radius, in the panels' units of rate.
 const COIL_RADIUS: f32 = 0.55;
+/// No electron is drawn nearer the nucleus than this, a share of the coil's radius.
+const CLEARING: f32 = COIL_RADIUS * 0.4;
 /// The streams of electrons drawn, around the plane.
 const STREAMS: usize = 36;
 /// Electrons along a stream per loop for a rate of one.
@@ -149,6 +151,25 @@ fn sense(spin: Spin) -> f32 {
     (spin & up()).s() as f32
 }
 
+/// The electrons of case `k` drawn at time `t`, out to `reach`: along each stream as many per
+/// loop as the rate there says, moving out at one speed, so that they crowd where the rate is
+/// high. Those within [`CLEARING`] of the nucleus, where every stream starts, are left out.
+fn electrons(k: usize, t: f32, reach: f32) -> Vec<Point2> {
+    (0..STREAMS)
+        .flat_map(|s| {
+            let angle = core::f64::consts::TAU * s as f64 / STREAMS as f64;
+            let d = direction(angle);
+            let count = (case_rate(k, d) * ELECTRONS).round().max(1.0);
+            let phase = (f64::from(t / SECONDS) * count).fract();
+            (0..count as usize).map(move |j| d.gp((j as f64 + phase) / count * f64::from(reach)))
+        })
+        .map(planar)
+        // Two points of weight one differ by a direction, whose ideal norm is their distance
+        // (a point's `norm()` is its weight).
+        .filter(|p| (*p - ORIGIN2).ideal_norm() > CLEARING)
+        .collect()
+}
+
 /// One case in `rect`: its emission curve, the coil's axis, the coil's wires, and the electrons
 /// streaming out at time `t`.
 fn case_panel(c: &mut Canvas, rect: Rect, ex: &Experiment, k: usize, t: f32, reach: f32) {
@@ -168,19 +189,7 @@ fn case_panel(c: &mut Canvas, rect: Rect, ex: &Experiment, k: usize, t: f32, rea
     );
     ax.fill(c, &curve, palette::ORANGE, 0.25);
     ax.polyline(c, &curve, 1.8, palette::ORANGE);
-    // The electrons: along each stream, as many per loop as the rate there says, moving out at
-    // one speed, so that they crowd where the rate is high.
-    let electrons: Vec<Point2> = (0..STREAMS)
-        .flat_map(|s| {
-            let angle = core::f64::consts::TAU * s as f64 / STREAMS as f64;
-            let d = direction(angle);
-            let count = (case_rate(k, d) * ELECTRONS).round().max(1.0);
-            let phase = (f64::from(t / SECONDS) * count).fract();
-            (0..count as usize).map(move |j| d.gp((j as f64 + phase) / count * f64::from(reach)))
-        })
-        .map(planar)
-        .filter(|p| p.norm() > COIL_RADIUS * 0.4)
-        .collect();
+    let electrons = electrons(k, t, reach);
     ax.scatter(c, &electrons, Marker::Dot, 2.4, palette::SKY.faded(0.6));
     // With x to the right and z up, +y runs into the page: a current counterclockwise seen from
     // above goes into the page at +x and comes out of it at -x.
@@ -317,6 +326,31 @@ mod tests {
         ];
         for (k, [yz, xy]) in numga {
             assert!(near(ex.directions[k], Direction::new(yz, 0.0, xy), 1e-9));
+        }
+    }
+
+    /// The electrons are drawn outside the clearing about the nucleus only: every stream starts
+    /// one at the nucleus itself when the loop does, and none of those is drawn, while the
+    /// streams beyond the clearing are. (The filter once read the points' `norm()`, their
+    /// weight, which is one wherever the point lies, and removed none.)
+    #[test]
+    fn no_electron_is_drawn_at_the_nucleus() {
+        use gax_numga_examples::ORIGIN2;
+        let reach = 2.0;
+        for case in 0..3 {
+            let streamed: f64 = (0..super::STREAMS)
+                .map(|s| core::f64::consts::TAU * s as f64 / super::STREAMS as f64)
+                .map(|angle| case_rate(case, direction(angle)) * super::ELECTRONS)
+                .map(|count| count.round().max(1.0))
+                .sum();
+            for t in [0.0, 1.0, 2.5] {
+                let drawn = super::electrons(case, t, reach);
+                assert!(drawn.iter().all(|p| p.distance(ORIGIN2) > super::CLEARING));
+                assert!(
+                    !drawn.is_empty() && drawn.len() < streamed as usize,
+                    "{case} {t}"
+                );
+            }
         }
     }
 
