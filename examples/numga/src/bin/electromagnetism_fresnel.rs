@@ -133,7 +133,7 @@ mod fresnel {
     /// observer whose unit direction in time is `time` and whose unit rest space is
     /// `rest_space`: the rest space reads the join of the currents of its own three
     /// potentials, which holds two factors of the frequency `k ∨ time` and the quartic.
-    pub fn polynomial(
+    pub fn fresnel_quartic(
         medium: Medium,
         time: Antivector,
         rest_space: Trivector,
@@ -165,7 +165,7 @@ mod fresnel {
     /// two polarizations' sheets.
     pub fn radial_sheets(medium: Medium, wavefront: Vector, frequency: f64) -> [Vector; 2] {
         let [constant, unit, twice] = SAMPLE_RADII.map(|wavenumber| {
-            polynomial(
+            fresnel_quartic(
                 medium,
                 time(),
                 rest_space(),
@@ -196,9 +196,11 @@ mod fresnel {
             .collect()
     }
 
-    /// A circle of unit wavefronts in the `xz` plane, from `z` round to `z`.
+    /// A circle of unit wavefronts in the `xz` plane, from `z` round towards `z` again: open,
+    /// the last sample one step short of the first (numga's `endpoint=False` since `6e6dbaa4`;
+    /// what draws it closes it).
     pub fn circle(samples: usize) -> Vec<Vector> {
-        let angle = |i: usize| core::f64::consts::TAU * i as f64 / (samples - 1) as f64;
+        let angle = |i: usize| core::f64::consts::TAU * i as f64 / samples as f64;
         (0..samples).map(|i| meridian(angle(i))).collect()
     }
 
@@ -214,10 +216,11 @@ mod fresnel {
     pub const RELUCTIVITY: f64 = 1.0;
     pub const FREQUENCY: f64 = 1.0;
     pub const LATITUDES: usize = 33;
-    pub const SECTION_SAMPLES: usize = 4 * (LATITUDES - 1) + 1;
+    pub const SECTION_SAMPLES: usize = 4 * (LATITUDES - 1);
     pub const MOVIE_LATITUDES: usize = 19;
     pub const MOVIE_LONGITUDES: usize = 2 * (MOVIE_LATITUDES - 1) + 1;
-    /// An axion coupling, of an illustrative size: light does not see it.
+    /// An axion coupling, of an illustrative size: light does not see it. (numga's scenario
+    /// no longer uses it; the port's checks with it are its own.)
     pub const AXION_COUPLING: f64 = 0.3;
 
     /// The axion part of a material, a coupling times the field itself: it meets the field's
@@ -323,10 +326,12 @@ fn sections(c: &mut Canvas, rect: Rect, section: &[[Vector; 2]]) {
         1.0,
         faint,
     );
-    // Each sheet's wavevectors in the plane of `x` (across) and `z` (up).
+    // Each sheet's wavevectors in the plane of `x` (across) and `z` (up): the section is an
+    // open circle of samples, closed here by its first.
     let [inner, outer] = [0, 1].map(|sheet| {
         let in_plane = |k: &[Vector; 2]| Point2::xy(k[sheet].e1() as f32, k[sheet].e3() as f32);
-        section.iter().map(in_plane).collect::<Vec<Point2>>()
+        let round = section.iter().chain(section.first());
+        round.map(in_plane).collect::<Vec<Point2>>()
     });
     ax.polyline(c, &inner, 2.0, sheet_light(0));
     ax.dashed(c, &outer, 2.0, 6.0, sheet_light(1));
@@ -408,7 +413,7 @@ mod tests {
                 (time(), rest_space()),
                 (boost >> time(), boost >> rest_space()),
             ] {
-                let actual = polynomial(medium, time, rest_space, k);
+                let actual = fresnel_quartic(medium, time, rest_space, k);
                 assert!((actual - expected).abs() < 1e-10, "{actual} {expected}");
             }
             assert!(near(
@@ -419,8 +424,8 @@ mod tests {
         }
     }
 
-    /// numga 35797de's numbers for one wavevector in the biaxial crystal: the potential map,
-    /// its action on the rest space, and the quartic.
+    /// numga's numbers (the same at `35797de` and `6e6dbaa4`) for one wavevector in the biaxial
+    /// crystal: the potential map, its action on the rest space, and the quartic.
     #[test]
     fn the_maps_read_numga_s_numbers() {
         let biaxial = dielectric(CASES[2].1, RELUCTIVITY);
@@ -445,7 +450,7 @@ mod tests {
             joined.iter().zip(numga).all(|(a, b)| (a - b).abs() < 1e-7),
             "{joined:?}"
         );
-        let probe = polynomial(biaxial, time(), rest_space(), probe);
+        let probe = fresnel_quartic(biaxial, time(), rest_space(), probe);
         assert!((probe - 1.708_452).abs() < 1e-6, "{probe}");
     }
 
@@ -473,6 +478,7 @@ mod tests {
         for (_, permittivity) in CASES {
             let medium = dielectric(permittivity, RELUCTIVITY);
             let moved_medium = moved(medium, r);
+            // numga samples a sphere of 5 by 9 since `6e6dbaa4`; the port keeps the finer one.
             for wavefront in sphere(7, 13).into_iter().flatten() {
                 for sheet in radial_sheets(medium, wavefront, FREQUENCY) {
                     let k = T * FREQUENCY + sheet;
@@ -481,7 +487,7 @@ mod tests {
                     // fields they give.
                     let potentials = wave.svd().inputs;
                     let fields = [potentials[2], potentials[3]].map(|a| k ^ a);
-                    let residual = polynomial(medium, time(), rest_space(), k);
+                    let residual = fresnel_quartic(medium, time(), rest_space(), k);
                     assert!(residual.abs() < 1e-9, "{residual}");
                     // The action on volumes vanishes on every volume.
                     for v in basis_volumes() {
@@ -497,7 +503,7 @@ mod tests {
                         .sum();
                     assert!(size > 0.1);
                     let moved_residual =
-                        polynomial(moved_medium, r >> time(), r >> rest_space(), r >> k);
+                        fresnel_quartic(moved_medium, r >> time(), r >> rest_space(), r >> k);
                     assert!((moved_residual - residual).abs() < 1e-9);
                 }
             }
@@ -512,7 +518,7 @@ mod tests {
             for sheet in radial_sheets(medium, axis, 1.0) {
                 let k = T + sheet;
                 assert!(near(potential_map(axion, k), WaveMap::zero(), 1e-12));
-                let quartic = polynomial(medium + axion, time(), rest_space(), k);
+                let quartic = fresnel_quartic(medium + axion, time(), rest_space(), k);
                 assert!(quartic.abs() < 1e-9, "{quartic}");
             }
         }
@@ -522,9 +528,10 @@ mod tests {
     }
 
     /// numga's scenario checks: every wavevector on the sheets of the three materials solves
-    /// the quartic and lies in its potential map's kernel; the axion part adds nothing to any
-    /// potential map and leaves every sheet where it is (where two sheets coincide, the square
-    /// root of the vanishing discriminant loses half the digits). And, from the notebook, the
+    /// the quartic and lies in its potential map's kernel. The port's own since numga dropped
+    /// them from `main()` at `6e6dbaa4`: the axion part adds nothing to any potential map and
+    /// leaves every sheet where it is (where two sheets coincide, the square root of the
+    /// vanishing discriminant loses half the digits). And, from the notebook, the
     /// potential maps are symmetric with no metric, `a ∨ wave(b) = b ∨ wave(a)`, so each is its
     /// own adjugate; and each is the material between the field map and minus its adjugate.
     /// The field map wedges the wavevector on before the potential, `k ∧ A = −A ∧ k`, and the
@@ -543,7 +550,7 @@ mod tests {
                     for (sheet, coupled) in pair.into_iter().zip(coupled) {
                         assert!(near(coupled, sheet, 1e-6));
                         let k = T * FREQUENCY + sheet;
-                        assert!(polynomial(medium, time(), rest_space(), k).abs() < 1e-9);
+                        assert!(fresnel_quartic(medium, time(), rest_space(), k).abs() < 1e-9);
                         let wave = potential_map(medium, k);
                         assert!(near(wave.of(k), Antivector::zero(), 1e-11));
                         assert!(near(potential_map(axion, k), WaveMap::zero(), 1e-12));
@@ -553,6 +560,29 @@ mod tests {
                         assert!(near(back, -(k ^ Patch::slot()), 1e-12));
                         assert!(near(-back.of(medium.of(field)), wave, 1e-12));
                     }
+                }
+            }
+        }
+    }
+
+    /// numga's `main()` since `6e6dbaa4`: the animation runs from the comparison's vacuum to its
+    /// biaxial crystal, so the sections of its first and last states are theirs. And the
+    /// section's circle is open: a quarter of its samples to each axis, none repeated.
+    #[test]
+    fn the_animation_runs_from_vacuum_to_the_biaxial_crystal() {
+        let wavefronts = circle(SECTION_SAMPLES);
+        assert_eq!(wavefronts.len(), 128);
+        let quarter = SECTION_SAMPLES / 4;
+        for (k, axis) in [Z, X, -Z, -X].into_iter().enumerate() {
+            assert!(near(wavefronts[k * quarter], axis, 1e-15));
+        }
+        assert!(!near(wavefronts[SECTION_SAMPLES - 1], wavefronts[0], 1e-2));
+        for (weight, case) in [(0.0, 0), (1.0, CASES.len() - 1)] {
+            let streamed = sheets(dielectric(between(weight), RELUCTIVITY), &wavefronts);
+            let compared = sheets(dielectric(CASES[case].1, RELUCTIVITY), &wavefronts);
+            for (pair, wanted) in streamed.into_iter().zip(compared) {
+                for (sheet, wanted) in pair.into_iter().zip(wanted) {
+                    assert!(near(sheet, wanted, 1e-6));
                 }
             }
         }
