@@ -460,9 +460,12 @@ mod tests {
     }
 
     /// The scenario's checks: the turn is of order five, and each face's reciprocal frame reads
-    /// its three other axes as a unit frame and the cut's directions as nothing.
+    /// its three other axes as a unit frame and the cut's directions as nothing; and (numga's
+    /// since `6e6dbaa4`, there on the margins of its first frame) the phason's loop starts at
+    /// the unshifted cut.
     #[test]
     fn the_turn_has_order_five_and_the_frames_read_the_axes() {
+        assert!(penrose::phason(0.0).abs_diff_eq(&penrose::shift(), 1e-12));
         let fifth = penrose::powers(penrose::turning(), 5)[4];
         for k in 0..5 {
             let axis = penrose::axis(k);
