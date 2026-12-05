@@ -456,8 +456,8 @@ mod tests {
     }
 
     /// numga's scenario checks at its sizes: the tori's fibres have their spins, the first and
-    /// a later fibre link once, and the spinor carried around the loop turns by half the solid
-    /// angle.
+    /// a later fibre link once, the spinor carried around the loop turns by half the solid
+    /// angle, and (since `6e6dbaa4`) the sweep ends on a unit spin.
     #[test]
     fn the_scenarios_pass_their_checks() {
         let polars = POLARS.map(|f| core::f64::consts::PI * f);
@@ -467,6 +467,7 @@ mod tests {
         assert!((link - 1.0).abs() < 1e-2, "{link}");
         let gap = lift_gap(LIFT_POLAR, LIFT_STEPS);
         assert!(gap < 1e-4, "{gap}");
+        assert!((spiral(1.0).norm() - 1.0).abs() < 1e-9);
     }
 
     /// numga's test: a spinor carried around a loop of 200 steps turns by half the solid angle.
@@ -477,8 +478,9 @@ mod tests {
         assert!(gap < 1e-4, "{gap}");
     }
 
-    /// numga's numbers at numga 35797de: a spinor's spin and its stereographic projection, the
-    /// pole, and the coordinates the planes x, y, z read from a point.
+    /// numga's numbers, the same at `35797de` and at `6e6dbaa4`: a spinor's spin and its
+    /// stereographic projection, the pole, and the coordinates the planes x, y, z read from a
+    /// point.
     #[test]
     fn the_numbers_agree_with_numga() {
         let q: Rotor = Rotor::new(0.5, 0.1, -0.7, 0.3).normalized();
