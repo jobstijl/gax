@@ -1,11 +1,12 @@
 //! numga's scenes: vortex dipoles on the Stanford bunny's 128 lowest modes, and rippled shear
-//! layers on a sphere's 80, each run from its start by Runge–Kutta in mode space.
+//! layers on a sphere's 80, each run from its start by Runge–Kutta in mode space. The sphere is
+//! the one of numga's head (`shapes::sphere`, vertex for vertex).
 
 use super::eigen::*;
-use crate::simplicial::icosphere;
 use gax::field::Field;
 use gax::mesh::Topology;
 use gax::vga3d;
+use gax_numga_examples::shapes;
 
 /// The bunny's bounding box, its modes, and the modes shown on their own (from a global dipole
 /// to a fine standing wave).
@@ -33,7 +34,7 @@ pub const VORTEX_STRENGTHS: [f64; 12] = [
 pub const VORTEX_RADIUS: f64 = 0.12;
 /// The spectral taper's scale.
 pub const EIGENVALUE_CUTOFF: f64 = 140.0;
-/// The Runge–Kutta step, the steps, the viscosity of the viscous run, and the share of the run
+/// The Runge–Kutta step, the steps, the viscosity of the viscous run, and the share of each run
 /// the animation plays (its first half, every fourth step).
 pub const DT: f64 = 0.007;
 pub const STEPS: usize = 800;
@@ -128,7 +129,7 @@ impl Flow {
 
     /// The sphere's flow: rippled shear layers.
     pub fn sphere() -> Flow {
-        let (mesh, vectors) = icosphere(SPHERE_LEVELS);
+        let (mesh, vectors) = shapes::sphere(SPHERE_LEVELS);
         let surface = Surface::new(mesh, vectors.map(|v| v.hodge()));
         let (values, modes) = surface.modes(SPHERE_MODES, SPHERE_BLOCK);
         let eigenvalues: Field<Scalar> = values.into_iter().map(Scalar::new).collect();

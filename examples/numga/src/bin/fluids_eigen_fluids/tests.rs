@@ -1,12 +1,16 @@
-//! numga's tests: the Whitney gradients and the spherical harmonic spectrum on a sphere; on the
-//! bunny the modes' orthonormality, tangent flows, the Jacobian pairing, the structure
-//! constants' total antisymmetry, and the inviscid run's invariants against the viscous run's
-//! selective decay; and the scenario's checks.
+//! The tests numga had at `35797de`: the Whitney gradients and the spherical harmonic spectrum on
+//! a sphere; on the bunny the modes' orthonormality, tangent flows, the Jacobian pairing, the
+//! structure constants' total antisymmetry, and the inviscid run's invariants against the
+//! viscous run's selective decay. At `6e6dbaa4` numga dropped the sphere's (the port's own
+//! now) and kept the bunny's as checks of its `main()` alone, with the same tolerances; its one
+//! test steps a coarse sphere once without an assertion, and here that step meets numga's
+//! numbers.
 
 use super::eigen::*;
 use super::scenes::*;
-use crate::simplicial::icosphere;
 use gax::field::Field;
+use gax_numga_examples::fixture::Fixture;
+use gax_numga_examples::shapes;
 
 /// The largest entry of the modes' Gram matrix in the mass, less the identity: the amounts the
 /// mass gives one mode, joined with another and summed.
@@ -24,10 +28,11 @@ fn gram_error(surface: &Surface, modes: &[Field<Scalar>]) -> f64 {
     worst
 }
 
+/// The port's own since numga `6e6dbaa4`, which checks the sphere's spectrum nowhere.
 #[test]
 fn whitney_gradients_and_spherical_harmonic_spectrum() {
     let modes_count = 8;
-    let (mesh, vectors) = icosphere(2);
+    let (mesh, vectors) = shapes::sphere(2);
     let surface = Surface::new(mesh, vectors.map(|v| v.hodge()));
     let (values, modes) = surface.modes(modes_count, SPHERE_BLOCK);
 
@@ -158,6 +163,62 @@ fn the_sphere_flow_keeps_its_invariants() {
     let (e0, z0) = invariants(&run[0], &flow.eigenvalues);
     let (e, z) = invariants(&run[40], &flow.eigenvalues);
     assert!((e / e0 - 1.0).abs() < 5e-5 && (z / z0 - 1.0).abs() < 5e-5);
+}
+
+/// numga's coarse sphere (`shapes.sphere(1)`, 42 vertices) with the rippled shear layers of
+/// the scene, stepped once. numga's test takes four modes and asserts nothing; four modes cut
+/// the band of degree two where the solver chooses, so this takes the fifteen of the bands of
+/// degree one to three, whose span no solver chooses, and compares what does not depend on the
+/// basis within a band with numga's numbers (`docs/research/experiments/numga_eigen_fluids.py`):
+/// the eigenvalues, the energy and the enstrophy at the start and after the step, and the size
+/// of the inviscid rate, which is the bracket's.
+#[test]
+fn a_coarse_sphere_steps_once_as_numgas() {
+    let oracle = Fixture::parse(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/fixtures/numga_eigen_fluids.txt"
+    )));
+    // The eigenvalues to 1e-10; the sums over the modes to 1e-8: the two eigensolvers' modes
+    // differ by what they converge to, 5e-10 in the enstrophy and 2e-10 in the energy.
+    let agree = |ours: f64, theirs: f64, tolerance: f64| (ours / theirs - 1.0).abs() < tolerance;
+    let (mesh, vectors) = shapes::sphere(1);
+    let surface = Surface::new(mesh, vectors.map(|v| v.hodge()));
+    let (values, modes) = surface.modes(15, SPHERE_BLOCK);
+    let theirs = oracle.numbers("eigenvalues");
+    assert!(
+        values.iter().zip(theirs).all(|(a, b)| agree(*a, *b, 1e-10)),
+        "{values:?}"
+    );
+    let eigenvalues: Field<Scalar> = values.into_iter().map(Scalar::new).collect();
+    let bracket = Bracket::new(&surface, &modes);
+    let layers = shear_layers(
+        &surface.vertices,
+        &surface.dual_areas,
+        SPHERE_LATITUDE,
+        SPHERE_WIDTH,
+        SPHERE_STRENGTH,
+        SPHERE_WAVE_AMPLITUDE,
+    );
+    let start = surface.project(&modes, &layers);
+    let run = advect(
+        &start,
+        &bracket,
+        &eigenvalues,
+        SPHERE_VISCOSITY,
+        SPHERE_DT,
+        1,
+    );
+    for (state, key) in run.iter().zip(["start", "stepped"]) {
+        let (energy, enstrophy) = invariants(state, &eigenvalues);
+        let theirs = oracle.numbers(key);
+        assert!(
+            agree(energy, theirs[0], 1e-8) && agree(enstrophy, theirs[1], 1e-8),
+            "{key} {energy} {enstrophy}"
+        );
+    }
+    let rate = vorticity_rate(&start, &bracket, &eigenvalues, 0.0);
+    let size = rate.dot(&rate);
+    assert!(agree(size, oracle.numbers("rate")[0], 1e-8), "{size}");
 }
 
 #[test]

@@ -14,11 +14,16 @@
 //! damps each mode by its eigenvalue, the fine ones first.
 //!
 //! Top: the Stanford bunny's 128 modes carrying twelve vortex dipoles, coloured by vorticity
-//! with the streamlines drawn as the streamfunction's level lines; a sphere's 80 modes, the
-//! complete spherical harmonic bands through degree eight, rolling rippled shear layers into
-//! vortices; and the invariants of the inviscid run against a viscous one, with the share of the
-//! enstrophy below each mode. Below: four of the bunny's modes, from a global dipole to a fine
-//! standing wave.
+//! with the streamlines drawn as the streamfunction's level lines, inviscid and beside it with
+//! viscosity (numga's head plays both runs); a sphere's 80 modes, the complete spherical
+//! harmonic bands through degree eight, rolling rippled shear layers into vortices; and the
+//! invariants of the inviscid run against the viscous one, with the share of the enstrophy below
+//! each mode. Below: four of the bunny's modes, from a global dipole to a fine standing wave.
+//!
+//! numga's tests of the mathematics (the Whitney gradients and the sphere's spectrum, the
+//! bunny's modes, brackets and invariants) left its test file at `6e6dbaa4`, the bunny's for its
+//! `main()`; they stay here as tests. numga's one test now steps a coarse sphere once and
+//! asserts nothing: here that step is compared with numga's numbers.
 
 mod eigen;
 mod scenes;
@@ -28,7 +33,6 @@ mod tests;
 use eigen::*;
 use gax::field::Field;
 use gax_numga_examples::scene3::{Scene3, panel3};
-use gax_numga_examples::shared::simplicial;
 use gax_numga_examples::signal::frame;
 use gax_numga_examples::{
     Anim, Axes, Camera, Canvas, Dir3, Lens, Light, ORIGIN3, Point2, Point3, Rect, backdrop,
@@ -81,6 +85,8 @@ struct Conservation {
 
 struct Shown {
     bunny: Played,
+    /// The bunny's viscous run over the same steps, shown at the inviscid run's scales.
+    viscous: Vec<Field<Scalar>>,
     sphere: Played,
     conservation: Conservation,
 }
@@ -135,14 +141,14 @@ fn shown() -> Shown {
         viscous: relative(viscous_trace),
         spectra: [&inviscid[0], &inviscid[STEPS], &viscous[STEPS]].map(|w| cumulative(w, z0)),
     };
-    let frames = inviscid[..=FLOW_STEPS]
-        .iter()
-        .step_by(PLAYBACK_STRIDE)
-        .cloned()
-        .collect();
+    let played = |run: &[Field<Scalar>]| -> Vec<Field<Scalar>> {
+        let shown = run[..=FLOW_STEPS].iter().step_by(PLAYBACK_STRIDE);
+        shown.cloned().collect()
+    };
     let sphere_frames = rolled.into_iter().step_by(SPHERE_STRIDE).collect();
     Shown {
-        bunny: Played::new(bunny, frames),
+        viscous: played(&viscous),
+        bunny: Played::new(bunny, played(&inviscid)),
         sphere: Played::new(sphere, sphere_frames),
         conservation,
     }
@@ -196,7 +202,9 @@ fn draw_surface(
     stream_scale: f64,
     contours: f64,
 ) {
-    let cam = Camera::orbit(rect, ORIGIN3, 8.0, AZIMUTH, ELEVATION, Lens::Parallel(HALF));
+    // The view's half height, or as much more as a panel narrower than tall needs to hold it.
+    let half = HALF * (rect.height() / rect.width()).max(1.0);
+    let cam = Camera::orbit(rect, ORIGIN3, 8.0, AZIMUTH, ELEVATION, Lens::Parallel(half));
     panel3(c, rect, cam, |s: &mut Scene3| {
         let mut lines = Vec::new();
         for f in 0..surface.mesh.len(2) {
@@ -225,9 +233,9 @@ fn draw_surface(
     });
 }
 
-/// A flow's frame at time `t`.
-fn draw_flow(c: &mut Canvas, rect: Rect, p: &Played, t: f32) {
-    let state = &p.frames[frame((t / SECONDS).rem_euclid(1.0), p.frames.len())];
+/// The frame at time `t` of one of a flow's runs.
+fn draw_flow(c: &mut Canvas, rect: Rect, p: &Played, frames: &[Field<Scalar>], t: f32) {
+    let state = &frames[frame((t / SECONDS).rem_euclid(1.0), frames.len())];
     let (vorticity, stream) = p.flow.fields(state);
     draw_surface(
         c,
@@ -314,22 +322,18 @@ fn draw(c: &mut Canvas, s: &Shown, t: f32) {
     let screen = c.rect();
     let (w, h) = (screen.width(), screen.height());
     let top = Rect::new(0.0, h * 0.12, w, h * 0.64);
-    let flows = top.part(0.0, 0.0, 0.64, 1.0);
-    for (i, (played, label)) in [
-        (
-            &s.bunny,
-            "THE BUNNY'S 128 MODES CARRY TWELVE VORTEX DIPOLES",
-        ),
-        (&s.sphere, "A SPHERE'S 80 ROLL SHEAR LAYERS INTO VORTICES"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let rect = flows.column(i, 2).inset(4.0, 2.0, 4.0, 4.0);
-        draw_flow(c, rect, played, t);
+    let flows = top.part(0.0, 0.0, 0.7, 1.0);
+    let runs = [
+        (&s.bunny, &s.bunny.frames, "THE BUNNY: TWELVE DIPOLES"),
+        (&s.bunny, &s.viscous, "THE SAME WITH VISCOSITY"),
+        (&s.sphere, &s.sphere.frames, "A SPHERE: SHEAR LAYERS"),
+    ];
+    for (i, (played, frames, label)) in runs.into_iter().enumerate() {
+        let rect = flows.column(i, 3).inset(2.0, 2.0, 2.0, 4.0);
+        draw_flow(c, rect, played, frames, t);
         label_under(c, rect, label, 20.0, 0.95);
     }
-    draw_conservation(c, top.part(0.64, 0.0, 1.0, 1.0), &s.conservation, t);
+    draw_conservation(c, top.part(0.7, 0.0, 1.0, 1.0), &s.conservation, t);
     let bottom = Rect::new(0.0, h * 0.66, w, h * 0.97);
     for (i, &k) in SHOWN_MODES.iter().enumerate() {
         let rect = bottom.column(i, 4).inset(4.0, 2.0, 4.0, 4.0);
