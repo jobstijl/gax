@@ -1022,7 +1022,9 @@ mod tests {
         }
     }
 
-    /// numga's checks inside `impulse()`.
+    /// numga's checks of the impulse scene: those inside `impulse()` at `35797de`, of which the
+    /// head's `main` keeps the kinks' times (the bisector's time and the boosted velocities stay
+    /// here as the port's own), at the 1e-9 of then, and the head's two of the rod's length.
     #[test]
     fn impulse_scenario_checks() {
         let s = impulse();
@@ -1038,9 +1040,18 @@ mod tests {
         assert!(close(velocity(boosted[0]), 0.0));
         assert!(close(velocity(boosted[1]), 2.0 * 0.5 / (1.0 + 0.25)));
         assert!(close(time_of(s.kinks[1][0]), 0.0) && close(time_of(s.kinks[1][1]), 0.5));
+        // The checks numga's `main` gained at `6e6dbaa4`: in the boosted view the rod is 1 long
+        // on the slice before the step and 0.6, contracted at 0.8 of light's speed, on the
+        // slice after it; and 0.6 again on the slice after the train of ten small impulses.
+        let length = |ends: [Vector; 2]| position_of(ends[1] - ends[0]);
+        assert!(close(length(s.slices[1][0]), 1.0));
+        assert!(close(length(s.slices[1][1]), 0.6));
+        assert!(close(length(s.train_slice), 0.6));
     }
 
-    /// numga's checks inside `ladder()`.
+    /// numga's checks inside `ladder()` at `35797de`; the head's `main` keeps four of them (the
+    /// ladder at rest in its own frame and the kinks square to the bisector stay here as the
+    /// port's own).
     #[test]
     fn ladder_scenario_checks() {
         let s = ladder();
@@ -1064,7 +1075,9 @@ mod tests {
         assert!(close(position_of(s.stopped[1] - s.stopped[0]), 1.0));
     }
 
-    /// numga's checks inside `spaceships()`.
+    /// numga's checks inside `spaceships()` at `35797de`; the head's `main` keeps all but the
+    /// ships at rest in the final frame and Bell's gap over the whole run, which stay here as
+    /// the port's own.
     #[test]
     fn spaceships_scenario_checks() {
         let s = spaceships();
