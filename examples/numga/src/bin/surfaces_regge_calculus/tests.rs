@@ -2,6 +2,7 @@
 
 use super::regge::*;
 use crate::simplicial::edges as edge_list;
+use gax::ApproxEq;
 use gax::field::{Field, SparseMap};
 use gax::mesh::Topology;
 
@@ -32,7 +33,7 @@ fn regge_metric_basis_side_readings_heron_and_corner_rotors() {
     }
 
     // With the Euclidean squared lengths the metric is the Euclidean one and the area the
-    // reference area.
+    // reference area (the port's own since numga `6e6dbaa4`, as the gradients' sum above).
     let lengths = sides.map(|s| s.norm_squared());
     let (metric, area, rotors, turns) = triangle_geometry(corners, lengths);
     assert!(size(metric - euclidean()) < 1e-14);
@@ -81,18 +82,32 @@ fn check_geometry(mesh: &Topology<3>, geometry: &[Intrinsic], centre_tolerance: 
             (total.e12() - core::f64::consts::TAU).abs() < 1e-12,
             "{case}"
         );
-        // numga's corner turns are gax's corner angles of the lengths, and the metric's areas
-        // the lengths' areas.
+        // numga's corner turns are gax's corner angles of the lengths, its defects gax's angle
+        // defects, each in the turning plane (`e12`: the disk is counter-clockwise), and the
+        // metric's areas the lengths' areas.
         let angles = g.geometry.angles();
         for (f, turns) in g.turns.iter().enumerate() {
+            assert!(
+                g.turning_planes
+                    .site(f)
+                    .abs_diff_eq(&Bivector::new(1.0), 1e-14)
+            );
             assert!((g.metric_areas[f] - g.areas.site(f).s()).abs() < 1e-14);
             for (k, turn) in turns.iter().enumerate() {
                 assert!(
-                    (turn.e12() - angles[3 * f + k]).abs() < 1e-13,
+                    turn.abs_diff_eq(&Bivector::new(angles[3 * f + k]), 1e-13),
                     "{case} {f} {k}"
                 );
             }
         }
+        let by_lengths: Field<Bivector> = g
+            .geometry
+            .angle_defects()
+            .into_iter()
+            .map(Bivector::new)
+            .collect();
+        let miss = (&g.defects - &by_lengths).norm();
+        assert!(miss < 1e-12, "{case} {miss:e}");
         // The side dyads with the corner cotangents are the area-weighted inverse metric.
         for f in 0..mesh.len(2) {
             let inverse = g.metrics[f].inverse() * g.areas.site(f).s();
@@ -112,7 +127,7 @@ fn check_geometry(mesh: &Topology<3>, geometry: &[Intrinsic], centre_tolerance: 
     );
     // Stretching squared radial and circumferential distances by one plus the rates times the
     // squared radius curves the surface by `radial − 3 hoop` at its centre: positive, then
-    // negative.
+    // negative (the signs are numga's test; the estimate is the port's own since `6e6dbaa4`).
     let centre: Vec<f64> = geometry
         .iter()
         .map(|g| g.curvatures.site(0).e12())
@@ -136,7 +151,8 @@ fn gauss_bonnet_curvature_defects_and_cotangent_inverse_metric() {
     check_geometry(&mesh, &geometry, Some(4.5e-2));
 
     // Conformal invariance in the plane: scaling every squared length scales the areas and
-    // keeps the defects and the area-weighted inverse metrics.
+    // keeps the defects and the area-weighted inverse metrics (the port's own since numga
+    // `6e6dbaa4`).
     let scale = 2.7;
     for (case, g) in geometry.iter().enumerate() {
         let scaled = stretched(&mesh, &vertices, case).map(|l| l * scale);
@@ -151,6 +167,34 @@ fn gauss_bonnet_curvature_defects_and_cotangent_inverse_metric() {
     }
 }
 
+/// numga's test since `6e6dbaa4`: mirroring the reference mesh mirrors the angle defects, with
+/// the same squared lengths. The corner turns are in each face's own turning plane, which the
+/// mirror turns over, so every defect changes sign (numga's 1e-10, on its disk of 2 divisions
+/// and on the port's of 6).
+#[test]
+fn mirroring_the_reference_mirrors_the_defects() {
+    let mirror = Plane::new(1.0, 0.0);
+    for divisions in [2, 6] {
+        let (mesh, vertices) = disk(1.0, divisions);
+        let mirrored_vertices = vertices.map(|p| mirror >> p);
+        for case in 0..3 {
+            let squared = stretched(&mesh, &vertices, case);
+            let defects = mesh_geometry(&mesh, &vertices, &squared).defects;
+            let mirrored = mesh_geometry(&mesh, &mirrored_vertices, &squared);
+            assert!(
+                mirrored
+                    .turning_planes
+                    .iter()
+                    .all(|plane| plane.abs_diff_eq(&Bivector::new(-1.0), 1e-14))
+            );
+            let miss = (&defects.map(|d| mirror >> d) - &mirrored.defects).norm();
+            assert!(miss < 1e-10, "{divisions} {case} {miss:e}");
+            // Not an empty statement: the defects are there, and they do change sign.
+            assert!((&defects - &mirrored.defects).norm() > 1.0);
+        }
+    }
+}
+
 /// The amounts a conductance couples each pair of vertices by.
 fn couplings(m: &SparseMap<Amount<(Scalar,)>>) -> std::collections::BTreeMap<(usize, usize), f64> {
     let mut out = std::collections::BTreeMap::new();
@@ -160,17 +204,23 @@ fn couplings(m: &SparseMap<Amount<(Scalar,)>>) -> std::collections::BTreeMap<(us
     out
 }
 
-/// The flux balance of a conduction: zero amount at every free vertex, and in total.
+/// The flux balance of a conduction: zero amount at every free vertex, and in total; and
+/// (numga's `main()` since `6e6dbaa4`, 1e-10) reciprocity, the conductance's symmetry read on
+/// the potential and the electrodes' prescription.
 fn check_balance(mesh: &Topology<3>, vertices: &Field<Point>, g: &Intrinsic) -> Field<Point> {
     let (held, prescribed) = electrodes(mesh, vertices);
-    let (potential, current, streamfunction) =
-        intrinsic_conduction(mesh, vertices, &g.conductivities, &held, &prescribed);
-    let source = conductance(mesh, vertices, &g.conductivities).of(&potential);
+    let conductance = conductance(mesh, vertices, &g.conductivities);
+    let potential = steady_potential(&conductance, &held, &prescribed);
+    let source = conductance.of(&potential);
     let free = (0..vertices.len()).filter(|v| !held.contains(v));
     assert!(free.into_iter().all(|v| source.site(v).e12().abs() < 1e-11));
     assert!(source.sum().e12().abs() < 1e-11);
-    assert!(streamfunction.iter().all(|s| s.s().is_finite()));
-    current
+    let drawn = potential.zip_with(&conductance.of(&prescribed), |p, q| p & q);
+    let fed = prescribed.zip_with(&source, |p, q| p & q);
+    let reciprocity = drawn.sum().max_abs_diff(&fed.sum());
+    assert!(reciprocity < 1e-10, "{reciprocity:e}");
+    assert!(size(fed.sum()) > 0.1, "the electrodes feed a current");
+    current(mesh, vertices, &g.conductivities, &potential)
 }
 
 #[test]
@@ -193,7 +243,8 @@ fn intrinsic_laplace_beltrami_cotangent_equivalence_and_flow() {
                 .all(|k| (a.get(k).unwrap_or(&0.0) - b.get(k).unwrap_or(&0.0)).abs() < 1e-13)
         );
 
-        // Pulled back through the face gradient, the Regge inverse metric is the intrinsic
+        // The port's own since numga `6e6dbaa4`, as the symmetry above and the centre's
+        // speeds below: pulled back through the face gradient, the Regge inverse metric is the intrinsic
         // cotangent Laplacian: the difference operator's adjugate times the edges' half
         // cotangents (amounts, numga's `ones.dual()`) times the differences.
         let mut weights = vec![0.0; mesh.len(1)];

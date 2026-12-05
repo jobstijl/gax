@@ -1,6 +1,7 @@
 //! The math: a triangle's Regge metric from its edge lengths and its corner turns, the intrinsic
-//! geometry of a mesh from them (gax's `Geometry::from_squared_lengths`: areas, angle defects),
-//! the conductivities they give, and steady conduction; and numga's scenes. No drawing.
+//! geometry of a mesh from them (the angle defects from the turns, each in its face's own
+//! turning plane; the areas from gax's `Geometry::from_squared_lengths`), the conductivities
+//! they give, and steady conduction; and numga's scenes. No drawing.
 //!
 //! Points are antivectors, intrinsic (numga's `Point-`), and gradients vectors (`Plane+`). A
 //! metric is a correlation from displacements to planes (numga's `Plane+ <- Point-`), read on an
@@ -87,14 +88,11 @@ pub fn intrinsic_area(metric: Metric, sides: [Point; 3], patch: Patch) -> f64 {
     root(scaled.s() * 0.5)
 }
 
-/// The rotor at each corner: the metric inner product of the two sides there with twice the
-/// intrinsic area in the bivector, normalized; its log is the corner's turn.
-pub fn corner_rotors(metric: Metric, sides: [Point; 3], area: f64) -> [Rotor; 3] {
-    let ends = local_corners(2, 1);
-    core::array::from_fn(|k| {
-        let dot = -(metric.of(sides[ends[k][0]]) & sides[ends[k][1]]).s();
-        Rotor::new(dot, 2.0 * area).normalized()
-    })
+/// The plane a triangle turns in, by its own orientation (numga's
+/// `patches.normalized().dual_inverse()`): the unit patch as a bivector, `e12` on a
+/// counter-clockwise triangle and `−e12` on a clockwise one.
+pub fn turning_plane(patch: Patch) -> Bivector {
+    patch.normalized().hodge_inverse()
 }
 
 /// The corners' dot products under a metric (the metric inner products of the two sides at
@@ -102,6 +100,37 @@ pub fn corner_rotors(metric: Metric, sides: [Point; 3], area: f64) -> [Rotor; 3]
 fn dots(metric: Metric, sides: [Point; 3]) -> [f64; 3] {
     let ends = local_corners(2, 1);
     core::array::from_fn(|k| -(metric.of(sides[ends[k][0]]) & sides[ends[k][1]]).s())
+}
+
+/// The rotor at each corner: the metric inner product of the two sides there with twice the
+/// intrinsic area in the triangle's turning plane, normalized; its log is the corner's turn.
+pub fn corner_rotors(metric: Metric, sides: [Point; 3], area: f64, plane: Bivector) -> [Rotor; 3] {
+    let turned = Rotor::from(plane * (2.0 * area));
+    dots(metric, sides).map(|dot| (Rotor::from(Scalar::new(dot)) + turned).normalized())
+}
+
+/// Each vertex's angle defect (numga's `vertex_defects`): what the corner turns around it fall
+/// short of a whole turn inside the mesh and of half a turn on its rim. The turn is taken in
+/// the vertex's turning plane, the unit bivector of the planes of the faces around it.
+pub fn vertex_defects(
+    mesh: &Topology<3>,
+    planes: &Field<Bivector>,
+    turns: &[[Bivector; 3]],
+) -> Field<Bivector> {
+    let rim = mesh.exterior(0);
+    let around = &mesh.means::<Scalar>(2).reverse() * planes;
+    let mut defects: Vec<Bivector> = (0..mesh.len(0))
+        .map(|v| {
+            let flat = if rim.contains(&v) { 0.5 } else { 1.0 };
+            around.site(v).normalized() * (flat * core::f64::consts::TAU)
+        })
+        .collect();
+    for (f, corner_turns) in turns.iter().enumerate() {
+        for (&v, &turn) in mesh.simplex(2, f).iter().zip(corner_turns) {
+            defects[v] -= turn;
+        }
+    }
+    defects.into_iter().collect()
 }
 
 /// A triangle under prescribed squared side lengths: its metric, intrinsic area, unit corner
@@ -114,21 +143,24 @@ pub fn triangle_geometry(
     let metric = basis[0] * squared[0] + basis[1] * squared[1] + basis[2] * squared[2];
     let sides = sides(corners);
     let area = intrinsic_area(metric, sides, patch);
-    let rotors = corner_rotors(metric, sides, area);
+    let rotors = corner_rotors(metric, sides, area, turning_plane(patch));
     let turns = rotors.map(|r| r.unit().log());
     (metric, area, rotors, turns)
 }
 
 /// A mesh's intrinsic geometry under prescribed squared edge lengths: each face's metric, its
-/// corner turns and the area they give, by numga's construction in the algebra; gax's geometry of
-/// the lengths (`dec::Geometry::from_squared_lengths`), whose areas and angle defects are the
-/// mesh's, and each vertex's curvature (the defect over the vertex's area); and each face's
-/// conductivity.
+/// corner turns and the area they give, and each vertex's angle defect, by numga's construction
+/// in the algebra (the turns and the defects in the turning planes of the reference mesh, so
+/// that a mirrored reference mirrors them); gax's geometry of the lengths
+/// (`dec::Geometry::from_squared_lengths`), whose areas are the mesh's, and each vertex's
+/// curvature (the defect over the vertex's area); and each face's conductivity.
 #[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
 pub struct Intrinsic {
     pub metrics: Vec<Metric>,
     /// The turn at each corner of each face, the log of its unit corner rotor.
     pub turns: Vec<[Bivector; 3]>,
+    /// The plane each face turns in: `e12` on a counter-clockwise face of the reference mesh.
+    pub turning_planes: Field<Bivector>,
     /// The area of each face from its metric, the wedge of two sides' readings.
     pub metric_areas: Vec<f64>,
     pub geometry: Geometry<f64, 3>,
@@ -154,6 +186,7 @@ pub fn mesh_geometry(
     let mut cotangents = Vec::with_capacity(faces);
     let mut metric_areas = Vec::with_capacity(faces);
     let mut turns: Vec<[Bivector; 3]> = Vec::with_capacity(faces);
+    let mut turning_planes = Vec::with_capacity(faces);
     let all_sides = facing.read_all(&edges);
     for f in 0..faces {
         let sides: [Point; 3] = core::array::from_fn(|k| all_sides[k].site(f));
@@ -163,8 +196,10 @@ pub fn mesh_geometry(
         let lengths: [f64; 3] = core::array::from_fn(|k| squared.site(edge_of.site(f, k)).s());
         let metric = basis[0] * lengths[0] + basis[1] * lengths[1] + basis[2] * lengths[2];
         let area = intrinsic_area(metric, sides, patch);
-        let rotors = corner_rotors(metric, sides, area);
+        let plane = turning_plane(patch);
+        let rotors = corner_rotors(metric, sides, area, plane);
         turns.push(rotors.map(|r| r.unit().log()));
+        turning_planes.push(plane);
         // Each side's dyad turns a gradient reading into flow along the side; the corner
         // cotangents weight the response of the intrinsic triangle.
         let cot = dots(metric, sides).map(|d| d / (2.0 * area));
@@ -174,9 +209,8 @@ pub fn mesh_geometry(
         metrics.push(metric);
         metric_areas.push(area);
     }
-    // The lengths' own geometry: each face's area, and at each vertex the flat turn (a whole one
-    // inside, half on the rim) less the corner angles there, the angle defect. Each vertex holds
-    // a third of the area of the faces around it.
+    // The lengths' own geometry: each face's area. Each vertex holds a third of the area of the
+    // faces around it.
     let geometry = Geometry::from_squared_lengths(mesh, squared);
     let areas: Field<Scalar> = geometry
         .volumes(2)
@@ -184,15 +218,13 @@ pub fn mesh_geometry(
         .map(|&a| Scalar::new(a))
         .collect();
     let vertex_areas = &mesh.means::<Scalar>(2).reverse() * &areas;
-    let defects: Field<Bivector> = geometry
-        .angle_defects()
-        .into_iter()
-        .map(Bivector::new)
-        .collect();
+    let turning_planes: Field<Bivector> = turning_planes.into_iter().collect();
+    let defects = vertex_defects(mesh, &turning_planes, &turns);
     let curvatures = defects.zip_with(&vertex_areas, |d, a| d * a.s().recip());
     Intrinsic {
         metrics,
         turns,
+        turning_planes,
         metric_areas,
         geometry,
         areas,
@@ -231,52 +263,37 @@ fn onto(listed: &[usize], n: usize) -> SparseMap<Scalar<(Scalar,)>> {
     SparseMap::<Scalar>::selection(listed, n).transpose_with(|c| c * Scalar::slot())
 }
 
-/// Steady conduction with the electrodes held at the prescribed potential: the potential, the
-/// current density on each face (the integrated flux over the reference area), and the
-/// streamfunction.
-pub fn intrinsic_conduction(
-    mesh: &Topology<3>,
-    vertices: &Field<Point>,
-    conductivities: &[Conductivity],
+/// Steady conduction with the electrodes held at the prescribed potential (numga's
+/// `steady_potential`): the potential that balances the current at every other vertex.
+pub fn steady_potential(
+    conductance: &SparseMap<Amount<(Scalar,)>>,
     electrodes: &[usize],
     prescribed: &Field<Scalar>,
-) -> (Field<Scalar>, Field<Point>, Field<Scalar>) {
-    let n = vertices.len();
-    let g = gradient(mesh, vertices);
-    let conductance = conductance(mesh, vertices, conductivities);
+) -> Field<Scalar> {
+    let n = prescribed.len();
     let free_vertices: Vec<usize> = (0..n).filter(|v| !electrodes.contains(v)).collect();
     let free = onto(&free_vertices, n);
     let rhs = -&free.adjugate().of(&conductance.of(prescribed));
     let system = free.adjugate().compose(&conductance.compose(&free));
-    let potential = prescribed + &free.of(&system.solve(&rhs));
-    let gradients = g.of(&potential);
-    let flux: Field<Point> = (0..mesh.len(2))
-        .map(|f| -conductivities[f].of(gradients.site(f)))
-        .collect();
+    prescribed + &free.of(&system.solve(&rhs))
+}
+
+/// The current density on each face that a potential drives: the integrated flux, the
+/// conductivity's reading of the downhill gradient, over the reference area.
+pub fn current(
+    mesh: &Topology<3>,
+    vertices: &Field<Point>,
+    conductivities: &[Conductivity],
+    potential: &Field<Scalar>,
+) -> Field<Point> {
+    let gradients = gradient(mesh, vertices).of(potential);
     let edges = &mesh.d::<Scalar>(0) * vertices;
     let facing = mesh.facets(2);
-    let reference = facing
-        .read(0, &edges)
-        .zip_with(&facing.read(1, &edges), |a, b| {
-            Scalar::new(((a & b) * 0.5).s().abs())
-        });
-    let current = flux.zip_with(&reference, |q, a| q * a.s().recip());
-
-    // The integrated flux has no divergence on the reference mesh, so turned a quarter turn it
-    // is the area-weighted reference gradient of the streamfunction.
-    let quarter_turn = Bivector::new(-core::f64::consts::FRAC_PI_4).exp();
-    let isotropic = Plane::slot().hodge();
-    let laplacian = {
-        let material = SparseMap::from_diagonal(&reference.map(|a| isotropic * a.s()));
-        g.adjugate().compose(&material.compose(&g))
-    };
-    let unpinned: Vec<usize> = (1..n).collect();
-    let unpinned = onto(&unpinned, n);
-    let turned = flux.map(|q| quarter_turn >> q);
-    let stream_rhs = unpinned.adjugate().of(&g.adjugate().of(&turned));
-    let stream_system = unpinned.adjugate().compose(&laplacian.compose(&unpinned));
-    let streamfunction = unpinned.of(&stream_system.solve(&stream_rhs));
-    (potential, current, streamfunction)
+    let (first, second) = (facing.read(0, &edges), facing.read(1, &edges));
+    Field::from_fn(mesh.len(2), |f| {
+        let reference = ((first.site(f) & second.site(f)) * 0.5).norm();
+        -conductivities[f].of(gradients.site(f)) * reference.recip()
+    })
 }
 
 /// numga's scalene reference triangle.

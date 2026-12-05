@@ -8,9 +8,11 @@
 //! triangle's metric: with the Euclidean lengths, the Euclidean one. The wedge of the metric's
 //! readings of two sides carries its area scaling; at each corner the metric inner product of the
 //! two sides there with twice the intrinsic area in the bivector is a rotor, and the three rotors
-//! multiply to minus one: half a turn. Around a vertex the corner turns fall short of a whole
-//! turn by the angle defect, which over the vertex's area is the Gaussian curvature, and the
-//! defects add up to a whole turn whatever the lengths (Gauss–Bonnet). Each side's dyad with the
+//! multiply to minus one: half a turn. The bivector is the triangle's own turning plane, the
+//! unit patch of the reference mesh, so a mirrored reference turns the other way. Around a
+//! vertex the corner turns fall short of a whole turn by the angle defect, which over the
+//! vertex's area is the Gaussian curvature, and the defects add up to a whole turn whatever the
+//! lengths (Gauss–Bonnet). Each side's dyad with the
 //! corner cotangents is the area-weighted inverse metric, a conductivity, which the face
 //! gradient's adjugate assembles into the intrinsic Laplace–Beltrami operator: the cotangent
 //! Laplacian of the lengths.
@@ -19,9 +21,13 @@
 //! (hyperbolic, null along the lines parallel to the other two sides) and their sum's ellipses;
 //! the curvature of a disk whose lengths are stretched radially or around it, with each sampled
 //! face's unit ellipse of the metric beside a circle; and the steady current between two
-//! electrodes on the flat and the two stretched disks. The mesh's areas and angle defects are
-//! gax's geometry of the lengths alone (`dec::Geometry::from_squared_lengths`); the tests hold
-//! numga's corner turns and metric areas to its angles and areas.
+//! electrodes on the flat and the two stretched disks. The mesh's areas are gax's geometry of
+//! the lengths alone (`dec::Geometry::from_squared_lengths`); the tests hold numga's corner
+//! turns, angle defects and metric areas to its angles, defects and areas.
+//!
+//! As numga since `6e6dbaa4`: the turns and the defects carry the reference mesh's orientation
+//! (they were always `e12` before), and the conduction is the potential and the current it
+//! drives; the streamfunction is gone. The tests numga dropped then are kept as the port's own.
 
 mod regge;
 #[cfg(test)]
@@ -101,9 +107,14 @@ fn shown() -> Shown {
         .map(|case| mesh_geometry(&mesh, &vertices, &stretched(&mesh, &vertices, case)))
         .collect();
     let (held, prescribed) = electrodes(&mesh, &vertices);
-    let solved: Vec<_> = geometry
+    let solved: Vec<(Field<Scalar>, Field<Point>)> = geometry
         .iter()
-        .map(|g| intrinsic_conduction(&mesh, &vertices, &g.conductivities, &held, &prescribed))
+        .map(|g| {
+            let conductance = conductance(&mesh, &vertices, &g.conductivities);
+            let potential = steady_potential(&conductance, &held, &prescribed);
+            let current = current(&mesh, &vertices, &g.conductivities, &potential);
+            (potential, current)
+        })
         .collect();
     let centres = &mesh.means::<Scalar>(2) * &vertices;
     // Area-weighted vertex currents: a continuous drawing of the facewise solution.
