@@ -597,10 +597,20 @@ mod tests {
     }
 
     /// numga's scenario checks: at the top speed, on the coarser window, the field's derivative
-    /// vanishes and the current is the softened density carried along the charge's own time.
+    /// vanishes (the port's own since numga dropped it from `main()` at `6e6dbaa4`) and the
+    /// current is the softened density carried along the charge's own time; and, since
+    /// `6e6dbaa4`, the contracted field's peak electric strength over the window exceeds the
+    /// rest charge's.
     #[test]
     fn scenario_checks() {
         let moving = charge(TOP_RAPIDITY);
+        let peak = |charge: &Charge| {
+            grid(HALF_WIDTH, HALF_HEIGHT, CHECK_COLUMNS, CHECK_ROWS)
+                .into_iter()
+                .map(|event| electric_strength(field(potential_gradient(charge, event))))
+                .fold(0.0, gax_numga_examples::testing::larger)
+        };
+        assert!(peak(&moving) > peak(&charge(0.0)));
         for event in grid(HALF_WIDTH, HALF_HEIGHT, CHECK_COLUMNS, CHECK_ROWS) {
             let gradients = field_gradient(&moving, event);
             let curl: gax::sta::Trivector = derivative(|e| gradients.of(e));

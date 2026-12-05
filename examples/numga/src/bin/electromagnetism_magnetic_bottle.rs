@@ -383,7 +383,9 @@ mod tests {
     }
 
     /// numga's first test: after 49 steps the Lorentz force is the Hodge dual of the field's
-    /// turn of the velocity, and the field has kept the speed.
+    /// turn of the velocity, the field has kept the speed, and (since `6e6dbaa4`) the magnetic
+    /// moment is positive. numga's bounds are now 1e-8 after two steps round a coil of 8
+    /// pieces; the port keeps the 49 steps, the 48 pieces and the bounds of `35797de`.
     #[test]
     fn field_turns_velocity_by_the_lorentz_force_at_constant_speed() {
         let wire = wire();
@@ -391,10 +393,12 @@ mod tests {
             let (event, velocity) = wire.evolve(start, PROPER_STEP, 50)[49];
             assert!(force_mismatch(velocity, wire.field(event)) < 1e-10);
             assert!((lorentz_factor(velocity) - gamma()).abs() < 1e-11);
+            assert!(moment(velocity, wire.field(event)) > 0.0);
         }
     }
 
-    /// numga's second test and scenario checks: escape through the coils exactly inside the
+    /// numga's scenario checks, and its second test until `6e6dbaa4` dropped it from the tests
+    /// (the port's own since): escape through the coils exactly inside the
     /// loss cone of the field on the axis, some escaping and some not; the trapped particles
     /// keep their magnetic moment, averaged over a turn, to a fifth through their bounces, the
     /// escaping ones lose it; every step keeps the speed and the force.
