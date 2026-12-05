@@ -4512,7 +4512,8 @@ ADR-057's rule is new.*
 * **`check-units` in CI.** The step stopped at `adjoint_kernels` on stable Windows and macOS
   on Phase 15's head and on main: its float test overflowed the 2 MB stack of a debug test
   thread there (jets of 26 directions under the unit checks). The step now runs every binary,
-  first and without colour, and names an abort; the test runs on a thread of 64 MB.
+  first and without colour, and names an abort; the test ran on a thread of 64 MB until it
+  went with its experiment (WP8).
 * **Left.** The specs stay in `crates/gax/specs/` and `gax-gen` reads them by a relative
   path, so `gax-gen` cannot be packaged alone: before a release they move (about 30
   references). Fields have no solve in a pairing, so `fields.md` still reads a gradient's
