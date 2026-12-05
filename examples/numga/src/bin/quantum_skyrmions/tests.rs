@@ -195,7 +195,7 @@ fn the_runs_of_numgas_main() {
         .map(|spins| magnet.energy(applied, spins).s())
         .collect();
     let rise = energies.windows(2).map(|pair| pair[1] - pair[0]);
-    assert!(rise.fold(f64::MIN, f64::max) <= 1e-10 * energies[0].abs());
+    assert!(rise.fold(f64::MIN, gax_numga_examples::testing::larger) <= 1e-10 * energies[0].abs());
     let crystal = crystal_states.last().unwrap();
 
     let sweep_states = field_sweep(&magnet, crystal);

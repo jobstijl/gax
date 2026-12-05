@@ -39,7 +39,7 @@ fn coarse() -> (Surface, State) {
 fn miss(ours: &Field<Scalar>, theirs: &[f64]) -> f64 {
     assert_eq!(ours.len(), theirs.len());
     let each = ours.iter().zip(theirs).map(|(a, &b)| (a.s() - b).abs());
-    each.fold(0.0, f64::max)
+    each.fold(0.0, gax_numga_examples::testing::larger)
 }
 
 /// A function's pairing with a density through the mass, or with another function through

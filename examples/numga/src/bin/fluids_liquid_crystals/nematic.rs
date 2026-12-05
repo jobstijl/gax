@@ -227,8 +227,7 @@ impl Film {
 
     /// A vertex field with the perimeter's vertices set to nothing: they are held.
     fn held<X: gax::Extensor>(&self, mut field: Field<X>) -> Field<X> {
-        // FINDING: a generic `Extensor` has no zero of its own; a field of one site gives it.
-        let nothing = Field::<X>::zeros(1).site(0);
+        let nothing: X = gax::kind::zero();
         let sites = field.sites_mut();
         for &v in &self.perimeter {
             sites[v] = nothing;

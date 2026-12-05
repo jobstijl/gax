@@ -77,11 +77,7 @@ pub fn surface(topology: Topology<3>, vertices: &Field<Point>) -> Surface {
     let mass = SparseMap::from_diagonal(&dual_areas.map(|a| Scalar::slot().hodge() * a.s()));
     // Pinning vertex zero (its diagonal doubled) removes the stream function's free constant
     // and leaves the velocities as they are. numga's `stiffness.diagonal() * reference`.
-    let corner = stiffness
-        .couplings()
-        .find(|&(r, c, _)| r == 0 && c == 0)
-        .expect("vertex zero is in a triangle")
-        .2;
+    let corner = stiffness.diagonal().site(0);
     let n = topology.len(0);
     let pinned = &stiffness + &SparseMap::from_triples([(0, 0, corner)], (n, n));
     Surface {
