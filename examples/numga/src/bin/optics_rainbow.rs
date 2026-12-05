@@ -1,5 +1,5 @@
 //! numga's `optics/rainbow`: sunlight refracted into a raindrop, reflected inside it once or
-//! twice, and refracted out again (VGA3D).
+//! twice, and refracted out again, in the spacetime of the drop's cross-section (`x+y+t-`).
 //!
 //! Sunlight entering a spherical drop is bent at its surface, reflected from the back and bent
 //! again on the way out, and comes back towards the sun turned by an angle that depends on how
@@ -9,88 +9,150 @@
 //! secondary bow, and none leaves between the two: Alexander's dark band. Water bends blue light
 //! more than red, so each colour has its bow at its own angle.
 //!
-//! Directions are antivectors, intrinsic bivectors, and so are the points of the drop's surface,
-//! as directions from its centre. Half a turn about the surface's normal, `normal >> direction`
-//! (the normal as a rotor, a unit bivector), reverses the part of a direction along the surface:
-//! the part along it is half the difference, and Snell's law keeps that part times the
-//! refractive index, which holds the law of sines and the plane of incidence at once; unit
-//! length fixes the rest. Inside a sphere every chord meets the surface at the same angle at both
-//! ends, so each point where the light meets the surface, and each chord, is the last one turned
-//! about the centre by one rotor: the path inside the drop is the powers of one turn. Fresnel's
-//! coefficients give the light that each pass keeps.
+//! Light is its wave's vector, the gradient of its phase: wavenumbers along `x` and `y` and a
+//! frequency along `t`, a vector of spacetime, extrinsic. In air it is null, `x - t` for
+//! sunlight; in water of index `n` its wavenumber is `n` times its frequency. A face of the
+//! drop is a plane of space, a vector too; directions, and the points of the drop's surface as
+//! directions from its centre, are their duals, antivectors, intrinsic. At a face the wave's
+//! crests match on both sides: the reflection `face >> wave` reverses only the wavenumber across
+//! the face, so half the sum of a wave and its reflection is what crossing keeps, the wavenumber
+//! along the surface and the frequency at once, and the medium's index fixes the wavenumber
+//! across. That is Snell's law without an angle, and Fresnel's coefficients read the same two
+//! wavenumbers across. Inside a circle every chord meets the rim at the same angle at both ends,
+//! so each point where the light meets the surface, and each wave's vector, is the last one
+//! turned about the centre by one rotor: the path inside the drop is the powers of one turn.
 //!
 //! The animation shows numga's two: light swept across the drop beside the angle each colour
 //! leaves at against where it entered, and the double bow on the sky opposite the sun, the light
 //! of 4000 rays per colour gathered into rings of a twentieth of a degree and spread over the
 //! sun's disc.
+//!
+//! The formulation is numga `6e6dbaa4`'s; up to `35797de` the unit (and this port) kept unit
+//! directions in VGA3D and divided their part along the surface by the index. The directions
+//! and the fractions of light are the same numbers (`fixtures/numga_rainbow.txt`). numga's test
+//! of Descartes's angles, which the head keeps only in its `main()`, stays a test here.
 
 use gax_numga_examples::{
     Align, Anim, Axes, Canvas, Light, Marker, Point2, Rect, backdrop, caption, palette, run_with,
-    signal::frame,
+    shared::optics_spectrum as spectrum, signal::frame,
 };
 
 mod rainbow {
-    use gax::Unit;
-    use gax::vga3d::{Rotor, Vector, intrinsic};
+    use gax::sta2d::{Even, Spatial, Vector, intrinsic};
+    use gax::{Unit, vga2d};
 
-    /// A direction, or a point of the drop's surface as the direction from its centre: an
-    /// antivector, intrinsic; unit ones square to minus one.
-    pub type Direction = intrinsic::Bivector;
+    /// A wave's vector, the gradient of its phase: the wavenumbers along `x` and `y`, and the
+    /// frequency along `t`.
+    pub type Wavevector = Vector;
+    /// A plane of space: a face of the drop's surface, by its unit normal.
+    pub type Face = Spatial;
+    /// A direction, or a point of the drop's surface as the direction from its centre: the dual
+    /// of a face, an antivector, intrinsic.
+    pub type Direction = intrinsic::Temporal;
     /// A turn about the drop's centre.
-    pub type Turn = Unit<Rotor>;
+    pub type Turn = Unit<Even>;
 
-    /// The direction along a vector: numga's metric dual.
-    pub fn direction(v: Vector) -> Direction {
-        v.hodge()
+    /// The planes `x` and `y`, which read a direction's parts.
+    pub fn x() -> Face {
+        Spatial::new(1.0, 0.0)
+    }
+    pub fn y() -> Face {
+        Spatial::new(0.0, 1.0)
     }
 
-    /// The length of the other leg of a right triangle with a unit hypotenuse and a leg of
-    /// squared length `squared`: the cosine from the squared sine.
-    #[allow(clippy::disallowed_methods)] // the unit length that fixes a part along a normal
-    fn other_leg(squared: f64) -> f64 {
-        (1.0 - squared).sqrt()
+    /// The direction in time of an observer at rest with the drop, numga's `-mv.t.dual()`: a
+    /// wave's vector joined with it reads the wave's frequency (as minus it, with `t` negative).
+    pub fn time() -> intrinsic::Bivector {
+        -Vector::new(0.0, 0.0, 1.0).hodge()
     }
 
-    /// Half a turn about a unit direction: the direction as a rotor.
-    fn half_turn(axis: Direction) -> Turn {
-        axis.with_orientation::<gax::Extrinsic>()
-            .cast::<Rotor>()
-            .unit()
+    /// The direction sunlight travels, and the direction up, square to it.
+    pub fn forward() -> Direction {
+        x().hodge()
+    }
+    pub fn up() -> Direction {
+        y().hodge()
     }
 
-    /// The direction of light crossing a surface with unit `normal`, pointing into the medium it
-    /// enters, which is `ratio` times as refractive as the one it leaves.
-    pub fn refract(light: Direction, normal: Direction, ratio: f64) -> Direction {
-        // Half a turn about the normal reverses the part along the surface; Snell's law keeps
-        // that part times the refractive index.
-        let surface_part = (light - (half_turn(normal) >> light)) * (0.5 / ratio);
-        surface_part + normal * other_leg(surface_part.norm_squared())
+    /// Sunlight of unit frequency: a null wave along `x`.
+    pub fn sunlight_wave() -> Wavevector {
+        Vector::new(1.0, 0.0, -1.0)
     }
 
-    /// Where light along `sunlight`, passing the centre of the unit drop at `offset` square to
-    /// it, meets the drop: the point on its sunlit side.
-    pub fn entry(sunlight: Direction, offset: Direction) -> Direction {
-        offset - sunlight * other_leg(offset.norm_squared())
+    /// The face across a direction: numga's `dual_inverse`.
+    pub fn face(direction: Direction) -> Face {
+        direction.hodge_inverse()
+    }
+
+    /// The reflection in a face, whatever its size.
+    // FINDING: sta2d's `Spatial`, a part of its vectors, is no versor of `>>`: a face reflects
+    // as the `Vector` it is cast to.
+    pub fn mirror(face: Face) -> Unit<Vector> {
+        face.cast::<Vector>().unit()
+    }
+
+    /// A direction of space after a reflection in a face or a turn in space.
+    // FINDING: sta2d's sandwiches return a `Temporal` as a whole `Bivector` (a boost would
+    // leave space), and it has no kind for the rotors of space alone, whose sandwiches would
+    // keep the part: the direction is cast back.
+    pub fn spatial(moved: intrinsic::Bivector) -> Direction {
+        moved.cast::<Direction>()
+    }
+
+    /// A direction's parts along `x` and `y`.
+    pub fn parts(direction: Direction) -> [f64; 2] {
+        [(x() & direction).s(), (y() & direction).s()]
+    }
+
+    /// A size from its square: a wavenumber from the medium's law, a leg from the hypotenuse.
+    #[allow(clippy::disallowed_methods)] // a scalar law's root, not a length of the geometry
+    fn root(squared: f64) -> f64 {
+        squared.sqrt()
+    }
+
+    /// The wave's vector after crossing the unit `face` into a medium of refractive `index`
+    /// (one for air): the wavenumber along the surface and the frequency are kept, and the
+    /// wavenumber across, along the face, is what brings the whole to `index` times the
+    /// frequency.
+    pub fn refracted_wavevector(wave: Wavevector, face: Face, index: f64) -> Wavevector {
+        // The reflection reverses the part across the face alone: half the sum is the rest.
+        let kept = (wave + (mirror(face) >> wave)) * 0.5;
+        let frequency = (wave & time()).s();
+        // `kept` squares to its wavenumber squared less the frequency squared.
+        let across = root((index * index - 1.0) * frequency * frequency - kept.norm_squared());
+        kept + face * across
+    }
+
+    /// Where light along the unit `sunlight`, passing the centre of the unit drop at `offset`
+    /// square to it, meets the drop: the point on its sunlit side.
+    pub fn entry_point(sunlight: Direction, offset: Direction) -> Direction {
+        offset - sunlight * root(1.0 - offset.antinorm_squared())
     }
 
     /// The turn about the drop's centre carrying a point where light meets the surface from
-    /// inside, and the chord arriving there, to the next point and the next chord.
-    pub fn bounce(vertex: Direction, chord: Direction) -> Turn {
-        // The next point is this one reflected across the plane through the centre square to
-        // the chord.
-        let next = -(half_turn(chord) >> vertex);
+    /// inside, and the wave arriving there, to the next point and the next wave.
+    pub fn bounce_rotor(vertex: Direction, wave: Wavevector) -> Turn {
+        // The chord the wave runs along, as the plane across it: reflected in it, the point
+        // keeps its distance from the chord's middle and lands on the chord's other end.
+        let chord = mirror(wave.cast::<Face>());
+        let next = spatial(chord >> vertex);
         // The rotor taking one unit direction to the other, in their plane.
-        (-(next * vertex)).sqrt()
+        (next * vertex).sqrt()
     }
 
-    /// The fraction of light the surface reflects, polarized across and along the plane of
-    /// incidence (Fresnel's coefficients), the same wherever the light meets it again.
-    pub fn reflectances(offset: Direction, index: f64) -> (f64, f64) {
-        let sine = offset.norm_squared();
-        let incidence = other_leg(sine);
-        let refraction = other_leg(sine / (index * index));
-        let across = (incidence - index * refraction) / (incidence + index * refraction);
-        let along = (refraction - index * incidence) / (refraction + index * incidence);
+    /// The fraction of light a face reflects, polarized across and along the plane of incidence
+    /// (Fresnel's coefficients), from the wavenumbers across the face of the wave arriving and
+    /// of the wave refracted into the medium of refractive `index`.
+    pub fn fresnel_reflectances(
+        incident: Wavevector,
+        refracted: Wavevector,
+        face: Face,
+        index: f64,
+    ) -> (f64, f64) {
+        let (arriving, entering) = ((incident | face).s(), (refracted | face).s());
+        let across = (arriving - entering) / (arriving + entering);
+        let dense = index * index * arriving;
+        let along = (dense - entering) / (dense + entering);
         (across * across, along * along)
     }
 
@@ -104,59 +166,51 @@ mod rainbow {
     }
 
     /// For each number of reflections inside the drop, from none up to `reflections`, the light
-    /// leaving.
-    pub fn paths(
-        sunlight: Direction,
-        offset: Direction,
-        index: f64,
-        reflections: usize,
-    ) -> Vec<Exit> {
-        let mut vertex = entry(sunlight, offset);
-        let mut chord = refract(sunlight, -vertex, index);
-        // Every chord of a sphere meets it at one angle at both ends: each point and chord
+    /// leaving, of sunlight of unit frequency entering at `offset`.
+    pub fn drop_paths(offset: Direction, index: f64, reflections: usize) -> Vec<Exit> {
+        let mut vertex = entry_point(forward(), offset);
+        let inward = face(-vertex);
+        let mut inside = refracted_wavevector(sunlight_wave(), inward, index);
+        // Every chord of a circle meets it at one angle at both ends: each point and wave
         // inside is the last one turned by the same rotor.
-        let turn = bounce(vertex, chord);
-        let (across, along) = reflectances(offset, index);
+        let turn = bounce_rotor(vertex, inside);
+        let (across, along) = fresnel_reflectances(sunlight_wave(), inside, inward, index);
         // The light transmitted into the drop and out again, in each polarization.
         let (mut passed_across, mut passed_along) = ((1.0 - across).powi(2), (1.0 - along).powi(2));
         (0..=reflections)
             .map(|_| {
-                vertex = turn >> vertex;
+                vertex = spatial(turn >> vertex);
+                let leaving = refracted_wavevector(inside, face(vertex), 1.0);
                 let exit = Exit {
                     vertex,
-                    exit: refract(chord, vertex, 1.0 / index),
+                    // In air the wave runs along its wavenumbers, a unit direction.
+                    exit: leaving.cast::<Face>().hodge(),
                     passed: (passed_across + passed_along) / 2.0,
                 };
-                chord = turn >> chord;
+                inside = turn >> inside;
                 (passed_across, passed_along) = (passed_across * across, passed_along * along);
                 exit
             })
             .collect()
     }
 
-    /// The cosine of the angle between two unit directions: numga's `dot`, `⟨a ~b⟩₀`.
-    pub fn cosine(a: Direction, b: Direction) -> f64 {
-        a.metric(b).s()
+    /// The cosine of the angle from the point opposite the sun at which light leaving along
+    /// `exit` is seen: looking back against it, from the sunlight's direction.
+    pub fn sight_cosine(exit: Direction) -> f64 {
+        -(x() & exit).s()
     }
 
-    /// The angle in degrees from the point opposite the sun at which light leaving along `exit`
-    /// is seen: looking back against it, from the sunlight.
+    /// That angle in degrees.
     pub fn sight_angle(exit: Direction) -> f64 {
-        (-exit)
-            .hodge()
-            .angle_between(forward().hodge())
+        // FINDING: sta2d's spatial kinds (`Spatial`, `intrinsic::Temporal`) have no
+        // `angle_between`; the plane's own algebra reads it from the parts.
+        let [along, across] = parts(-exit);
+        vga2d::Vector::new(along, across)
+            .angle_between(vga2d::Vector::new(1.0, 0.0))
             .to_degrees()
     }
 
     // --- scenarios
-
-    /// The direction sunlight travels, and the direction up, square to it.
-    pub fn forward() -> Direction {
-        direction(Vector::new(1.0, 0.0, 0.0))
-    }
-    pub fn up() -> Direction {
-        direction(Vector::new(0.0, 1.0, 0.0))
-    }
 
     /// The sunlight's wavelengths in nm, and the refractive index of water for each: Cauchy's
     /// fit, a constant and a term falling with the wavelength squared (nm²).
@@ -196,19 +250,17 @@ mod rainbow {
         pub flux: Vec<Vec<Vec<f64>>>,
     }
 
-    pub fn sky(offsets: &[Direction]) -> Sky {
-        let mut cosines = vec![vec![Vec::new(); COLOURS]; REFLECTIONS];
+    pub fn sky_bows(offsets: &[Direction], indices: &[f64]) -> Sky {
+        let mut cosines = vec![vec![Vec::new(); indices.len()]; REFLECTIONS];
         let mut angles = cosines.clone();
-        let mut flux = vec![vec![Vec::new(); COLOURS]; REFLECTIONS];
-        for colour in 0..COLOURS {
+        let mut flux = cosines.clone();
+        for (colour, index) in indices.iter().enumerate() {
             for offset in offsets {
-                let bows = paths(forward(), *offset, index(colour), REFLECTIONS);
+                let bows = drop_paths(*offset, *index, REFLECTIONS);
                 for (order, bow) in bows[1..].iter().enumerate() {
-                    // Light leaving along `exit` is seen looking back against it; the point
-                    // opposite the sun lies along the sunlight.
-                    cosines[order][colour].push(cosine(-bow.exit, forward()));
+                    cosines[order][colour].push(sight_cosine(bow.exit));
                     angles[order][colour].push(sight_angle(bow.exit));
-                    flux[order][colour].push(bow.passed * offset.norm());
+                    flux[order][colour].push(bow.passed * offset.antinorm());
                 }
             }
         }
@@ -219,6 +271,11 @@ mod rainbow {
         }
     }
 
+    /// Every colour's index.
+    pub fn indices() -> Vec<f64> {
+        (0..COLOURS).map(index).collect()
+    }
+
     /// Light at an offset as drawn: where it enters, and the light leaving after each number of
     /// reflections.
     #[derive(Clone, Debug)]
@@ -227,51 +284,12 @@ mod rainbow {
         pub exits: Vec<Exit>,
     }
 
-    pub fn sweep(offsets: &[Direction]) -> Vec<Swept> {
+    pub fn ray_bundle(offsets: &[Direction]) -> Vec<Swept> {
         let swept = offsets.iter().map(|o| Swept {
-            entry: entry(forward(), *o),
-            exits: paths(forward(), *o, DRAWN_INDEX, REFLECTIONS),
+            entry: entry_point(forward(), *o),
+            exits: drop_paths(*o, DRAWN_INDEX, REFLECTIONS),
         });
         swept.collect()
-    }
-}
-
-/// The colours of light: CIE 1931's colour matching functions as gax_colour's XYZ.
-mod spectrum {
-    use gax_colour::{Light, LinearRgb, Oklab, Xyz};
-
-    /// The CIE 1931 colour matching functions at a wavelength in nm, by the multi-lobe fit of
-    /// Wyman, Sloan and Shirley (2013): `x̄, ȳ, z̄`.
-    pub fn matching(wavelength: f64) -> [f64; 3] {
-        let lobe = |centre: f64, below: f64, above: f64| {
-            let width = if wavelength < centre { below } else { above };
-            (-0.5 * ((wavelength - centre) / width).powi(2)).exp()
-        };
-        [
-            1.056 * lobe(599.8, 37.9, 31.0) + 0.362 * lobe(442.0, 16.0, 26.7)
-                - 0.065 * lobe(501.1, 20.4, 26.2),
-            0.821 * lobe(568.8, 46.9, 40.5) + 0.286 * lobe(530.9, 16.3, 31.1),
-            1.217 * lobe(437.0, 11.8, 36.0) + 0.681 * lobe(459.0, 26.0, 13.8),
-        ]
-    }
-
-    /// Light of tristimulus values `xyz` (luminance at most one), within the display's gamut
-    /// at its luminance.
-    pub fn of_xyz([x, y, z]: [f64; 3]) -> Light {
-        let xyz = Xyz::new(x as f32, y as f32, z as f32, 1.0);
-        xyz.convert::<gax_colour::space::LinearRgb>().to_gamut()
-    }
-
-    /// The hue of a wavelength at one perceived lightness: its colour in Oklab at lightness
-    /// `lightness`, brought into the gamut.
-    pub fn hue(wavelength: f64, lightness: f32) -> Light {
-        let [x, y, z] = matching(wavelength);
-        let xyz = Xyz::new(x as f32, y as f32, z as f32, 1.0);
-        let even: Oklab = xyz
-            .convert::<gax_colour::space::Oklab>()
-            .with_lightness(lightness);
-        let light: LinearRgb = even.convert();
-        light.to_gamut()
     }
 }
 
@@ -306,7 +324,7 @@ struct Scenes {
 
 fn scenes() -> Scenes {
     let rays = offsets(RAYS);
-    let sky = sky(&rays);
+    let sky = sky_bows(&rays, &indices());
     let curves = sky
         .angles
         .iter()
@@ -330,8 +348,8 @@ fn scenes() -> Scenes {
         angles.fold(start, pick)
     };
     Scenes {
-        swept: sweep(&offsets(FRAMES)),
-        bundle: sweep(&offsets(BUNDLE)),
+        swept: ray_bundle(&offsets(FRAMES)),
+        bundle: ray_bundle(&offsets(BUNDLE)),
         curves,
         bows: [extreme(0, f64::max, 0.0), extreme(1, f64::min, 180.0)],
         rings: rings(&sky),
@@ -413,12 +431,8 @@ fn secondary() -> Light {
 
 /// A point of the drop's cross-section along the sunlight and up, drawn.
 fn flat(d: Direction) -> Point2 {
-    use gax::vga3d::Vector;
-    let along = |v: Vector| (v & d).s() as f32;
-    Point2::xy(
-        along(Vector::new(1.0, 0.0, 0.0)),
-        along(Vector::new(0.0, 1.0, 0.0)),
-    )
+    let [along, across] = parts(d);
+    Point2::xy(along as f32, across as f32)
 }
 
 /// One ray's path, reflected `order` times inside: from the sun to the drop, the points where it
@@ -529,7 +543,7 @@ fn draw(c: &mut Canvas, s: &Scenes, t: f32) {
     caption(
         c,
         "THE RAINBOW: A RAINDROP'S PATHS AS POWERS OF ONE TURN",
-        "SNELL KEEPS THE PART ALONG THE SURFACE, D - (N >> D) / 2, TIMES THE INDEX (VGA3D)",
+        "A FACE KEEPS (K + FACE >> K) / 2 OF A WAVE'S VECTOR; THE INDEX FIXES THE REST (X+Y+T-)",
     );
 }
 
@@ -540,14 +554,82 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::rainbow::*;
+    use gax::ApproxEq;
+    use gax::sta2d::Vector;
+    use gax_numga_examples::fixture::Fixture;
     use gax_numga_examples::testing::larger;
+
+    fn planar(direction: Direction, [along, across]: [f64; 2]) -> f64 {
+        let [a, b] = parts(direction);
+        larger((a - along).abs(), (b - across).abs())
+    }
+
+    /// numga's numbers: two rays through a drop of the drawn index, and the sky's cosines and
+    /// fluxes of the two bows for the first and the last colour.
+    #[test]
+    fn paths_are_numgas() {
+        let fixture = Fixture::parse(include_str!("../../fixtures/numga_rainbow.txt"));
+        let offsets: Vec<Direction> = fixture
+            .numbers("offsets")
+            .iter()
+            .map(|o| up() * *o)
+            .collect();
+        // numga's time reads sunlight's frequency as minus one.
+        assert_eq!(
+            (sunlight_wave() & time()).s(),
+            fixture.numbers("frequency")[0]
+        );
+        let mut entries = fixture.rows::<2>("entries");
+        let mut waves = fixture.rows::<3>("inside_waves");
+        let mut reflectances = fixture.rows::<2>("reflectances");
+        let mut vertices = fixture.rows::<2>("vertices");
+        let mut exits = fixture.rows::<2>("exits");
+        let mut passed = fixture.numbers("passed").iter();
+        for offset in &offsets {
+            let vertex = entry_point(forward(), *offset);
+            assert!(planar(vertex, entries.next().expect("an entry")) < 1e-14);
+            let inward = face(-vertex);
+            let inside = refracted_wavevector(sunlight_wave(), inward, DRAWN_INDEX);
+            let [kx, ky, frequency] = waves.next().expect("a wave");
+            let read = [
+                (inside & forward()).s(),
+                (inside & up()).s(),
+                (inside & time()).s(),
+            ];
+            let miss = [kx, ky, frequency]
+                .into_iter()
+                .zip(read)
+                .map(|(w, r)| (w - r).abs());
+            assert!(miss.fold(0.0, larger) < 1e-14);
+            let (across, along) =
+                fresnel_reflectances(sunlight_wave(), inside, inward, DRAWN_INDEX);
+            let [want_across, want_along] = reflectances.next().expect("reflectances");
+            assert!((across - want_across).abs() < 1e-14 && (along - want_along).abs() < 1e-14);
+            for bow in drop_paths(*offset, DRAWN_INDEX, REFLECTIONS) {
+                assert!(planar(bow.vertex, vertices.next().expect("a vertex")) < 1e-13);
+                assert!(planar(bow.exit, exits.next().expect("an exit")) < 1e-13);
+                assert!((bow.passed - passed.next().expect("a share")).abs() < 1e-14);
+            }
+        }
+        let sky = sky_bows(&offsets, fixture.numbers("sky_indices"));
+        let flat = |per_order: &Vec<Vec<Vec<f64>>>| -> Vec<f64> {
+            per_order.iter().flatten().flatten().copied().collect()
+        };
+        for (ours, key) in [(&sky.cosines, "sky_cosines"), (&sky.flux, "sky_flux")] {
+            let (ours, numga) = (flat(ours), fixture.numbers(key));
+            assert_eq!(ours.len(), numga.len());
+            let miss = ours.iter().zip(numga).map(|(a, b)| (a - b).abs());
+            assert!(miss.fold(0.0, larger) < 1e-13);
+        }
+    }
 
     /// Each bow lies where the angle of the light leaving is stationary, Descartes's angle:
     /// after one reflection the largest from the point opposite the sun, after two the
-    /// smallest, for every colour.
+    /// smallest, for every colour. (numga's test up to `35797de`; the head keeps it in its
+    /// `main()`.)
     #[test]
     fn bows_lie_at_descartes_angles() {
-        let sky = sky(&offsets(RAYS));
+        let sky = sky_bows(&offsets(RAYS), &indices());
         for colour in 0..COLOURS {
             let n = index(colour);
             for (order, cosines) in sky.cosines.iter().enumerate() {
@@ -576,31 +658,69 @@ mod tests {
         }
     }
 
-    /// Each chord inside, turned by the bounce, is the last one reflected off the surface where
-    /// they meet, and the light meets the surface at one angle at both ends of every chord.
+    /// numga's test: each wave inside, turned by the bounce, is the last one reflected off the
+    /// surface where they meet, in its wavenumbers and with its frequency untouched, and the
+    /// light meets the surface at one angle at both ends of every chord.
     #[test]
-    fn light_inside_reflects_off_the_surface() {
+    fn internal_bounces_reflect_across_the_surface_and_keep_chord_angles() {
         for k in 0..7 {
             let offset = up() * (0.1 + 0.85 * k as f64 / 6.0);
-            let vertex = entry(forward(), offset);
-            let chord = refract(forward(), -vertex, 1.333);
-            let turn = bounce(vertex, chord);
-            let next = turn >> vertex;
-            let half_turn = next
-                .with_orientation::<gax::Extrinsic>()
-                .cast::<gax::vga3d::Rotor>();
-            let reflected = (turn >> chord) + (half_turn.unit() >> chord);
-            assert!(reflected.norm() <= 1e-12);
-            assert!((cosine(chord, vertex) + cosine(chord, next)).abs() <= 1e-12);
+            let vertex = entry_point(forward(), offset);
+            let inward = face(-vertex);
+            let inside = refracted_wavevector(sunlight_wave(), inward, 1.333);
+            let turn = bounce_rotor(vertex, inside);
+            let next_face = face(spatial(turn >> vertex));
+            let residual = (turn >> inside) - (mirror(next_face) >> inside);
+            assert!(residual.cast::<Face>().norm() < 1e-12);
+            assert!((residual & time()).s().abs() < 1e-12);
+            let across = |f: Face| (inside | f).s();
+            assert!((across(inward) - across(next_face)).abs() < 1e-12);
+        }
+    }
+
+    /// Crossing a face keeps the frequency and the wavenumber along the surface, and leaves
+    /// the wave with the medium's wavenumber, the index times the frequency: Snell's law, the
+    /// sines of the angles from the normal in the ratio of the indices. Crossing back out
+    /// through the same face gives the sunlight again.
+    #[test]
+    fn refraction_keeps_the_frequency_and_the_wavenumber_along_the_surface() {
+        let n = 1.333;
+        for k in 0..7 {
+            let offset = up() * (0.1 + 0.85 * k as f64 / 6.0);
+            let vertex = entry_point(forward(), offset);
+            let inward = face(-vertex);
+            let (sun, inside) = (
+                sunlight_wave(),
+                refracted_wavevector(sunlight_wave(), inward, n),
+            );
+            assert!(((sun & time()).s() - (inside & time()).s()).abs() < 1e-15);
+            // The wavenumber along the surface: the size of the wave's meet with the face.
+            let surface = |wave: Vector| (wave.cast::<Face>() ^ inward).norm();
+            assert!((surface(sun) - surface(inside)).abs() < 1e-14);
+            // Sunlight is null; in water the wave's vector squares to `(n² − 1) frequency²`.
+            assert!(sun.norm_squared().abs() < 1e-15);
+            assert!((inside.norm_squared() - (n * n - 1.0)).abs() < 1e-13);
+            // Snell: the sines of the angles from the normal, the offset on the way in, are as
+            // the indices.
+            let wavenumber = inside.cast::<Face>().norm();
+            assert!((wavenumber - n).abs() < 1e-13);
+            let (sine, sine_inside) = (surface(sun), surface(inside) / wavenumber);
+            assert!((sine - offset.antinorm()).abs() < 1e-13);
+            assert!((sine - n * sine_inside).abs() < 1e-13);
+            // The wave runs into the drop, against the point's direction from the centre, and
+            // crossing the same face back into air it is sunlight again.
+            assert!((inside & vertex).s() < 0.0);
+            let back = refracted_wavevector(inside, inward, 1.0);
+            assert!(back.max_abs_diff(&sun) < 1e-13);
         }
     }
 
     /// The light leaving is a unit direction.
     #[test]
     fn the_light_leaving_is_a_unit_direction() {
-        for swept in sweep(&offsets(FRAMES)) {
+        for swept in ray_bundle(&offsets(FRAMES)) {
             for e in &swept.exits {
-                assert!((e.exit.norm_squared() - 1.0).abs() <= 1e-6);
+                assert!((e.exit.antinorm_squared() - 1.0).abs() <= 1e-6);
             }
         }
     }
