@@ -16,7 +16,9 @@
 //! moves it. Each link is six unit masses with the inertia of a solid ellipsoid. The links are
 //! stepped by the shared Lie integrators (RK4 on the rate), relaxed in red-black partitions of
 //! independent joints, their rates recovered from the relaxed motors, and their relative anchor
-//! velocities cancelled.
+//! velocities cancelled. Between the projections a link feels its weight and Rayleigh damping, a
+//! forque against its momentum (numga 6e6dbaa4; at 35797de the damping was the dual of the rate,
+//! a unit inertia in place of the link's).
 //!
 //! The animation shows numga's ten links released from a horizontal arc in weak gravity: the
 //! chain uncurls, swings down and over while its joints stay closed to a few millimetres,
@@ -127,15 +129,24 @@ mod xpbd {
     }
 
     /// The external forque in the body frame: the weight, the line through the centre of mass
-    /// along gravity (their join), and the damping.
-    pub fn external_forque(motor: M, rate: R, first_moment: P, gravity: P, damping: f64) -> F {
-        (first_moment & (motor << gravity)) - (rate * damping).dual()
+    /// along gravity (their join), less Rayleigh damping, which opposes the momentum in
+    /// proportion to it.
+    pub fn external_forque(
+        motor: M,
+        rate: R,
+        first_moment: P,
+        inertia: Inertia,
+        gravity: P,
+        damping: f64,
+    ) -> F {
+        (first_moment & (motor << gravity)) - inertia.of(rate) * damping
     }
 
     /// One XPBD step of the chain.
     pub fn step(chain: &Chain, partitions: &[Joints], dt: f64) -> Chain {
+        let (first_moment, inertia) = (chain.first_moment, chain.inertia);
         let forque =
-            |m: M, r: R| external_forque(m, r, chain.first_moment, chain.gravity, chain.damping);
+            |m: M, r: R| external_forque(m, r, first_moment, inertia, chain.gravity, chain.damping);
         // 1. Unconstrained inertial pre-integration.
         let (mut motor, _): (Vec<M>, Vec<R>) = (0..chain.motor.len())
             .map(|b| {
@@ -486,9 +497,18 @@ fn main() {
 mod tests {
     use super::lie::Lie;
     use super::xpbd::*;
+    use gax::ApproxEq;
     use gax::pga3d::{Line, Motor, Point};
+    use gax_numga_examples::fixture::Fixture;
+    use gax_numga_examples::testing::larger;
 
-    /// Repeated projection closes the gap between two displaced anchors.
+    /// How close the swing stays to numga's over its 600 substeps: the centres part by 2e-11
+    /// by the last step and the gaps by 8e-12 (the two order their sums differently).
+    const CENTRES: f64 = 1e-9;
+    const GAPS: f64 = 1e-9;
+
+    /// Repeated projection closes the gap between two displaced anchors. (The joint at rest is
+    /// closed to 1e-12, numga 35797de's bound; the head has 1e-8.)
     #[test]
     fn distance_projection_closes_a_joint() {
         let (chain, partitions) = chain(1, 0.1, SEMI_AXES, 0.0, 0.0, 1e-3, 0.5);
@@ -530,8 +550,9 @@ mod tests {
         assert!(relative(resolved) < 1e-6, "{}", relative(resolved));
     }
 
-    /// The joints stay closed (numga's 1% of the spacing for this short run) and the pin
-    /// fixed; and the chain falls: the free end has dropped.
+    /// The port's own (numga 35797de's `test_numpy_chain_keeps_its_joints_closed_and_draws`,
+    /// dropped at the head). The joints stay closed (1% of the spacing for this short run) and
+    /// the pin fixed; and the chain falls: the free end has dropped.
     #[test]
     fn numpy_chain_keeps_its_joints_closed() {
         let (motors, gaps) = swinging_chain(4, 20, 2, 0.02);
@@ -558,36 +579,29 @@ mod tests {
             largest_gap(&gaps)
         );
         assert!(pin_drift(&motors) < 1e-6);
-        // The swing reproduces numga's: the centres of links 1, 5 and 10 halfway through and at
-        // the end, and the largest gap (2.363e-3), to numga's printed digits.
-        let numga = [
-            (
-                75,
-                [
-                    [0.04002, -0.01042, -0.04424],
-                    [0.02227, -0.10324, -0.39476],
-                    [-0.01957, 0.00946, -0.79664],
-                ],
-            ),
-            (
-                150,
-                [
-                    [0.02283, 0.02153, -0.03294],
-                    [-0.16257, 0.27232, -0.19116],
-                    [-0.04154, 0.62859, -0.09752],
-                ],
-            ),
-        ];
-        for (k, centres) in numga {
-            for (b, expected) in [1, 5, 10].into_iter().zip(centres) {
-                let c = (motors[k][b] >> Point::origin()).to_euclidean();
-                assert!(
-                    (0..3).all(|i| (c[i] - expected[i]).abs() < 1e-5),
-                    "{k} {b} {c:?}"
-                );
-            }
+        // The swing is numga's (the fixture, written by the oracle at 6e6dbaa4): the centres of
+        // every body after the first step, halfway and at the end, and the largest gap at
+        // every step.
+        let numga = Fixture::parse(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/fixtures/numga_xpbd.txt"
+        )));
+        for k in [1, 75, 150] {
+            let expected = numga.rows::<4>(&format!("centres_{k}"));
+            assert_eq!(expected.len(), motors[k].len());
+            let off = (motors[k].iter().zip(expected))
+                .map(|(m, [x, y, z, w])| {
+                    (*m >> Point::origin()).max_abs_diff(&(Point::xyz(x, y, z) * w))
+                })
+                .fold(0.0, larger);
+            assert!(off < CENTRES, "step {k}: {off:e}");
         }
-        assert!((largest_gap(&gaps) - 2.363007e-3).abs() < 1e-9);
+        let expected = numga.numbers("largest_separations");
+        assert_eq!(expected.len(), gaps.len());
+        let off = (gaps.iter().zip(expected))
+            .map(|(g, e)| (g.iter().copied().fold(0.0, larger) - e).abs())
+            .fold(0.0, larger);
+        assert!(off < GAPS, "{off:e}");
     }
 
     /// The chain starts on numga's arc: each body its neighbour moved half the spacing along
