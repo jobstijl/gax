@@ -5,7 +5,7 @@ use gax::ApproxEq;
 use gax::pga2d::Point;
 use gax_numga_examples::rng::{Draw, rng};
 use gax_numga_examples::shared::thermodynamics_transport::{
-    Bivector, Drive, Response, t, time, transport, x, y, y_direction,
+    Bivector, Boost, Drive, Response, t, time, transport, x, y, y_direction,
 };
 use gax_numga_examples::testing::{close, near};
 
@@ -64,30 +64,21 @@ fn a_moving_observer_reads_another_electric_field_and_the_same_dissipation() {
     let (bar, transport_map, state) = compensated_bar();
     let conductor = &bar.conductor;
     let rapidity = 0.3f64;
-    // FINDING: a versor `Boost = [1, ext]` declared in this algebra gets `>>` onto `Boost`,
-    // `Magnetic` and `Scalar` only, not onto `Bivector` or `Trivector`, and without a
-    // Multivector `boost * x * ~boost` has no kind to land in. The stand-in: the sandwich of
-    // numga's rotor `exp(xt * rapidity / 2)` is `exp(rapidity * ad)` of the commutator with
-    // its plane `xt`, which squares to one, so `ad³ = ad` and the series closes.
-    macro_rules! boosted {
-        ($x:expr) => {{
-            let once = xt().commutator($x);
-            $x + once * rapidity.sinh() + xt().commutator(once) * (rapidity.cosh() - 1.0)
-        }};
-    }
+    // numga's rotor `exp(xt * rapidity / 2)`; the plane `xt` squares to one.
+    let boost = Boost::new((rapidity / 2.0).cosh(), (rapidity / 2.0).sinh());
     let swept_across = y_direction() & time();
     // The electric field: the fall of the potentials' electrochemical part alone.
     let electric = conductor.drives(&state.electric.map(|p| t() * (p & time()).s()));
     for field in electric.iter() {
         let spacetime_field = Bivector::from(field) + Bivector::from(magnetic());
         let rest_reading = (spacetime_field & swept_across).s();
-        let moving_reading = (boosted!(spacetime_field) & swept_across).s();
+        let moving_reading = ((boost >> spacetime_field) & swept_across).s();
         let lorentz_reading = rapidity.cosh() * rest_reading + rapidity.sinh() * STRENGTH;
         assert!(close(moving_reading, lorentz_reading, 1e-10));
     }
     for drive in conductor.drives(&state.electric).iter() {
         let flux = transport::intrinsic::Trivector::from(transport_map.of(drive));
-        let moving = (boosted!(Bivector::from(drive)) & boosted!(flux)).s();
+        let moving = ((boost >> Bivector::from(drive)) & (boost >> flux)).s();
         assert!(close(moving, (Bivector::from(drive) & flux).s(), 1e-10));
     }
 }

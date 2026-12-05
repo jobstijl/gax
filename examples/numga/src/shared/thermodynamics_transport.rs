@@ -34,6 +34,7 @@ gax::algebra! {
     kind Trivector = [etws, ewys, eyts, etyw, exws, etxs, extw, exys, eyxw, exyt] "The bivectors' complements; intrinsic, the join of two points: a side, a flux.";
     kind Point = [eytws, etxws, exyws, eyxts, exytw] intrinsic "A point, the vectors' complements in their order: the duals of `x y t w s`.";
     versor Turn = [1, exy] "A turn of the plane, and a carrier's scaled Hall rotor.";
+    versor Boost = [1, ext] "A boost along `x`: an observer moving along the bar.";
     part Upright = [ex, ey] "A spatial plane: a gradient, a force.";
     part Potential = [et, es] "The electrochemical potential along `t` and the temperature along `s`.";
     part Drive = [ext, exs, eyt, eys] "A spatial gradient wedged with a potential.";
@@ -44,8 +45,8 @@ gax::algebra! {
 }
 
 pub use transport::{
-    Bivector, Drive, Flux, Magnetic, Parcel, Plane, Point, Potential, Scalar, Spatial, Trivector,
-    Turn, Upright,
+    Bivector, Boost, Drive, Flux, Magnetic, Parcel, Plane, Point, Potential, Scalar, Spatial,
+    Trivector, Turn, Upright,
 };
 
 /// The planes `x = 0` and `y = 0`: they read a point's place.
