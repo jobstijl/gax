@@ -9,12 +9,14 @@
 //! numbers, symbols), nest, need no tape, and win on fields of a few sites. A sum of local
 //! terms is cheapest by [`gradient_of_sum`](super::gradient_of_sum) and
 //! [`hessian_of_sum`](super::hessian_of_sum). The function is written once, generic over
-//! [`Real`](crate::Real), and runs under each.
+//! [`Real`](crate::Real), and runs under each. An energy whose inner unknowns a direct solve
+//! has settled has its Hessian from that solve's factorization, by
+//! [`hessian_at_equilibrium`] (ADR-079).
 
 extern crate std;
 
-use super::{Field, SparseMap};
-use crate::coef::Coef;
+use super::{Field, SparseLu, SparseMap, dot};
+use crate::coef::{Coef, Real};
 use crate::jet::{Dual, IntoScalar, Jet, variables};
 use crate::kind::{Extensor, Kind, Retype};
 use crate::tape::{Recorded, Session, TapeFull, Var, field_inputs, form, unwrap};
@@ -435,4 +437,156 @@ where
         Field::new(grad),
         SparseMap::from_triples(triples, (n, n)),
     )
+}
+
+/// The Hessian of an energy whose inner unknowns have settled, from the one factorization
+/// that settled them (ADR-079).
+///
+/// An energy `F(x, p)` of the field `x` and of inner unknowns `p` (induced dipoles, a
+/// pressure, the free nodes of a mesh) that sit where `∂F/∂p = 0` is a function of `x`
+/// alone, `E(x) = F(x, p(x))`. Its gradient is `∂F/∂x` with `p` held, and its Hessian is
+///
+/// ```text
+/// E″ = ∂²F/∂x² − Jᵀ R⁻¹ J,    R = ∂²F/∂p²,    J = ∂(∂F/∂p)/∂x,
+/// ```
+///
+/// the curvature with `p` held, less the softening as `p` readjusts. The arguments are these
+/// parts: `held`, the Hessian of `F` in `x` with `p` held (by
+/// [`hessian_of_sum`](super::hessian_of_sum) for a sum of local terms, or [`hessian`]);
+/// `response`, the factorization of `R` (the one that solved for `p`: nothing is factored
+/// here); and `residual`, the function `x ↦ ∂F/∂p` with `p` held, a field over the
+/// response's sites. For an energy quadratic in `p`, `F = ½ p·R(x) p − p·e(x) + G(x)`, the
+/// residual is `R(x) p − e(x)`: the response's map applied to the settled `p`.
+///
+/// `residual` is evaluated once per site of `x`, on [`Jet`]s along that site's coefficients,
+/// which gives `J` a block of columns at a time; each column is solved by `response`
+/// (`x.len() · A::N` substitutions), and the blocks of `Jᵀ R⁻¹ J` are the columns' pairings
+/// with the solved ones. Against [`hessian`] of `E` through the solve, which sweeps the tape
+/// once per coefficient of `x`, this is 8 times faster on a lattice of 19 dipoles
+/// (docs/performance.md, "Derivatives through a direct solve").
+///
+/// The residual pairs with the inner unknowns coefficient by coefficient: its coefficient
+/// `k` at a site is the derivative of `F` along coefficient `k` of `p` there, as the forms
+/// of [`gradient`] have it, and `response` maps `p`'s coefficients to these. The response is
+/// then symmetric; the upper triangle of the result is computed and the lower one is its
+/// mirror, so the softening is symmetric to the last bit. The result holds the cells of
+/// `held` and, after them, the softening's, which meet at every pair of sites the settled
+/// unknowns connect: all of them, in general.
+///
+/// ```
+/// use gax::field::{hessian_at_equilibrium, Field, SparseMap};
+/// use gax::jet::Jet;
+/// use gax::pga3d::Scalar;
+/// use gax::Real;
+///
+/// // F(x, p) = ½ (1 + x²) p² − p at one site: p settles at 1 / (1 + x²), and the energy
+/// // there is E(x) = −½ / (1 + x²), with E″ = (1 − 3 x²) / (1 + x²)³.
+/// fn stiffness<T: Real>(x: &Field<Scalar<(), T>>) -> SparseMap<Scalar<(Scalar,), T>> {
+///     let one = Scalar::new(T::one());
+///     SparseMap::from_diagonal(&x.map(|x| (one + x * x) * Scalar::slot()))
+/// }
+/// let x = Field::from_fn(1, |_| Scalar::<(), f64>::new(1.0));
+/// let lu = stiffness(&x).factor().expect("regular");
+/// let p = lu.solve(&Field::from_fn(1, |_| Scalar::new(1.0)));
+/// assert_eq!(p.site(0).s(), 0.5);
+/// // With p held, ∂²F/∂x² = p².
+/// let held = SparseMap::from_triples([(0, 0, Scalar::from_coeffs([[[0.25]]]))], (1, 1));
+/// let curvature = hessian_at_equilibrium(
+///     &held,
+///     &lu,
+///     |x| stiffness(x).of(&p.map(|p| p.map_coefs(Jet::constant))),
+///     &x,
+/// );
+/// let total = curvature.couplings().fold(0.0, |sum, (_, _, cell)| sum + cell.c[0][0][0]);
+/// assert_eq!(total, (1.0 - 3.0) / 8.0);
+/// ```
+///
+/// # Panics
+/// If `held` is not over the sites of `x`, or the residual is not over the response's sites.
+#[allow(clippy::type_complexity)]
+#[track_caller]
+pub fn hessian_at_equilibrium<X, K, B, R>(
+    held: &SparseMap<ScalarOf<X, (X::Kind, X::Kind)>>,
+    response: &SparseLu<K, X::Coef, B>,
+    mut residual: impl FnMut(&Field<Retype<X, (), J1<X>>>) -> Field<R>,
+    x: &Field<X>,
+) -> SparseMap<ScalarOf<X, (X::Kind, X::Kind)>>
+where
+    X: Extensor<Slots = (), Coef: Real>,
+    K: Kind,
+    B: Kind,
+    R: Extensor<Kind = B, Slots = (), Coef = J1<X>>,
+{
+    type S<X> = <<X as Extensor>::Kind as Kind>::Scalar;
+    let (n, size) = (x.len(), <X::Kind as Kind>::N);
+    assert!(
+        held.shape() == (n, n),
+        "a Hessian over {:?} sites for a field over {n} sites",
+        held.shape()
+    );
+    // `changes[j * size + b]` is the residual's derivative along coefficient `b` of site `j`,
+    // flattened: a column of `J`.
+    let constants: Field<Retype<X, (), J1<X>>> = x.map(|v| v.map_coefs(Jet::constant));
+    let mut seeded = constants.clone();
+    let mut changes: Vec<Vec<X::Coef>> = Vec::with_capacity(n * size);
+    for j in 0..n {
+        seeded.sites_mut()[j] = variables(x.site(j));
+        let image = residual(&seeded);
+        seeded.sites_mut()[j] = constants.site(j);
+        assert!(
+            image.len() == response.sites(),
+            "a residual over {} sites for a response factored over {} sites",
+            image.len(),
+            response.sites()
+        );
+        for b in 0..size {
+            let column = image
+                .sites()
+                .iter()
+                .flat_map(|r| r.coeffs().as_ref().iter().map(move |d| d.du.as_ref()[b]));
+            changes.push(column.collect());
+        }
+    }
+    let solved: Vec<Vec<X::Coef>> = changes.iter().map(|c| response.solve_flat(c)).collect();
+    let zero = X::Coef::zero();
+    let mut triples: Vec<_> = held.couplings().collect();
+    for j in 0..n {
+        for i in 0..=j {
+            // `h[a][b] = −J[·, (i, a)] · R⁻¹ J[·, (j, b)]`; the diagonal block's lower half is
+            // its upper half's.
+            let entry = |a: usize, b: usize| -dot(&changes[i * size + a], &solved[j * size + b]);
+            let h = <X::Kind as Kind>::arr_from_fn(|a| {
+                <X::Kind as Kind>::arr_from_fn(|b| {
+                    if i == j && a > b {
+                        entry(b, a)
+                    } else {
+                        entry(a, b)
+                    }
+                })
+            });
+            let nonzero = h
+                .as_ref()
+                .iter()
+                .any(|row| row.as_ref().iter().any(|&v| v != zero));
+            if !nonzero {
+                continue;
+            }
+            triples.push((
+                i,
+                j,
+                Extensor::from_coeffs(<S<X> as Kind>::arr_from_fn(|_| h)),
+            ));
+            if i != j {
+                let t = <X::Kind as Kind>::arr_from_fn(|b| {
+                    <X::Kind as Kind>::arr_from_fn(|a| h.as_ref()[a].as_ref()[b])
+                });
+                triples.push((
+                    j,
+                    i,
+                    Extensor::from_coeffs(<S<X> as Kind>::arr_from_fn(|_| t)),
+                ));
+            }
+        }
+    }
+    SparseMap::from_triples(triples, (n, n))
 }

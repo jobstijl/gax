@@ -76,6 +76,20 @@
 //! [`DEFAULT_CAPACITY`] at first); a function that records more makes [`try_gradient`]
 //! return [`TapeFull`] and [`gradient`] panic with the capacity named, and uses no more
 //! memory than that. The allocation is kept between calls ([`release`] frees it).
+//!
+//! **Direct solves.** A direct solve is one call on the tape, not its elimination (ADR-079):
+//! a map's `solve` and `try_solve`, [`SparseMap::solve_direct`](crate::field::SparseMap::solve_direct),
+//! and the `solve` of a factorization kept from
+//! [`SparseMap::factor`](crate::field::SparseMap::factor) or from a block map's. The
+//! factorization runs on the numbers alone, and each solution is recorded as a function of
+//! its right-hand side and of the map's entries: for the solution's adjoint `w`, one
+//! substitution through the transposed factors, `λ = A⁻ᵀ w`, which is the right-hand side's
+//! adjoint, and `−λᵢ xⱼ` on the entry at row `i` and column `j`, one pass over the map's
+//! cells. The value has the bits it has without the rule, and the derivative is the
+//! elimination's own within the solver's rounding (docs/numerics.md, "Reverse mode"). The
+//! factors are kept beside the entries and count in the capacity. The Hessian of an energy
+//! whose inner unknowns such a solve has settled is
+//! [`field::hessian_at_equilibrium`](crate::field::hessian_at_equilibrium).
 
 extern crate std;
 
@@ -117,12 +131,12 @@ std::thread_local! {
     static RULES: Cell<bool> = const { Cell::new(true) };
 }
 
-/// The storage behind [`Recorded`]. The module is private, so no other crate can name the
-/// trait that reaches a thread's tape: its entries are written through a raw pointer.
 /// A rule's pullback as an entry keeps it: `pull(shared, own, the outputs' adjoints, the
 /// inputs' adjoints to fill)` ([`Rule::pull`] at the tape's numbers).
 type Pull<V> = fn(Kept<'_, V>, Kept<'_, V>, &[V], &mut [V]);
 
+/// The storage behind [`Recorded`]. The module is private, so no other crate can name the
+/// trait that reaches a thread's tape: its entries are written through a raw pointer.
 mod slot {
     use super::{Coef, DEFAULT_CAPACITY, Kept, RULE, Vec};
 
@@ -1361,6 +1375,8 @@ where
 /// the gradient, the gradient with every derivative on the tape replaced by its absolute
 /// value (the sum over all chains of operations of the products of their derivatives'
 /// sizes), and the number of operations on the longest chain. The tests' check of the bound.
+/// A direct solve's call (ADR-079) enters the sizes by its pullback as it is, with its signs,
+/// and the chains as one operation: the bound is then that of the operations around it.
 #[doc(hidden)]
 #[allow(clippy::type_complexity)]
 #[track_caller]

@@ -29,7 +29,9 @@
 //!   [`hessian_forward`] on jets, for a few sites or another coefficient type); for a sum of
 //!   local terms (springs, triangles), [`gradient_of_sum`], [`hessian_of_sum`] and
 //!   [`jacobian_of_terms`] differentiate each term over its own sites and assemble, at a cost
-//!   that does not grow with the field.
+//!   that does not grow with the field. A direct solve inside the function is one call on the
+//!   tape, with its implicit rule, and [`hessian_at_equilibrium`] is the Hessian of an energy
+//!   whose inner unknowns such a solve has settled, from its factorization (ADR-079).
 //!
 //! ```
 //! use gax::field::{Field, SparseMap};
@@ -63,7 +65,9 @@ pub use assemble::{
     hessian_of_sum_by_columns, jacobian_of_terms,
 };
 pub use block::{BlockLu, BlockMap};
-pub use derivative::{gradient, gradient_forward, hessian, hessian_forward, hvp, try_gradient};
+pub use derivative::{
+    gradient, gradient_forward, hessian, hessian_at_equilibrium, hessian_forward, hvp, try_gradient,
+};
 pub use direct::{Singular, SparseLu};
 #[cfg(feature = "batch")]
 pub use packed::PackedSparseMap;
