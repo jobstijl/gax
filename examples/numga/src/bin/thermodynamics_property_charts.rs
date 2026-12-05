@@ -507,27 +507,35 @@ mod tests {
 
     /// The coil and the reheater close their water and energy balances; the coil removes 40 to
     /// 50 kJ and 9 to 11 g of water per kg of dry air, the supply is at 50 to 60% relative
-    /// humidity; and the directions keep their held readings.
+    /// humidity; and the directions keep their held readings. On numga's 5 steps (its test
+    /// since `6e6dbaa4`) and on the 32 of its test before; the water balance and the three
+    /// direction facts at its 1e-12 (1e-11 and 1e-10 before), and no state of the path past
+    /// saturation. The ranges are numga's of `35797de` (it asks `supply < 0.7` now), the port's
+    /// own.
     #[test]
     fn coil_and_reheater_close_mass_and_energy_balances() {
-        let run = conditioning(32);
-        let [initial, cooled] = run.states;
-        let end = run.path[run.path.len() - 1];
-        let water = |x: State| humidity().of(x).s();
-        assert!((water(initial) - water(end) - run.condensate).abs() < 1e-11);
-        let condensate_heat = run.condensate * LIQUID_HEAT * temperature().of(cooled).s();
-        let balance =
-            enthalpy(initial) - enthalpy(end) - run.cooling - condensate_heat + run.reheating;
-        assert!(balance.abs() < 1e-10, "{balance}");
-        assert!(40.0 < run.cooling && run.cooling < 50.0, "{}", run.cooling);
-        assert!(0.009 < run.condensate && run.condensate < 0.011);
-        assert!(0.5 < run.supply && run.supply < 0.6);
-        for direction in run.directions {
-            assert!((temperature().of(direction).s() - 1.0).abs() < 1e-10);
+        for steps in [5, 32] {
+            let run = conditioning(steps);
+            let [initial, cooled] = run.states;
+            let end = run.path[run.path.len() - 1];
+            let water = |x: State| humidity().of(x).s();
+            assert!((water(initial) - water(end) - run.condensate).abs() < 1e-12);
+            let condensate_heat = run.condensate * LIQUID_HEAT * temperature().of(cooled).s();
+            let balance =
+                enthalpy(initial) - enthalpy(end) - run.cooling - condensate_heat + run.reheating;
+            assert!(balance.abs() < 1e-10, "{balance}");
+            let saturated = |x: &State| relative_humidity(*x, PRESSURE) <= 1.0 + 1e-10;
+            assert!(run.path.iter().all(saturated));
+            assert!(40.0 < run.cooling && run.cooling < 50.0, "{}", run.cooling);
+            assert!(0.009 < run.condensate && run.condensate < 0.011);
+            assert!(0.5 < run.supply && run.supply < 0.6);
+            for direction in run.directions {
+                assert!((temperature().of(direction).s() - 1.0).abs() < 1e-12);
+            }
+            assert!(humidity().of(run.directions[0]).s().abs() < 1e-12);
+            let (_, constraint) = gax::jet::gradient(relative_humidity_of, cooled);
+            assert!(constraint.of(run.directions[1]).s().abs() < 1e-12);
         }
-        assert!(humidity().of(run.directions[0]).s().abs() < 1e-10);
-        let (_, constraint) = gax::jet::gradient(relative_humidity_of, cooled);
-        assert!(constraint.of(run.directions[1]).s().abs() < 1e-10);
     }
 
     #[test]
