@@ -488,6 +488,21 @@ mod tests {
         }
     }
 
+    /// numga's check in its `main()` since `6e6dbaa4`: the scenario's frames end near the
+    /// common temperature, the total energy over the total capacity, `4/3`.
+    #[test]
+    fn the_scenario_ends_near_the_common_temperature() {
+        let common =
+            (CAPACITY_A * INITIAL[0] + CAPACITY_B * INITIAL[1]) / (CAPACITY_A + CAPACITY_B);
+        assert!((common - 4.0 / 3.0).abs() < 1e-12);
+        let (last, _, _) = exchange(super::FRAMES, super::RELAXATION_TIMES)[super::FRAMES - 1];
+        assert!(
+            temperatures_of(last)
+                .iter()
+                .all(|t| (t - common).abs() < 1e-2)
+        );
+    }
+
     #[test]
     fn a_frame_draws() {
         gax_numga_examples::app::assert_draws_with(super::draw, &super::scene(), 1.0);
