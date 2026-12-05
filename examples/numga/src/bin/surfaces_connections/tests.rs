@@ -145,9 +145,11 @@ fn designed_fields_are_parallel_and_their_indices_add_up() {
             .iter()
             .all(|r| (r - spread).abs() <= 1e-9 * spread)
     );
-    // Turned about every normal, a parallel field stays parallel: unit and tangent.
+    // Turned about every normal, a parallel field stays parallel: unit and tangent (the
+    // tangency is numga's test since `6e6dbaa4`, at 1e-9).
     let field = turned(&sphere, &sphere_designs[0].0.field, 1.0);
     assert!(field.iter().all(|p| (p.norm() - 1.0).abs() < 1e-12));
+    assert!(tangent(&sphere, &field) < 1e-12);
     let _ = torus;
 }
 
@@ -177,11 +179,24 @@ fn check_stripes(s: &Surface, patterns: &[[Stripes; 2]]) {
     }
 }
 
+/// How far a field leaves the surface: the largest join of a site with its vertex's normal.
+fn tangent(s: &Surface, field: &Field<Point>) -> f64 {
+    let leaving = field.zip_with(&s.normals, |p, n| p & n);
+    leaving.iter().map(|x| x.s().abs()).fold(0.0, larger)
+}
+
 /// Carried across every edge, each of the tail's lines lands along or against one of the head's,
 /// and some edges trade or reverse them: around a singularity the cross turns by a quarter or a
-/// half.
+/// half. The cross's lines and its stripe fields are tangent (numga's test since `6e6dbaa4`,
+/// 1e-9: the lines hold it to rounding, the stripe fields as far as the eigensolver's penalty
+/// on their normal parts).
 fn check_crosses(s: &Surface, scenes: &[(Vec<f64>, Cross)]) {
     for (angles, cross) in scenes {
+        for a in 0..2 {
+            let (lines, stripes) = (tangent(s, &cross.lines[a]), tangent(s, &cross.stripes[a]));
+            assert!(lines < 1e-12, "{lines:e}");
+            assert!(stripes < 1e-9, "{stripes:e}");
+        }
         let forward = adjusted_transport(&s.mesh, &s.normals, angles);
         let mut traded = false;
         for (k, [tail, head]) in crate::simplicial::edges(&s.mesh).into_iter().enumerate() {
