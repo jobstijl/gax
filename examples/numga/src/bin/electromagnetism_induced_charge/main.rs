@@ -26,8 +26,6 @@ mod sheet;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
-
 use charge::{State, relaxation_states};
 use gax_numga_examples::points::box_map;
 use gax_numga_examples::signal::frame;
@@ -36,7 +34,7 @@ use gax_numga_examples::{
     palette, plot, run_with,
 };
 use scenes::*;
-use sheet::{Point, place};
+use sheet::place;
 
 /// One loop: numga's 100 frames of 40 ms.
 const SECONDS: f32 = 4.0;
@@ -78,26 +76,25 @@ pub fn shown(n_across: usize, n_frames: usize) -> Shown {
     // long as the force is strong against the applied field (and never longer than the block).
     let corners = scene.topology.incidence(2, 0);
     let spacing = 2.0 * HALF_WIDTH / (n_across - 1) as f64;
-    let mut taken = BTreeSet::new();
-    let sampled: Vec<(usize, Point)> = (0..scene.topology.len(2))
-        .filter_map(|f| {
+    let centres: Vec<[f64; 2]> = (0..scene.topology.len(2))
+        .map(|f| {
             let [a, b, c] = [0, 1, 2].map(|k| scene.vertices.site(corners.site(f, k)));
-            let centre = (a + b + c) * (1.0 / 3.0);
-            let cell = place(centre).map(|along| ((along + HALF_WIDTH) / spacing) as usize);
-            let middle = cell.iter().all(|i| i % STREAK_STRIDE == STREAK_STRIDE / 2);
-            (middle && taken.insert(cell)).then_some((f, centre))
+            place((a + b + c) * (1.0 / 3.0))
         })
         .collect();
+    let cells = centres
+        .iter()
+        .map(|centre| centre.map(|along| ((along + HALF_WIDTH) / spacing) as usize));
+    let sampled = plot::one_per_block(cells, STREAK_STRIDE);
     let reach = 0.45 * STREAK_STRIDE as f64 * spacing;
     let applied = FIELD_STRENGTH / HALF_WIDTH;
+    let on_sheet = |[x, y]: [f64; 2]| [x as f32, y as f32];
     let streaks = |state: &State| -> Vec<[Point2; 2]> {
-        let streak = |&(f, centre): &(usize, Point)| {
-            let force = state.force.site(f);
-            let half = force * (reach / (applied + force.antinorm()));
-            [centre - half, centre + half].map(|end| {
-                let [x, y] = place(end);
-                Point2::xy(x as f32, y as f32)
-            })
+        let streak = |&f: &usize| {
+            let [x, y] = on_sheet(centres[f]);
+            let [along, up] = on_sheet(place(state.force.site(f)));
+            let force = Point2::direction(along, up);
+            plot::streak(Point2::xy(x, y), force, reach as f32, applied as f32)
         };
         sampled.iter().map(streak).collect()
     };

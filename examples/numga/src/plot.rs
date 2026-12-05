@@ -530,6 +530,30 @@ pub fn arrow(c: &mut Canvas, a: Point2, b: Point2, width: f32, head: f32, l: Lig
     c.fill(&[pb, base + across, base - across], l, 1.0);
 }
 
+/// A streak along a flow, in data coordinates: the segment through `centre` along `flow` that
+/// reaches `reach · |flow| / (scale + |flow|)` each way. It grows with the flow while the flow
+/// is weak against `scale` and never passes `reach`; a texture of them, one per block of a grid
+/// ([`one_per_block`]), shows where a field points and where it is strong (numga's
+/// `render.flow`).
+pub fn streak(centre: impl Pos2, flow: impl Dir2, reach: f32, scale: f32) -> [Point2; 2] {
+    let flow = flow.dir2();
+    let half = flow.gp(reach / (scale + flow.ideal_norm()));
+    let centre = centre.point2();
+    [centre - half, centre + half]
+}
+
+/// One sample for each block of `stride` by `stride` cells of a grid: of `cells`, each
+/// sample's column and row, the indices of the first that lies in the middle cell of its
+/// block. Where the streaks of a texture go.
+pub fn one_per_block(cells: impl IntoIterator<Item = [usize; 2]>, stride: usize) -> Vec<usize> {
+    let mut taken = std::collections::BTreeSet::new();
+    let samples = cells.into_iter().enumerate();
+    samples
+        .filter(|(_, cell)| cell.iter().all(|i| i % stride == stride / 2) && taken.insert(*cell))
+        .map(|(sample, _)| sample)
+        .collect()
+}
+
 /// The 2σ ellipse of a planar Gaussian about `centre`, from its variances and principal axes
 /// (unit directions, as `eigh` gives them), as `n + 1` points around it: the unit directions
 /// round the circle, stretched by `2√variance` along each axis (a sum of dyads).
@@ -552,4 +576,32 @@ pub fn ellipse(
             centre + stretch.of(d)
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{one_per_block, streak};
+    use crate::points::Point2;
+
+    #[test]
+    fn a_streak_grows_with_the_flow_and_stops_at_its_reach() {
+        let centre = Point2::xy(1.0, 2.0);
+        // A flow of the scale's size reaches half the reach each way, along itself.
+        let [from, to] = streak(centre, Point2::direction(0.0, 3.0), 0.8, 3.0);
+        assert!((to - Point2::xy(1.0, 2.4)).ideal_norm() < 1e-6);
+        assert!((from - Point2::xy(1.0, 1.6)).ideal_norm() < 1e-6);
+        // A strong flow reaches almost the whole of it, no flow nothing.
+        let [from, to] = streak(centre, Point2::direction(-3e4, 0.0), 0.8, 3.0);
+        assert!(((from - to).ideal_norm() - 1.6).abs() < 1e-3);
+        let [from, to] = streak(centre, Point2::direction(0.0, 0.0), 0.8, 3.0);
+        assert_eq!((from, to), (centre, centre));
+    }
+
+    #[test]
+    fn one_sample_is_taken_in_the_middle_of_each_block() {
+        // Two samples in every cell of a 6 by 3 grid, in blocks of 3: the first of each
+        // block's middle cell.
+        let cells = (0..36).map(|i| [(i / 2) % 6, (i / 2) / 6]);
+        assert_eq!(one_per_block(cells, 3), [14, 20]);
+    }
 }
