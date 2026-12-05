@@ -8,6 +8,13 @@
 //! distances to those circles is constant. The level sets of `P ∨ C(P)` are Poinsot's polhodes.
 //! The animation turns the three views about the sphere while a point runs along the oval with
 //! its two geodesics to the foci and its tangent great circle.
+//!
+//! The oval is solved from the polarity, as numga `6e6dbaa4` does (`conic_locus`): along each
+//! meridian from the pole of the negative eigenvalue the form `P ∨ C(P)` is a quadratic in the
+//! slope toward the equator, and the oval's point is its root. Up to `35797de` the unit (and
+//! this port) wrote the oval by the coordinates of an ellipse in its parameter: the same curve,
+//! its 200 samples at other places. The foci stay the points of the major meridian at the
+//! height that spherical Pythagoras gives, where numga turns the pole by the arc cosine.
 
 use gax::vga3d::{Bivector, Vector, intrinsic};
 use gax_colour::Light;
@@ -20,7 +27,6 @@ use gax_numga_examples::{
 mod conic {
     use super::*;
     use gax_numga_examples::measure;
-    use gax_numga_examples::signal::phasor;
 
     /// A point of the sphere: the pole of a plane, on `e23`, `e31`, `e12`, the poles of the
     /// planes x, y and z. It is the dual of the vector of its coordinates, which `undual`
@@ -61,30 +67,33 @@ mod conic {
         turn >> Vector::new(0.0, 0.0, 1.0).dual()
     }
 
-    /// The semi-axes of the cone's ellipse: the cone of a diagonal polarity with eigenvalues
-    /// `l1 > l2 > 0 > l3` meets the sphere above the ellipse `x²/x0² + y²/y0² = 1` of the
-    /// xy-plane. In the plane `y = 0` the cone `l1 x² + l3 z² = 0` meets the circle
-    /// `x² + z² = 1` where `(l1 - l3) x² + l3 = 0`, and `x0` is half the distance between that
-    /// quadratic's roots ([`measure::roots`]); likewise `y0` in the plane `x = 0`.
-    fn semi_axes([l1, l2, l3]: [f64; 3]) -> (f64, f64) {
-        let half = |l: f64| measure::roots(l - l3, 0.0, l3).expect("l > 0 > l3").1;
-        (half(l1), half(l2))
+    /// The pole the oval lies about, of the plane z, whose eigenvalue is the negative one; and
+    /// the point of the equator at an azimuth from the pole of x toward that of y.
+    pub fn pole() -> P {
+        planes()[2].dual()
+    }
+    pub fn equator(azimuth: f64) -> P {
+        Bivector::new(0.0, 0.0, -azimuth / 2.0).exp() >> planes()[0].dual()
     }
 
-    /// The point of the upper hemisphere over `(x, y)` of the equator's disk
-    /// ([`measure::lift`]).
-    pub fn lift(x: f64, y: f64) -> P {
-        measure::lift(x, y)
-            .expect("inside the equator's disk")
-            .dual()
+    /// Where the meridian from the pole toward the point `toward` of the equator crosses the
+    /// cone `P ∨ C(P) = 0` of a polarity, as a unit point: along `pole + toward * slope` the
+    /// form is a quadratic in the slope, and the crossing on `toward`'s side is its greater
+    /// root ([`measure::roots`]). (In principal axes the cross term vanishes, and the slope is
+    /// numga's `sqrt(-C(pole, pole) / C(toward, toward))`.)
+    pub fn crossing(c: Polarity, toward: P) -> P {
+        let pole = pole();
+        let form = |a: P, b: P| (a & c.of(b)).s();
+        let (middle, half) =
+            measure::roots(form(toward, toward), form(toward, pole), form(pole, pole))
+                .expect("the meridian crosses the cone");
+        (pole + toward * (middle + half)).normalized()
     }
 
-    /// The quadratic cone `P ∨ C(P) = 0` of a diagonal polarity, as the point at `radius` and
-    /// parameter `t`: over the ellipse's point, the turned direction stretched by the semi-axes.
-    pub fn cone(eigenvalues: [f64; 3], radius: f64, t: f64) -> P {
-        let (x0, y0) = semi_axes(eigenvalues);
-        let d = phasor(t);
-        lift(x0 * d.e20(), y0 * d.e01()).gp(radius)
+    /// The quadratic cone `P ∨ C(P) = 0` of a polarity, as the point at `radius` along the
+    /// line through the oval's point at `azimuth`.
+    pub fn cone(c: Polarity, radius: f64, azimuth: f64) -> P {
+        crossing(c, equator(azimuth)).gp(radius)
     }
 
     /// The turn from unit point `start` to unit point `end`, as the logarithm of the rotor
@@ -116,7 +125,7 @@ mod conic {
 
     /// The conic in the world: its forms, its points, its foci and its tangent great circles.
     pub struct Conic {
-        pub eigenvalues: [f64; 3],
+        pub principal: Polarity,
         pub rotor: R,
         pub c: Polarity,
         pub q: DualPolarity,
@@ -127,42 +136,37 @@ mod conic {
     }
 
     /// In principal axes both the polarity `C` and the dual polarity `Q` are diagonal, and one
-    /// rotor moves either by the same sandwich. Points along the oval at `n` parameters, its
-    /// foci on the major axis, and its semi-major arc.
+    /// rotor moves either by the same sandwich. Points along the oval at `n` azimuths (the last
+    /// closing the loop on the first), its foci on the major axis, and its semi-major arc.
     pub fn spherical_conic(n: usize) -> Conic {
         let eigenvalues = [1.0, 0.4, -0.8];
         let rotor = Bivector::new(0.15, 0.0, 0.25).exp();
-        let c = rotor >> polarity(eigenvalues).of(rotor << P::slot());
-        let q = rotor >> polarity(eigenvalues).solve(rotor << Vector::slot());
-        // The semi-axes as arcs, the semi-minor along x and the semi-major along y, and the focal
-        // arc along the major axis.
-        let (x0, y0) = semi_axes(eigenvalues);
-        let pole = Vector::new(0.0, 0.0, 1.0);
-        let (minor, major) = (lift(x0, 0.0).undual(), lift(0.0, y0).undual());
-        let theta_a = pole.angle_between(major);
+        let principal = polarity(eigenvalues);
+        let c = rotor >> principal.of(rotor << P::slot());
+        let q = rotor >> principal.solve(rotor << Vector::slot());
+        // The oval's vertices toward the poles of x and y, the minor and the major; the
+        // semi-major arc is the major one's angle from the pole.
+        let [x, y, z] = planes();
+        let [minor, major] = [x, y].map(|axis| crossing(principal, axis.dual()).undual());
+        let theta_a = z.angle_between(major);
         // Spherical Pythagoras: the focal arc's cosine is the ratio of the semi-axes' cosines,
-        // their heights over the equator. The foci are the points of the meridian plane x = 0
-        // at that height.
-        let height = major.e3() / minor.e3();
-        // There the meridian meets the sphere where `y² + height² - 1 = 0`, at the two roots,
-        // the one toward +y first.
-        let (_, y) = measure::roots(1.0, 0.0, height * height - 1.0).expect("a real height");
-        let foci = [y, -y].map(|y| Vector::new(0.0, y, height));
+        // their heights over the equator. The foci are the points of the major meridian at that
+        // height: there the meridian meets the sphere where `reach² + height² - 1 = 0`, at the
+        // two roots, the one toward +y first.
+        let height = (z | major).s() / (z | minor).s();
+        let (_, reach) = measure::roots(1.0, 0.0, height * height - 1.0).expect("a real height");
+        let foci = [reach, -reach].map(|reach| z.gp(height) + y.gp(reach));
         let curve: Vec<P> = (0..n)
             .map(|k| {
-                rotor
-                    >> cone(
-                        eigenvalues,
-                        1.0,
-                        core::f64::consts::TAU * k as f64 / (n - 1) as f64,
-                    )
+                let azimuth = core::f64::consts::TAU * k as f64 / (n - 1) as f64;
+                rotor >> cone(principal, 1.0, azimuth)
             })
             .collect();
         let foci = foci.map(|f| rotor >> f.dual());
         // The polar plane of a point of the oval is its tangent great circle.
         let tangents = curve.iter().map(|p| c.of(*p).normalized()).collect();
         Conic {
-            eigenvalues,
+            principal,
             rotor,
             c,
             q,
@@ -293,12 +297,12 @@ fn draw_planes(s: &mut Scene3, conic: &Conic, oval: &[gax::pga3d::Point], k: usi
 /// its range `lo..hi`.
 fn draw_cone(s: &mut Scene3, conic: &Conic, oval: &[gax::pga3d::Point], (lo, hi): (f64, f64)) {
     s.sphere_wire(ORIGIN3, 1.0, 16, palette::GRID.faded(0.25));
-    let ev = conic.eigenvalues;
+    let principal = conic.principal;
     let rotor = conic.rotor;
     s.surface(
         |u, v| {
             let r = 0.1 + 1.15 * f64::from(u);
-            drawn(rotor >> cone(ev, r, f64::from(v) * std::f64::consts::TAU))
+            drawn(rotor >> cone(principal, r, f64::from(v) * std::f64::consts::TAU))
         },
         12,
         40,
@@ -381,6 +385,7 @@ mod tests {
     use super::conic::*;
     use gax::ApproxEq;
     use gax::vga3d::Vector;
+    use gax_numga_examples::fixture::Fixture;
 
     /// A point of the sphere is the dual of the vector of its coordinates.
     #[test]
@@ -435,6 +440,41 @@ mod tests {
                 theta.cos(),
             );
             assert!(sphere(phi, theta).undual().max_abs_diff(&want) < 1e-14);
+        }
+    }
+
+    /// The oval against numga's: its points at six of the 200 azimuths (the marked one, the
+    /// 25th, among them), the foci, the semi-major arc and the dual focal product.
+    #[test]
+    fn the_oval_is_numgas() {
+        let fixture = Fixture::parse(include_str!("../../fixtures/numga_spherical_quadrics.txt"));
+        let conic = spherical_conic(200);
+        let near = |p: P, [x, y, z]: [f64; 3]| p.undual().max_abs_diff(&Vector::new(x, y, z));
+        let indices = fixture.numbers("indices");
+        assert_eq!(indices.len(), 6);
+        for (k, want) in indices.iter().zip(fixture.rows::<3>("oval")) {
+            // numga's exponential is good to a few 1e-12.
+            assert!(near(conic.curve[*k as usize], want) < 1e-11);
+        }
+        for (focus, want) in conic.foci.iter().zip(fixture.rows::<3>("foci")) {
+            assert!(near(*focus, want) < 1e-11);
+        }
+        assert!((conic.theta_a - fixture.numbers("semi_major")[0]).abs() < 1e-14);
+        let product = conic.dual_product(conic.tangents[25]);
+        assert!((product - fixture.numbers("dual_product")[0]).abs() < 1e-14);
+    }
+
+    /// Off principal axes the meridian's quadratic has its cross term, and the crossing still
+    /// lies on the cone: the conic's own polarity, turned, about the pole of z.
+    #[test]
+    fn a_meridian_crosses_a_turned_cone_on_the_cone() {
+        let conic = spherical_conic(2);
+        for k in 0..12 {
+            let p = crossing(conic.c, equator(core::f64::consts::TAU * k as f64 / 12.0));
+            assert!((p & conic.c.of(p)).s().abs() < 1e-14);
+            assert!((-(p | p).s() - 1.0).abs() < 1e-14);
+            // On the side of the pole of z.
+            assert!((planes()[2] & p).s() > 0.0);
         }
     }
 
