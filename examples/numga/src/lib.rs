@@ -19,6 +19,7 @@ pub mod canvas;
 pub mod colormap;
 pub mod contour;
 pub mod disc;
+pub mod fixture;
 pub mod font;
 pub mod measure;
 pub mod mesh;
