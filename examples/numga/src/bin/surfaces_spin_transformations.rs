@@ -584,9 +584,10 @@ mod tests {
         assert!((spot.vertices.site(0) - first).norm() < 1e-8);
     }
 
-    /// numga's `rounding` checks, and its numbers (numga 35797de): the surface rounds, the
-    /// spread of the vertices' distances from its centre falling tenfold, and the angles hold
-    /// up to the mesh's resolution, in the median.
+    /// numga's `rounding` checks, and its numbers (the same at numga `35797de` and, run again,
+    /// at `6e6dbaa4`, to twelve digits): the surface rounds, the spread of the vertices'
+    /// distances from its centre falling tenfold, and the angles hold up to the mesh's
+    /// resolution, in the median and in the mean.
     #[test]
     fn conformal_flow_rounds_spot_and_keeps_her_angles() {
         let frames = rounding();
@@ -594,6 +595,14 @@ mod tests {
         let (first, last) = (&frames[0], &frames[STEPS]);
         assert!(roundness(last) < 0.1 * roundness(first));
         assert!(median(&cosine_changes(first, last)) < 0.05);
+        // numga's reading since `6e6dbaa4`: the mean, which the few corners that change much
+        // weigh on; its number there.
+        let mean_change = mean(&cosine_changes(first, last));
+        assert!(mean_change < 0.05);
+        assert!(
+            (mean_change - 0.041073441006685994).abs() < 1e-6,
+            "{mean_change}"
+        );
         let numga = [
             (0, 0.30956476854501674, 0.0),
             (1, 0.2980536140694614, 0.001056595659591833),
@@ -625,9 +634,16 @@ mod tests {
                 gallery.energies
             );
             // Every Dirac sphere keeps the angles, up to the mesh's resolution away from where
-            // its field vanishes.
+            // its field vanishes: more than 65 % of the corners within 0.1 (numga's reading
+            // since `6e6dbaa4`; before, more than half of them, the median).
             for sphere in &gallery.spheres {
-                assert!(median(&cosine_changes(&mesh, sphere)) < 0.1);
+                let changes = cosine_changes(&mesh, sphere);
+                let within = changes.iter().filter(|c| **c < 0.1).count();
+                assert!(
+                    within as f64 > 0.65 * changes.len() as f64,
+                    "{within} of {}",
+                    changes.len()
+                );
             }
         }
     }
