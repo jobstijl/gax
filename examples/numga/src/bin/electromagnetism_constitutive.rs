@@ -36,8 +36,7 @@ mod constitutive {
     // numga's API in full: the tests use parts the animation does not.
     #![cfg_attr(not(test), allow(dead_code))]
 
-    use gax::Orientation;
-    use gax::sta::{Bivector, Odd, Vector, intrinsic, oriented};
+    use gax::sta::{Bivector, Odd, Vector, intrinsic};
     use gax_numga_examples::parallel::par_map;
     use gax_numga_examples::signal::linspace;
 
@@ -196,16 +195,13 @@ mod constitutive {
         speeds[k]
     }
 
-    /// The spatial part of a vector as the rest observer `t` reads it, a vector of space (for
-    /// drawing, of either orientation).
-    pub fn spatial<O: Orientation>(v: oriented::Vector<(), f64, O>) -> Space {
-        Space::new(v.e1(), v.e2(), v.e3())
-    }
-
     /// The electric and magnetic vectors a rest observer reads off a field: `F · t` and
     /// `-F* · t`, so that `E x B` points along the wave's travel.
     pub fn arrows(f: Bivector) -> (Space, Space) {
-        (spatial(f | t()), spatial(-f.hodge() | t()))
+        (
+            (f | t()).spatial_vector(),
+            (-f.hodge() | t()).spatial_vector().with_orientation(),
+        )
     }
 
     // --- scenes -------------------------------------------------------------------------

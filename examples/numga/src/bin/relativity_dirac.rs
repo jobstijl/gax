@@ -172,18 +172,13 @@ mod dirac {
             .collect()
     }
 
-    /// A displacement in the observer's space as a direction of its points.
-    pub fn along(d: Space) -> Place {
-        Place::direction(d.e1(), d.e2(), d.e3())
-    }
-
     /// The points a velocity carries a point through, from the origin, one step at a time:
     /// each step the relative vector of the velocity times the step.
     pub fn path(velocities: &[Bivector], dt: f64) -> Vec<Place> {
         let mut at = Place::origin();
         let mut out = vec![at];
         for v in &velocities[..velocities.len() - 1] {
-            at += along(relative(*v * dt));
+            at += Place::along(relative(*v * dt));
             out.push(at);
         }
         out
@@ -274,11 +269,10 @@ fn scene() -> Scene {
     let n = 21;
     let shell = mass_shell(2.0, n);
     // Each momentum (in the xy plane, from the origin) raised by its `k`-th energy along z.
-    let origin = Place::origin();
     let sheet = |k: usize| -> Vec<Place> {
         shell
             .iter()
-            .map(|(p, e, _)| origin + along(spatial(*p) + Space::new(0.0, 0.0, e[k])))
+            .map(|(p, e, _)| Place::from_vector(spatial(*p) + Space::new(0.0, 0.0, e[k])))
             .collect()
     };
     let (_, spinors, paths) = trembling(momentum(0.0, 0.0, 0.3), DURATION, SAMPLES);

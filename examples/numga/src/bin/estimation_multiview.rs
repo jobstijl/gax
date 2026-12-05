@@ -829,9 +829,8 @@ fn covariances(c: &mut Canvas, ax: &Axes, motors: &[plane::M], information: &[pl
             .zip(values)
             .filter(|(l, _)| l.norm() > 0.5)
             .map(|(l, v)| {
-                let n = l.normalized();
                 (
-                    Point::direction(n.e1(), n.e2()),
+                    l.normalized().normal(),
                     (v.max(1e-8).sqrt() * 0.02).min(1.0),
                 )
             })

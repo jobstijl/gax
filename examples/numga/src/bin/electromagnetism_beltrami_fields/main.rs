@@ -23,12 +23,11 @@ mod scenes;
 mod tests;
 
 use beltrami::*;
-use gax::vga3d::Vector;
 use gax_numga_examples::scene3::{Scene3, panel3};
 use gax_numga_examples::signal::frame;
 use gax_numga_examples::{
     Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN3, Point2, Point3, Rect, backdrop,
-    caption, label_under, palette, run_with,
+    caption, label_under, palette, reach3, run_with,
 };
 use lines::{Samples, space};
 use scenes::*;
@@ -55,17 +54,12 @@ struct Shown {
     modes: [Lines; 2],
 }
 
-/// A direction of space as drawn.
-fn drawn(v: Vector) -> Point3 {
-    Point3::xyz(v.e1() as f32, v.e2() as f32, v.e3() as f32)
-}
-
 /// The field lines of a magnetic field, as drawn.
 fn traced(o: &Operators, magnetic: &gax::field::Field<Magnetic>) -> Lines {
     Samples::new(&o.centres, &o.volumes, magnetic)
         .lines()
         .into_iter()
-        .map(|(line, shell)| (line.into_iter().map(drawn).collect(), shell))
+        .map(|(line, shell)| (line.into_iter().map(reach3).collect(), shell))
         .collect()
 }
 
@@ -91,7 +85,7 @@ fn shown() -> Shown {
         .into_iter()
         .map(|f| {
             let corners = o.mesh.simplex(2, f);
-            [0, 1, 2].map(|k| drawn(space(o.vertices.site(corners[k]))))
+            [0, 1, 2].map(|k| reach3(space(o.vertices.site(corners[k]))))
         })
         .collect();
     Shown {

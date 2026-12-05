@@ -21,6 +21,10 @@ impl Mesh<Vector3> {
     /// The Delaunay triangulation of vertices in the xy plane, its faces counter-clockwise.
     #[must_use]
     pub fn triangulate(vertices: Field<Vector3>) -> Self {
+        // FINDING: gax has no part of a `vga3d` vector in the plane `z = 0` (the left inverse
+        // of the inclusion of `vga2d`, as `spatial_vector` is of `vga3d` in `sta`), which
+        // `Point::from_vector` would then place: the coordinates are read by name, here and in
+        // `mechanics_crystal_waves` (`face`), `math_hopf` (`azimuth`) and `geometry_sundial`.
         let points: Vec<delaunay::Point> = vertices
             .iter()
             .map(|v| delaunay::Point::xy(v.e1(), v.e2()))

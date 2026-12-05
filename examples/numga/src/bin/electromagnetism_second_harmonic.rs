@@ -246,8 +246,7 @@ mod shg {
 
     /// An electric plane's direction in space, `t · b`, as a vector of space.
     pub fn direction(b: Bivector) -> gax::vga3d::Vector {
-        let v = t() | b;
-        gax::vga3d::Vector::new(v.e1(), v.e2(), v.e3())
+        (t() | b).spatial_vector()
     }
 }
 

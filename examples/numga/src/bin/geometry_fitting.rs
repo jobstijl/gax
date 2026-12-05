@@ -139,7 +139,7 @@ mod fitting {
                     spread * rng.normal(),
                     spread * rng.normal(),
                 );
-                foot & Point::direction(d.e1(), d.e2(), d.e3())
+                foot & Point::along(d)
             })
             .collect()
     }
@@ -421,8 +421,7 @@ mod tests {
         let scatter: vga3d::Scalar<(vga3d::Vector, vga3d::Vector)> = points
             .iter()
             .map(|p| {
-                let d = p.unitized() - centre;
-                let d = vga3d::Vector::new(d.e032(), d.e013(), d.e021());
+                let d = (p.unitized() - centre).ideal_vector();
                 (d | v) * (d | v)
             })
             .sum();

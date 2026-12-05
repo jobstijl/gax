@@ -47,7 +47,7 @@ mod motors {
 
     /// The turn by an angle about an axis through the origin along a direction.
     pub fn turn(axis: Vector3, angle: f64) -> Motor64 {
-        Motor::rotation_about(Point::direction(axis.e1(), axis.e2(), axis.e3()), angle).into_inner()
+        Motor::rotation_about(Point::along(axis), angle).into_inner()
     }
 
     /// The frame on a ribbon down the `z` axis: slid along it and out across it along `x`, then

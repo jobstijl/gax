@@ -193,8 +193,7 @@ const SECONDS: f32 = 12.0;
 
 /// Where a point of the sphere is drawn: the origin plus the vector whose dual it is.
 fn drawn(p: P) -> gax::pga3d::Point {
-    let v = p.undual();
-    gax::pga3d::Point::origin() + gax::pga3d::Point::direction(v.e1(), v.e2(), v.e3())
+    gax::pga3d::Point::from_vector(p.undual())
 }
 
 /// The oval's gold.

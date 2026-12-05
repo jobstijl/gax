@@ -262,7 +262,7 @@ fn sheet_light(sheet: usize) -> Light {
 
 /// A spatial vector as a point of space, as drawn.
 fn spatial(v: Vector) -> gax::pga3d::Point {
-    gax::pga3d::Point::xyz(v.e1(), v.e2(), v.e3())
+    gax::pga3d::Point::from_vector(v.spatial_vector())
 }
 
 /// The sheets on a sphere of directions, in space: translucent and lit, with a wireframe.

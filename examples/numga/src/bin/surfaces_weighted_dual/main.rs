@@ -36,8 +36,8 @@ use gax_numga_examples::mesh::{Mesh, Vector3};
 use gax_numga_examples::plot::panel_row;
 use gax_numga_examples::scene3::panel3;
 use gax_numga_examples::{Anim, Canvas, Light, Marker, Point3, Rect, Scene3, backdrop, caption};
-use gax_numga_examples::{colormap, palette, run_with};
-use surfaces_hull::{beside, camera, drawn, facing, ghost, near_side};
+use gax_numga_examples::{colormap, palette, reach3, run_with};
+use surfaces_hull::{beside, camera, facing, ghost, near_side};
 
 mod scenes {
     use super::dual::{fold_map, inside_map, weighted};
@@ -198,23 +198,23 @@ fn space(c: &mut Canvas, rect: Rect, mesh: &Mesh, points: &Field<Vector3>) {
         for &[a, b, d] in &mesh.faces {
             let [a, b, d] = [a, b, d].map(|v| points.site(v));
             if ((b - a) ^ (d - a) ^ toward).e123() > 0.0 {
-                s.tri(drawn(a), drawn(b), drawn(d), primal(), FACE_OPACITY);
-                s.polyline(&[a, b, d, a].map(drawn), EDGE_WIDTH, primal());
+                s.tri(reach3(a), reach3(b), reach3(d), primal(), FACE_OPACITY);
+                s.polyline(&[a, b, d, a].map(reach3), EDGE_WIDTH, primal());
             }
         }
         for (&[a, b], [f, g]) in mesh.edges.iter().zip(beside(mesh)) {
             if in_front(points.site(a)) || in_front(points.site(b)) {
-                let [from, to] = [f, g].map(|f| drawn(poles.site(f)));
+                let [from, to] = [f, g].map(|f| reach3(poles.site(f)));
                 s.seg(from, to, DUAL_WIDTH, dual_light());
             }
         }
         for point in points.iter().filter(|&p| in_front(p)) {
             let (distance, ray) = (point.norm(), point.normalized());
-            let ends = [1.0 - RAY_SPAN, 1.0 + RAY_SPAN].map(|r| drawn(ray * r));
+            let ends = [1.0 - RAY_SPAN, 1.0 + RAY_SPAN].map(|r| reach3(ray * r));
             s.seg(ends[0], ends[1], RAY_WIDTH, palette::INK.faded(0.4));
             let shade = 0.5 + 0.5 * ((distance - 1.0) / DISTANCE_RANGE).clamp(-1.0, 1.0);
             let light = colormap::coolwarm(shade as f32);
-            s.dot(drawn(point), Marker::Dot, POINT_SIZE, light);
+            s.dot(reach3(point), Marker::Dot, POINT_SIZE, light);
         }
     });
 }

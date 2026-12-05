@@ -504,11 +504,6 @@ fn orbit_colour(height: usize, heights: usize, azimuth: usize, azimuths: usize) 
     soft.faded(0.95 - 0.4 * height as f32 / (heights.max(2) - 1) as f32)
 }
 
-/// The point of space a projected vector reaches from the origin.
-fn at(v: four::Space) -> gax::pga3d::Point {
-    gax::pga3d::Point::origin() + gax::pga3d::Point::direction(v.e1(), v.e2(), v.e3())
-}
-
 /// The checks of the four-dimensional scenes, live: the isoclinic split of a random rotor, the
 /// combined rotation as the two flows, and the linking of two orbits of each flow.
 struct Checks {
@@ -637,7 +632,9 @@ fn draw(c: &mut Canvas, data: &Data, t: f32) {
             for (o, orbit) in family.iter().enumerate() {
                 let (height, azimuth) = if knots { (o, 0) } else { flows.index[o] };
                 let colour = orbit_colour(height, 3, azimuth, 12);
-                let pts: Vec<_> = orbit.iter().map(|v| at(*v)).collect();
+                let pts: Vec<_> = (orbit.iter().copied())
+                    .map(gax::pga3d::Point::from_vector)
+                    .collect();
                 let width = if knots { 1.2 } else { 0.6 };
                 scene.polyline(&pts, width, colour.faded(0.8));
                 // The points carried along: one per orbit, six riding along each knot.

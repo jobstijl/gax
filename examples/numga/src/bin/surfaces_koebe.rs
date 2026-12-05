@@ -45,10 +45,12 @@ use gax_numga_examples::mesh::{Mesh, Vector3};
 use gax_numga_examples::plot::panel_row;
 use gax_numga_examples::scene3::panel3;
 use gax_numga_examples::signal::phasor;
-use gax_numga_examples::{Anim, Canvas, Light, Marker, Point3, Rect, Scene3, backdrop, caption};
+use gax_numga_examples::{
+    Anim, Canvas, Light, Marker, Point3, Rect, Scene3, backdrop, caption, reach3,
+};
 use gax_numga_examples::{palette, run_with};
 use koebe::{Circle, apexes, face_circles, spatial, touching};
-use surfaces_hull::{beside, camera, drawn, facing, ghost, near_side};
+use surfaces_hull::{beside, camera, facing, ghost, near_side};
 
 mod koebe {
     use super::sphere::{Rotor, Scalar, Vector, intrinsic, oriented};
@@ -317,13 +319,13 @@ fn polyhedra(c: &mut Canvas, rect: Rect, s: &Shown, circles: &Field<Circle>) {
     let corners = apexes(circles);
     let duals = apexes(&face_circles(circles, &s.mesh.faces));
     let (corners, duals) = (corners.map(spatial), duals.map(spatial));
-    let at = |points: &Field<Vector3>, v: usize| drawn(points.site(v));
+    let at = |points: &Field<Vector3>, v: usize| reach3(points.site(v));
     panel3(c, rect, cam, |scene: &mut Scene3| {
         for (e, &[a, b]) in s.mesh.edges.iter().enumerate().filter(|(e, _)| near[*e]) {
             scene.seg(at(&corners, a), at(&corners, b), EDGE_WIDTH, primal());
             let [f, g] = s.dual_edges[e];
             scene.seg(at(&duals, f), at(&duals, g), DUAL_WIDTH, dual());
-            let touching_point = drawn(spatial(touch.site(e)));
+            let touching_point = reach3(spatial(touch.site(e)));
             scene.dot(touching_point, Marker::Dot, TOUCH_SIZE, palette::INK);
         }
     });

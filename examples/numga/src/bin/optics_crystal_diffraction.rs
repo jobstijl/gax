@@ -22,7 +22,7 @@
 use gax::vga3d::Vector;
 use gax_numga_examples::{
     Align, Anim, Axes, Canvas, Light, Marker, ORIGIN2, Point2, Rect, backdrop, caption, colormap,
-    palette, run, signal::haversine,
+    from_above, palette, reach3, run, signal::haversine,
 };
 
 mod crystal {
@@ -174,7 +174,7 @@ fn share(t: f32) -> f64 {
 
 /// A vector of the layer's plane as a drawing point.
 fn in_layer(v: Vector) -> Point2 {
-    Point2::xy(v.e1() as f32, v.e2() as f32)
+    from_above(reach3(v))
 }
 
 /// An intensity on the logarithmic colour scale, from the floor to one.

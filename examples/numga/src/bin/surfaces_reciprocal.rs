@@ -23,7 +23,7 @@ use gax_numga_examples::mesh::{Mesh, Scalar3, Vector3};
 use gax_numga_examples::scene3::panel3;
 use gax_numga_examples::{
     Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN2, Point2, Point3, Rect, Scene3,
-    backdrop, caption, label_under, palette, run_with,
+    backdrop, caption, from_above, label_under, palette, reach3, run_with,
 };
 
 mod reciprocal {
@@ -218,7 +218,7 @@ fn stress_light(stress: f64) -> Light {
 
 /// A point of the plane, as drawn.
 fn planar(v: Vector3) -> Point2 {
-    Point2::xy(v.e1() as f32, v.e2() as f32)
+    from_above(reach3(v))
 }
 
 /// A vertex lifted to its height, as drawn.

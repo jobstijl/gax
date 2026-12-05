@@ -144,14 +144,12 @@ impl<T: Precision, O: gax::Orientation> Dir3 for pga3d::oriented::Direction<(), 
 }
 impl<T: Precision, O: gax::Orientation> Dir2 for vga2d::oriented::Vector<(), T, O> {
     fn dir2(self) -> Point2 {
-        let [x, y] = self.c.map(T::to_f32);
-        Point2::direction(x, y)
+        Point2::along(self.map_coefs(T::to_f32).with_orientation())
     }
 }
 impl<T: Precision, O: gax::Orientation> Dir3 for vga3d::oriented::Vector<(), T, O> {
     fn dir3(self) -> Point3 {
-        let [x, y, z] = self.c.map(T::to_f32);
-        Point3::direction(x, y, z)
+        Point3::along(self.map_coefs(T::to_f32).with_orientation())
     }
 }
 
@@ -169,8 +167,7 @@ pub fn reach3(d: impl Dir3) -> Point3 {
 /// The direction from the origin of the plane to a drawn point, as the examples compute in: a
 /// VGA vector in `f64`. The inverse of [`reach2`].
 pub fn vector2(p: Point2) -> vga2d::Vector {
-    let [x, y] = p.to_euclidean();
-    vga2d::Vector::new(f64::from(x), f64::from(y))
+    p.to_vector().map_coefs(f64::from)
 }
 
 /// The direction from the origin of space to the point of the ground plane `z = 0` under a

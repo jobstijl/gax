@@ -41,8 +41,8 @@ use gax_numga_examples::shared::simplicial;
 use gax_numga_examples::shared::surfaces_plane;
 use gax_numga_examples::signal::wave;
 use gax_numga_examples::{
-    Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN3, Point2, Point3, Rect, backdrop,
-    caption, label_under, palette, run_with,
+    Anim, Axes, Camera, Canvas, Dir2, Lens, Light, Marker, ORIGIN3, Point2, Point3, Rect, backdrop,
+    caption, label_under, palette, reach3, run_with,
 };
 use scenes::*;
 use simplicial::faces;
@@ -319,7 +319,7 @@ fn draw_hats(c: &mut Canvas, h: &Hats) {
         ax.scatter(c, &points[k..=k], Marker::Dot, 9.0, palette::ORANGE);
         // The gradient through the centroid, where the hat rises.
         let g = h.gradients[k] * (0.24 / longest);
-        let reach = Point2::direction(g.e1() as f32, g.e2() as f32);
+        let reach = g.dir2();
         ax.arrow(
             c,
             centroid - reach,
@@ -347,7 +347,7 @@ fn draw_hats(c: &mut Canvas, h: &Hats) {
     for (f, g) in h.star_gradients.iter().enumerate() {
         if g.norm() > 1e-8 {
             let g = g * (0.16 / longest);
-            let reach = Point2::direction(g.e1() as f32, g.e2() as f32);
+            let reach = g.dir2();
             let centre = h.star.centroid(f);
             ax.arrow(c, centre - reach, centre + reach, 1.6, 7.0, palette::ORANGE);
         }
@@ -531,10 +531,7 @@ fn draw_tet(c: &mut Canvas, t: &Tet, phase: f32) {
 /// towards the first edge.
 fn ring(t: &Tet, radius: f64) -> Vec<Point3> {
     use gax::vga3d::Vector;
-    let v = |q: Point3| {
-        let [x, y, z] = q.to_euclidean().map(f64::from);
-        Vector::new(x, y, z)
-    };
+    let v = |q: Point3| -> Vector { q.to_vector().map_coefs(f64::from) };
     let [a, b] = t.across.map(|k| v(t.corners[k]));
     let [e, f] = t.edge.map(|k| v(t.corners[k]));
     let middle = (a + b) * 0.5;
@@ -548,7 +545,7 @@ fn ring(t: &Tet, radius: f64) -> Vec<Point3> {
             let angle = core::f64::consts::TAU * k as f64 / (RING_SAMPLES - 1) as f64;
             let turn = (plane * (-angle / 2.0)).exp();
             let q = middle * 0.62 + (turn >> radial) * radius;
-            Point3::xyz(q.e1() as f32, q.e2() as f32, q.e3() as f32)
+            reach3(q)
         })
         .collect()
 }

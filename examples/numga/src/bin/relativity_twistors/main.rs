@@ -45,7 +45,7 @@ mod twistors;
 
 use gax_numga_examples::{
     Align, Anim, Camera, Canvas, Lens, Light, Marker, ORIGIN3, Point2, Point3, Rect, backdrop,
-    caption, colormap, palette, run_with, scene3::panel3,
+    caption, colormap, palette, reach3, run_with, scene3::panel3,
 };
 use scenes::{
     FIBRE_SAMPLES, Incidence, PER_CIRCLE, POLARS, electric_turn, fibres, incidence, turned,
@@ -96,7 +96,7 @@ fn shown(p: Spatial) -> Point3 {
     if v.norm() > LIMIT {
         Point3::xyz(f32::NAN, f32::NAN, f32::NAN)
     } else {
-        Point3::xyz(v.e1() as f32, v.e2() as f32, v.e3() as f32)
+        reach3(v)
     }
 }
 

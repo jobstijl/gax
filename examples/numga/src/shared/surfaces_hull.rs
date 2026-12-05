@@ -11,7 +11,7 @@
 use crate::measure::{GOLDEN, lift};
 use crate::mesh::{Mesh, Vector3, direction};
 use crate::rng::{Draw, rng};
-use crate::{Camera, Canvas, ORIGIN3, Point3, Rect, palette};
+use crate::{Camera, Canvas, ORIGIN3, Point3, Rect, palette, reach3};
 use gax::field::Field;
 use std::collections::BTreeSet;
 
@@ -129,20 +129,14 @@ pub fn camera(rect: Rect) -> Camera {
 
 /// The direction towards the viewer.
 pub fn facing(cam: &Camera) -> Vector3 {
-    let [x, y, z] = cam.eye().to_euclidean().map(f64::from);
-    Vector3::new(x, y, z).normalized()
-}
-
-/// A point of space, as drawn.
-pub fn drawn(v: Vector3) -> Point3 {
-    Point3::xyz(v.e1() as f32, v.e2() as f32, v.e3() as f32)
+    cam.eye().to_vector().map_coefs(f64::from).normalized()
 }
 
 /// A point of the unit sphere as drawn on a stroke, or a break in the stroke where the point
 /// faces away from the viewer, behind the sphere.
 pub fn near_side(p: Vector3, toward: Vector3) -> Point3 {
     if (p | toward).s() > 0.0 {
-        drawn(p)
+        reach3(p)
     } else {
         Point3::xyz(f32::NAN, 0.0, 0.0)
     }

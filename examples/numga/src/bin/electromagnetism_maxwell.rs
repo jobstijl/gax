@@ -26,7 +26,7 @@ mod maxwell {
     // numga's API in full: the tests use parts the animation does not.
     #![cfg_attr(not(test), allow(dead_code))]
 
-    use gax::sta::{Bivector, Even, Scalar, Vector, oriented};
+    use gax::sta::{Bivector, Even, Scalar, Vector};
     use gax_numga_examples::rng::{Draw, Rng};
 
     /// A vector of the rest observer's space, for drawing.
@@ -52,12 +52,6 @@ mod maxwell {
     }
     pub fn z() -> Vector {
         Vector::new(0.0, 0.0, 1.0, 0.0)
-    }
-
-    /// The spatial part of a vector as the rest observer `t` reads it, a vector of space (for
-    /// drawing, of either orientation).
-    pub fn spatial<O: gax::Orientation>(v: oriented::Vector<(), f64, O>) -> Space {
-        Space::new(v.e1(), v.e2(), v.e3())
     }
 
     /// A field from the blade coefficients `tx, ty, tz, yz, zx, xy` of numga's STA when this
@@ -105,7 +99,7 @@ mod maxwell {
 
     /// The Poynting vector: the spatial part of the flux the rest observer sees.
     pub fn poynting(t_map: StressEnergy) -> Space {
-        spatial(t_map.of(t()))
+        t_map.of(t()).spatial_vector()
     }
 
     /// The real spectrum of a stress-energy map, ascending. numga calls a general eigensolver
@@ -196,7 +190,10 @@ mod maxwell {
     /// takes `e23` to `e14`, and the magnetic planes enter the field as `F = E − I B`, so the
     /// reading carries a minus that `t+x-y-z-` did not).
     pub fn electric_magnetic(f: Bivector) -> (Space, Space) {
-        (spatial(t() | f), -spatial(t() | f.dual()))
+        (
+            (t() | f).spatial_vector(),
+            -(t() | f.dual()).spatial_vector().with_orientation(),
+        )
     }
 }
 
@@ -398,7 +395,7 @@ fn draw_cloud(c: &mut Canvas, rect: Rect, cloud: &Cloud, phase: f64, spin: f32) 
     // Five hundred dots add their light: each faint, so that the cloud glows rather than burns.
     let dot = palette::SKY.faded(0.2);
     for d in dirs.iter().step_by(4) {
-        sc.dot(reach3(spatial(*d) * speed), Marker::Dot, 3.0, dot);
+        sc.dot(reach3(d.spatial_vector() * speed), Marker::Dot, 3.0, dot);
     }
     sc.draw(c);
     c.unclip();
