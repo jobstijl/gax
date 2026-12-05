@@ -70,13 +70,13 @@ mod resonance {
     }
 
     /// The state with Bloch vector `r`.
-    pub fn state(r: Vector) -> St {
+    pub fn spin_state(r: Vector) -> St {
         (one() + r.cast::<Paravector>()) * 0.5
     }
 
     /// All spins along the field.
     pub fn equilibrium() -> St {
-        state(z())
+        spin_state(z())
     }
 
     /// The Bloch vector of a state: twice its vector part.
@@ -87,7 +87,7 @@ mod resonance {
     /// `x` times the state of a spin against the field: turns that part of the state over onto the
     /// field.
     pub fn raise() -> Pr {
-        x() * state(-z())
+        x() * spin_state(-z())
     }
 
     /// The change of a state `rho` due to a relaxation `process`:
@@ -103,7 +103,7 @@ mod resonance {
     /// The rate of change of a state in the frame that turns with the drive: turning about the axis
     /// `drive x + detuning z` at its length, relaxing toward +z at `1 / t1`, and dephasing by the
     /// half turn in xy at `1 / t2 - 1 / (2 t1)`, so that the transverse part decays at `1 / t2`.
-    pub fn generator(detuning: f64, drive: f64, t1: f64, t2: f64) -> Rates {
+    pub fn rate_map(detuning: f64, drive: f64, t1: f64, t2: f64) -> Rates {
         let hamiltonian = (z() * detuning + x() * drive) * 0.5;
         let turning = (i() * hamiltonian.commutator(open())).cast::<Paravector>() * -2.0;
         // The half turn in the plane xy: z up to the pseudoscalar, which cancels from the sandwich.
@@ -116,14 +116,14 @@ mod resonance {
     /// The state that does not change. The generator keeps the scalar part, so it is singular;
     /// adding the scalar part as a dyad on one pins it: the sum sends a state to its scalar part
     /// plus its change, and solving that against one half gives the steady state.
-    pub fn steady(rates: Rates) -> St {
+    pub fn steady_state(rates: Rates) -> St {
         let scalar_part = Scalar::new(1.0).scalar_product(open()).cast::<Paravector>();
         (rates + scalar_part).solve(one() * 0.5)
     }
 
     /// What becomes of each state over `dt`: the exponential of the generator times dt to fourth
     /// order, its powers by composition.
-    pub fn evolution(rates: Rates, dt: f64) -> Evolution {
+    pub fn step_evolution(rates: Rates, dt: f64) -> Evolution {
         let small = rates * dt;
         let mut term = open();
         let mut total = term;
@@ -135,7 +135,7 @@ mod resonance {
     }
 
     /// The states before each of `steps` steps, and the state after the last.
-    pub fn evolve(each_step: Evolution, mut rho: St, steps: usize) -> (Vec<St>, St) {
+    pub fn trajectory(each_step: Evolution, mut rho: St, steps: usize) -> (Vec<St>, St) {
         let mut before = Vec::with_capacity(steps);
         for _ in 0..steps {
             before.push(rho);
@@ -146,29 +146,29 @@ mod resonance {
 
     /// A short strong pulse along x as a rotor: it turns the Bloch vector about x by the angle, in
     /// the sense of the drive, by its sandwich.
-    pub fn pulse(angle: f64) -> Unit<Rotor> {
+    pub fn drive_pulse(angle: f64) -> Unit<Rotor> {
         (i() * x() * (-angle / 2.0)).exp()
     }
 
     /// The pulse as a map on states. Its sandwich keeps a state a state; gax types a rotor's
     /// sandwich of a scalar plus a vector as a multivector, so the empty grades are dropped.
     pub fn pulsed(angle: f64) -> Evolution {
-        (pulse(angle) >> open()).cast::<Paravector>()
+        (drive_pulse(angle) >> open()).cast::<Paravector>()
     }
 
     /// The states through a spin echo: tipped onto -y, left for `before` steps, turned half a turn
     /// about x, and left for `after` steps.
-    pub fn echo(each_step: Evolution, rho: St, before: usize, after: usize) -> Vec<St> {
+    pub fn echo_trajectory(each_step: Evolution, rho: St, before: usize, after: usize) -> Vec<St> {
         let half_pi = core::f64::consts::FRAC_PI_2;
-        let (mut states, rho) = evolve(each_step, pulsed(half_pi).of(rho), before);
-        let (rest, _) = evolve(each_step, pulsed(2.0 * half_pi).of(rho), after);
+        let (mut states, rho) = trajectory(each_step, pulsed(half_pi).of(rho), before);
+        let (rest, _) = trajectory(each_step, pulsed(2.0 * half_pi).of(rho), after);
         states.extend(rest);
         states
     }
 
     /// The evolution over its own span, then over twice and four times that span, and so on: each
     /// composed with itself for the next.
-    pub fn doublings(span: Evolution, count: usize) -> Vec<Evolution> {
+    pub fn doubled_spans(span: Evolution, count: usize) -> Vec<Evolution> {
         std::iter::successors(Some(span), |s| Some(s.of(*s)))
             .take(count)
             .collect()
@@ -183,7 +183,7 @@ mod resonance {
 
     /// Spins switched on to a steady drive at the given detunings, from equilibrium: their states
     /// every few steps (`[time][detuning]`), the last state of each, and the steady states.
-    pub fn nutation(
+    pub fn nutation_run(
         detunings: &[f64],
         drive: f64,
         seconds: f64,
@@ -194,9 +194,9 @@ mod resonance {
         let runs: Vec<(Vec<St>, Vec<St>)> = detunings
             .iter()
             .map(|d| {
-                let rates = generator(*d, drive, T1, T2);
-                let (states, _) = evolve(evolution(rates, dt), equilibrium(), steps);
-                (states, vec![steady(rates)])
+                let rates = rate_map(*d, drive, T1, T2);
+                let (states, _) = trajectory(step_evolution(rates, dt), equilibrium(), steps);
+                (states, vec![steady_state(rates)])
             })
             .collect();
         let sampled = (0..steps)
@@ -209,13 +209,13 @@ mod resonance {
     }
 
     /// The steady states over a grid of detunings and drive strengths, `[detuning][drive]`.
-    pub fn lines(detunings: &[f64], drives: &[f64]) -> Vec<Vec<St>> {
+    pub fn spectral_lines(detunings: &[f64], drives: &[f64]) -> Vec<Vec<St>> {
         detunings
             .iter()
             .map(|d| {
                 drives
                     .iter()
-                    .map(|w| steady(generator(*d, *w, T1, T2)))
+                    .map(|w| steady_state(rate_map(*d, *w, T1, T2)))
                     .collect()
             })
             .collect()
@@ -239,8 +239,8 @@ mod resonance {
         let runs: Vec<Vec<St>> = detunings
             .iter()
             .map(|d| {
-                let step = evolution(generator(*d, 0.0, T1, T2), dt);
-                echo(step, equilibrium(), waits, total - waits)
+                let step = step_evolution(rate_map(*d, 0.0, T1, T2), dt);
+                echo_trajectory(step, equilibrium(), waits, total - waits)
             })
             .collect();
         let ensemble = (0..total)
@@ -254,7 +254,7 @@ mod resonance {
     /// open state, doubled for delays from dt to `2^(count - 1) dt`, composed with the pulses and
     /// averaged over the spins. The times after the first pulse, and the states the two sequences
     /// leave from equilibrium.
-    pub fn echo_decay(
+    pub fn echo_decay_curves(
         spins: usize,
         spread: f64,
         dt: f64,
@@ -267,7 +267,7 @@ mod resonance {
         let mut echo = vec![Evolution::zero(); count];
         let mut decay = vec![Evolution::zero(); count];
         for d in &detunings {
-            let waiting = doublings(evolution(generator(*d, 0.0, T1, T2), dt), count);
+            let waiting = doubled_spans(step_evolution(rate_map(*d, 0.0, T1, T2), dt), count);
             for (k, wait) in waiting.iter().enumerate() {
                 echo[k] += wait.of(turn.of(wait.of(tip)));
                 decay[k] += wait.of(wait.of(tip));
@@ -326,10 +326,10 @@ struct Data {
 fn data() -> Data {
     let (detunings, ensemble) = spin_echo(300, 2.0, DELAY, 8.0, ECHO_DT, ECHO_EVERY, 0);
     let signal = ensemble.iter().map(|e| signal(e)).collect();
-    let (nutation, _, settled) = nutation(&[0.0, 0.5, 1.0], 1.0, 40.0, 0.02, 5);
+    let (nutation, _, settled) = nutation_run(&[0.0, 0.5, 1.0], 1.0, 40.0, 0.02, 5);
     let line_detunings: Vec<f64> = (0..241).map(|k| -3.0 + 6.0 * k as f64 / 240.0).collect();
-    let lines = lines(&line_detunings, &DRIVES);
-    let (decay_times, echoed, faded) = echo_decay(300, 2.0, 0.01, 11, 0);
+    let lines = spectral_lines(&line_detunings, &DRIVES);
+    let (decay_times, echoed, faded) = echo_decay_curves(300, 2.0, 0.01, 11, 0);
     Data {
         detunings,
         ensemble,
@@ -572,11 +572,11 @@ mod tests {
     /// relaxation, with `w = (drive, 0, detuning)`, the transverse part decaying at `1 / T2` and
     /// the part along the field relaxing to one at `1 / T1`.
     #[test]
-    fn the_generator_is_the_bloch_equations() {
+    fn the_rate_map_is_the_bloch_equations() {
         let (detuning, drive, t1, t2) = (0.7, 1.3, 5.0, 2.0);
-        let rates = generator(detuning, drive, t1, t2);
+        let rates = rate_map(detuning, drive, t1, t2);
         let r = Vector::new(0.4, -0.2, 0.6);
-        let change = bloch(rates.of(state(r)));
+        let change = bloch(rates.of(spin_state(r)));
         let w = Vector::new(drive, 0.0, detuning);
         // The cross product `w × r`, the vector at right angles to the plane `w ^ r`.
         let cross = -(i() * (w ^ r));
@@ -610,7 +610,7 @@ mod tests {
             (vec![0.0, 0.5], 60.0, 0.05, 20),
             (vec![0.0, 0.5, 1.0], 40.0, 0.02, 5),
         ] {
-            let (sampled, last, settled) = nutation(&detunings, 1.0, seconds, dt, every);
+            let (sampled, last, settled) = nutation_run(&detunings, 1.0, seconds, dt, every);
             assert_eq!(sampled[0].len(), detunings.len());
             for (a, b) in last.iter().zip(&settled) {
                 assert!(near(*a, *b, 1e-2), "{a:?} vs {b:?}");
@@ -633,10 +633,10 @@ mod tests {
             ),
         ];
         for (detunings, drives) in cases {
-            let settled = lines(&detunings, &drives);
+            let settled = spectral_lines(&detunings, &drives);
             for (dd, row) in detunings.iter().zip(&settled) {
                 for (ww, rho) in drives.iter().zip(row) {
-                    let change = generator(*dd, *ww, T1, T2).of(*rho);
+                    let change = rate_map(*dd, *ww, T1, T2).of(*rho);
                     assert!(change.c.iter().all(|v| v.abs() < 1e-12));
                     let d = 1.0 + (dd * T2).powi(2) + ww * ww * T1 * T2;
                     let r = bloch(*rho);
@@ -666,7 +666,7 @@ mod tests {
     #[test]
     fn the_echo_as_composed_maps_loses_only_the_true_dephasing() {
         for (spins, count, seed) in [(40, 8, 1), (300, 11, 0)] {
-            let (times, echoed, faded) = echo_decay(spins, 2.0, 0.01, count, seed);
+            let (times, echoed, faded) = echo_decay_curves(spins, 2.0, 0.01, count, seed);
             for (t, rho) in times.iter().zip(&echoed) {
                 let want = (-t / T2).exp();
                 assert!((transverse(*rho) - want).abs() <= 1e-5 * want, "{t}");
