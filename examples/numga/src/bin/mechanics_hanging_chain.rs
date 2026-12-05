@@ -82,33 +82,6 @@ mod hanging_chain {
         LENGTH / LINKS as f64
     }
 
-    /// The incidence of the links on the beads: link `k` has bead `k` as its head (`+1`) and
-    /// bead `k - 1` as its tail (`-1`).
-    #[cfg(test)]
-    pub fn bead_ends() -> SparseMap<Scalar> {
-        let heads = (0..BEADS).map(|k| (k, k, 1.0));
-        let tails = (0..BEADS).map(|k| (k + 1, k, -1.0));
-        let (rows, (cols, cells)): (Vec<usize>, (Vec<usize>, Vec<_>)) = heads
-            .chain(tails)
-            .map(|(link, bead, sign)| (link, (bead, Scalar::new(sign))))
-            .unzip();
-        SparseMap::new(cells, rows, cols, (LINKS, BEADS))
-    }
-
-    /// The pins' share of the links: the left pin is the first link's tail, the right pin the
-    /// last link's head.
-    #[cfg(test)]
-    pub fn anchors() -> Field<Vector> {
-        let [left, right] = pins();
-        let pin_ends = SparseMap::new(
-            vec![Scalar::new(-1.0), Scalar::new(1.0)],
-            vec![0, LINKS - 1],
-            vec![0, 1],
-            (LINKS, 2),
-        );
-        &pin_ends * &Field::new(vec![left, right])
-    }
-
     /// A spring's stretch energy, between the two ends of its link.
     fn spring<T: Real>(tail: Vector<(), T>, head: Vector<(), T>) -> T {
         let stretch = (head - tail).norm() - T::from_f64(rest());
@@ -140,15 +113,25 @@ mod hanging_chain {
     }
 
     /// The springs' stretch energy less the work of the beads' weight, as one function of the
-    /// field, the links the field the incidence maps make of the beads and the pins: what
-    /// `gax::field::hessian_forward` differentiated before the energy was given to gax term by term
-    /// (the test `term_by_term_is_the_whole_energy` keeps the two equal).
+    /// field: what `gax::field::hessian_forward` differentiated before the energy was given to
+    /// gax term by term (the test `term_by_term_is_the_whole_energy` keeps the two equal). The
+    /// links are made as numga makes them (6e6dbaa4): the chain is a path of the beads between
+    /// the two pins (`Topology::chains`, numga's `Simplicial.chains`), its interior vertices
+    /// the beads and its exterior ones the pins, and the path's `d(0)` takes the vertices to
+    /// the links, each its head less its tail.
     #[cfg(test)]
     pub fn energy<T: Real>(beads: &Field<Vector<(), T>>) -> T {
         let c = T::from_f64;
         let lift = |v: Vector| v.map_coefs(c);
-        let ends = bead_ends().map_cells(|e| e.map_coefs(c));
-        let links = &(&ends * beads) + &anchors().map(lift);
+        let path = gax::mesh::Topology::chains(&[BEADS + 2]);
+        assert_eq!(path.len(1), LINKS);
+        let (inside, [first, last]) = (path.interior(0), pins().map(lift));
+        let vertices = Field::from_fn(BEADS + 2, |v| match inside.iter().position(|&i| i == v) {
+            Some(bead) => beads.site(bead),
+            None if v == 0 => first,
+            None => last,
+        });
+        let links = &path.d::<Scalar<(), T>>(0) * &vertices;
         let stretch = links.map(|l| Scalar::new(l.norm() - c(rest())));
         let springs = stretch.map(|s| s * s).sum().s() * c(STIFFNESS / (2.0 * rest()));
         let work = beads.map(|b| lift(weight()).scalar_product(b)).sum().s();
@@ -391,7 +374,7 @@ mod tests {
 
     /// The notebook's checks: at rest every bead's unbalanced force vanishes to round-off
     /// against its weight; once below a weight, each Newton step squares it, in units of the
-    /// weight; and the beads lie on the catenary of the rest length to within the stretch the
+    /// weight; the iteration has lowered the energy; and the beads lie on the catenary of the rest length to within the stretch the
     /// chain's weight gives springs this stiff.
     #[test]
     fn newton_converges_quadratically_onto_the_catenary() {
@@ -406,6 +389,8 @@ mod tests {
                 );
             }
         }
+        // The last iterate's energy is below the first's (numga 6e6dbaa4).
+        assert!(energy(&s.chains[STEPS]) < energy(&s.chains[0]));
         let scale = catenary_scale();
         let sag = LENGTH * BEADS as f64 * BEAD_MASS * GRAVITY / STIFFNESS;
         for bead in s.chains[STEPS].iter() {
