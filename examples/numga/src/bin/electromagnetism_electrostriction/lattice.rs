@@ -1,10 +1,10 @@
 //! The lattice of polarizable particles: its response, its energies, and their derivatives,
-//! through the dipoles' solve and by the chain rule.
+//! through the dipoles' solve and by the chain rule (the terms with the dipoles held by
+//! `gax::field::hessian_of_sum`, the dipoles' readjustment by hand).
 
 use super::pairs::between_others;
 use gax::Real;
-use gax::field::{Field, SparseLu, SparseMap};
-use gax::jet::hessian;
+use gax::field::{Field, SparseLu, SparseMap, hessian_of_sum};
 use gax::vga2d::{Scalar, Vector};
 use gax_numga_examples::signal::linspace;
 
@@ -47,6 +47,11 @@ pub fn pair_energy<T: Real>(r: Vt<T>, p: V, q: V) -> T {
 pub fn bond_energy<T: Real>(link: Vt<T>, rest: f64, stiffness: f64) -> T {
     let extension = link.norm() - T::from_f64(rest);
     T::from_f64(stiffness / 2.0) * extension * extension
+}
+
+/// A tether's energy at a particle's `offset` from its reference site.
+pub fn tether_energy<T: Real>(offset: Vt<T>, stiffness: f64) -> T {
+    T::from_f64(stiffness / 2.0) * offset.norm_squared()
 }
 
 /// An elastic lattice of polarizable particles.
@@ -127,8 +132,10 @@ impl Lattice {
         let tethers = positions
             .iter()
             .zip(self.rest.iter())
-            .fold(T::zero(), |e, (p, r)| e + (p - lift(r)).norm_squared());
-        bonds + T::from_f64(self.tether_stiffness / 2.0) * tethers
+            .fold(T::zero(), |e, (p, r)| {
+                e + tether_energy(p - lift(r), self.tether_stiffness)
+            });
+        bonds + tethers
     }
 
     /// The electrical energy at fixed applied field once the dipoles have equilibrated:
@@ -148,9 +155,10 @@ impl Lattice {
         self.elastic_energy(positions) + self.electrical_energy(positions, applied)
     }
 
-    /// The energy's derivatives at a shape, by the chain rule over its terms: those of the
-    /// elastic energy and of the dipoles' pairs with the dipoles held fixed, less the
-    /// softening as the dipoles readjust.
+    /// The energy's derivatives at a shape, by the chain rule: those of the energy with the
+    /// dipoles held fixed, which is a sum of terms of one site (a tether) and of two (a bond,
+    /// a pair of dipoles) that `gax::field::hessian_of_sum` differentiates term by term and
+    /// adds up; less the softening as the dipoles readjust.
     pub fn derivatives(&self, positions: &Field<V>, applied: V) -> Derivatives {
         let n = self.particles();
         let lu = self
@@ -158,38 +166,45 @@ impl Lattice {
             .factor()
             .expect("a stable response");
         let dipoles = lu.solve(&Field::from_fn(n, |_| applied));
-        let mut terms = Assembly::new(n);
-        self.elastic_terms(positions, &mut terms);
-        held_dipole_terms(positions, &dipoles, &mut terms);
-        self.readjustment_terms(positions, &dipoles, &lu, &mut terms);
-        terms.finish()
-    }
-
-    /// The derivatives of the bonds' stretching and the tethers' displacement energies.
-    fn elastic_terms(&self, positions: &Field<V>, terms: &mut Assembly) {
-        let links = self.links(positions);
-        for (([a, b], link), rest) in self.bonds.iter().zip(links.iter()).zip(self.lengths()) {
-            let (_, g, h) = hessian(|l| bond_energy(l, rest, self.stiffness), link);
-            terms.difference(*b, *a, g, h);
-        }
-        let tether =
-            Form2::from_coeffs([[[self.tether_stiffness, 0.0], [0.0, self.tether_stiffness]]]);
-        for i in 0..self.particles() {
-            let offset = (positions.site(i) - self.rest.site(i)) * self.tether_stiffness;
-            terms.site(i, Form::from_coeffs([offset.c]), tether);
+        let lengths = self.lengths();
+        let (_, pull, stretched) = hessian_of_sum(
+            &self.bonds,
+            |bond, [a, b]| bond_energy(b - a, lengths[bond], self.stiffness),
+            positions,
+        );
+        let sites: Vec<[usize; 1]> = (0..n).map(|i| [i]).collect();
+        let (_, hold, tethered) = hessian_of_sum(
+            &sites,
+            |i, [x]| tether_energy(x - lift(self.rest.site(i)), self.tether_stiffness),
+            positions,
+        );
+        let pairs: Vec<[usize; 2]> = (0..n)
+            .flat_map(|i| (i + 1..n).map(move |j| [i, j]))
+            .collect();
+        let (_, turn, coupled) = hessian_of_sum(
+            &pairs,
+            |pair, [a, b]| {
+                let [i, j] = pairs[pair];
+                pair_energy(a - b, dipoles.site(i), dipoles.site(j))
+            },
+            positions,
+        );
+        let softening = self.readjustment(positions, &dipoles, &lu);
+        Derivatives {
+            gradient: &(&pull + &hold) + &turn,
+            curvature: &(&(&stretched + &tethered) + &coupled) + &softening,
         }
     }
 
     /// The softening as the dipoles readjust, `-Jᵀ R⁻¹ J`: `J` the change of the response's
     /// image of the dipoles as each coordinate of each site moves, solved by the response's
     /// factorization `lu`.
-    fn readjustment_terms(
+    fn readjustment(
         &self,
         positions: &Field<V>,
         dipoles: &Field<V>,
         lu: &SparseLu<Vector, f64>,
-        terms: &mut Assembly,
-    ) {
+    ) -> SparseMap<Form2> {
         let changes: Vec<[Field<V>; 2]> = (0..self.particles())
             .map(|k| self.response_change(positions, dipoles, k))
             .collect();
@@ -197,13 +212,13 @@ impl Lattice {
             .iter()
             .map(|columns| columns.each_ref().map(|c| lu.solve(c)))
             .collect();
-        for (i, change) in changes.iter().enumerate() {
-            for (k, solution) in solved.iter().enumerate() {
-                let entry = |a: usize, c: usize| -change[a].dot(&solution[c]);
-                let rows = [0, 1].map(|a| [0, 1].map(|c| entry(a, c)));
-                terms.couple(i, k, Form2::from_coeffs([rows]));
-            }
-        }
+        let n = self.particles();
+        let between = |i: usize, k: usize| {
+            let entry = |a: usize, c: usize| -changes[i][a].dot(&solved[k][c]);
+            let rows = [0, 1].map(|a| [0, 1].map(|c| entry(a, c)));
+            (i, k, Form2::from_coeffs([rows]))
+        };
+        SparseMap::from_triples((0..n * n).map(|q| between(q / n, q % n)), (n, n))
     }
 
     /// How the response's image of the dipoles changes as site `k` moves along `x` and `y`:
@@ -289,72 +304,10 @@ impl Lattice {
     }
 }
 
-/// The derivatives of the dipoles' pair energies with the dipoles held fixed: each pair's
-/// energy depends on the difference of the two sites alone.
-fn held_dipole_terms(positions: &Field<V>, dipoles: &Field<V>, terms: &mut Assembly) {
-    let n = positions.len();
-    for i in 0..n {
-        for j in i + 1..n {
-            let (p, q) = (dipoles.site(i), dipoles.site(j));
-            let r = positions.site(i) - positions.site(j);
-            let (_, g, h) = hessian(|r| pair_energy(r, p, q), r);
-            terms.difference(i, j, g, h);
-        }
-    }
-}
-
 /// The vector a form on the plane's vectors measures with: the same coefficients, through the
 /// Euclidean metric.
 pub fn through_metric(form: Form) -> V {
     V::from_coeffs(form.c[0])
-}
-
-/// The derivatives of a sum of terms, added up: each term's gradient at its site, and its
-/// second derivative between two sites.
-struct Assembly {
-    gradient: Vec<Form>,
-    couplings: Vec<(usize, usize, Form2)>,
-}
-
-impl Assembly {
-    fn new(n: usize) -> Assembly {
-        Assembly {
-            gradient: vec![Form::zero(); n],
-            couplings: Vec::new(),
-        }
-    }
-
-    /// A term of one site.
-    fn site(&mut self, i: usize, gradient: Form, curvature: Form2) {
-        self.gradient[i] += gradient;
-        self.couple(i, i, curvature);
-    }
-
-    /// A term of the difference `x_i - x_j` of two sites: its derivatives carried to both.
-    fn difference(&mut self, i: usize, j: usize, gradient: Form, curvature: Form2) {
-        self.gradient[i] += gradient;
-        self.gradient[j] -= gradient;
-        self.couple(i, i, curvature);
-        self.couple(j, j, curvature);
-        self.couple(i, j, -curvature);
-        self.couple(j, i, -curvature);
-    }
-
-    /// A second derivative between two sites.
-    fn couple(&mut self, i: usize, j: usize, curvature: Form2) {
-        self.couplings.push((i, j, curvature));
-    }
-
-    fn finish(self) -> Derivatives {
-        let n = self.gradient.len();
-        let (rows, cols): (Vec<usize>, Vec<usize>) =
-            self.couplings.iter().map(|c| (c.0, c.1)).unzip();
-        let cells = self.couplings.into_iter().map(|c| c.2).collect();
-        Derivatives {
-            gradient: Field::new(self.gradient),
-            curvature: SparseMap::new(cells, rows, cols, (n, n)),
-        }
-    }
 }
 
 /// The root mean square distance along a direction, measured from the field's centre.

@@ -16,14 +16,17 @@
 //! sweep for every coordinate) do the same, and the tests use them, but they evaluate the
 //! energy, solve included, once for each of the 38 coordinates: about 22 ms a Newton step
 //! (80 ms on jets, `hessian_forward`), too slow to animate. The animation's Newton steps take
-//! the same derivatives by the chain rule instead, in about 0.6 ms. With the dipoles held fixed the
-//! energy is a sum of terms each of the difference of two sites (a bond, a pair of dipoles),
-//! whose derivatives `gax::jet::hessian` gives and the differences carry to the sites, as
-//! `docs/fields.md` describes. Letting the dipoles readjust
-//! keeps the first derivative (they are at their minimum) and softens the second by
-//! `Jᵀ R⁻¹ J`, `J` the change of the response's image of the dipoles with the shape (numga's
-//! test of the readjustment): one factorization of the response, and its solve for each
-//! coordinate of each site. The tests check the two Hessians agree.
+//! the same derivatives by the chain rule instead, in 0.67 ms of a step's 0.79 ms. With the
+//! dipoles held fixed the energy is a sum of local terms, of one site (a tether) and of two (a
+//! bond, a pair of dipoles): `gax::field::hessian_of_sum` differentiates each term over its own
+//! sites and adds them up, in three calls for the 42 bonds, the 19 tethers and the 171 pairs.
+//! (The port's own assembly, which took each two-site term's derivatives along the difference
+//! of its sites and carried them to both, did the same in 0.60 ms of 0.74 ms.) Letting the
+//! dipoles readjust keeps the first derivative (they are at their minimum) and softens the
+//! second by `Jᵀ R⁻¹ J`, `J` the change of the response's image of the dipoles with the shape
+//! (numga's test of the readjustment): one factorization of the response, and its solve for
+//! each coordinate of each site, by hand, which is most of the step's time. The tests check
+//! the two Hessians agree.
 //!
 //! The animation turns the applied field once at full strength, in numga's 126 frames: the
 //! dipoles and the deformed lattice over its reference, and the lattice's strain along and across
