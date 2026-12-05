@@ -151,7 +151,7 @@ fn check_topology<const N: usize>(name: &str, c: &Topology<N>) {
             let w = c.whitney(k + 1, &dx, t, &point);
             for (a, b) in d.coefficients().iter().zip(w.coefficients()) {
                 assert!(
-                    a.approx_eq(&b, 1e-12),
+                    a.approx_eq(b, 1e-12),
                     "{name}: d W ≠ W d, k = {k}, top {t}"
                 );
             }

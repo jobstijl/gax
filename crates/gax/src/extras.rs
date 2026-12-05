@@ -2473,7 +2473,7 @@ mod tests {
         let m = pga3d::Motor::translation(pga3d::Point::direction(0.5, -1.0, 2.0))
             * pga3d::Motor::rotation_about(pga3d::Point::direction(1.0, 2.0, -1.0), 0.7);
         assert!(pga3d::Point::centroid(points.map(|p| m >> p)).approx_eq(&(m >> mean), 1e-14));
-        let meets = points.map(|p| p.with_orientation::<crate::Extrinsic>());
+        let meets = points.map(pga3d::Point::with_orientation::<crate::Extrinsic>);
         assert_eq!(pga3d::extrinsic::Point::centroid(meets).c, mean.c);
         // No points: NaN. Weights summing to zero: not finite.
         assert!(

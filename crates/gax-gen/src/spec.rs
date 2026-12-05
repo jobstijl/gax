@@ -827,7 +827,7 @@ mod tests {
         };
         let r4 = "e1 = 1, e2 = 1, e3 = 1, e4 = 1";
         let r31 = "ex = 1, ey = 1, ez = 1, ew = -1";
-        assert!(parse(r4, "").expect("parse").subalgebras.is_empty());
+        assert_eq!(parse(r4, "").expect("parse").subalgebras, Vec::new());
         // By name: each generator of vga3d is one of this algebra's.
         assert_eq!(
             parse(r4, "subalgebra vga3d;").expect("parse").subalgebras,

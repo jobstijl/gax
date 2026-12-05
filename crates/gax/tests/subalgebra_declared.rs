@@ -45,7 +45,8 @@ impl Rng {
     }
 }
 
-/// Two values of the target that should be one.
+/// Two values of the target that should be one (taken by value: both are temporaries).
+#[allow(clippy::needless_pass_by_value)]
 fn same<M: ApproxEq>(what: &str, lhs: M, rhs: M) {
     assert!(
         lhs.approx_eq(&rhs, 1e-12),
