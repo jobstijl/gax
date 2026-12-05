@@ -51,6 +51,7 @@ pub mod shared {
     pub mod surfaces_sphere;
     pub mod surfaces_spin;
     pub mod thermodynamics_charts;
+    pub mod thermodynamics_transport;
 }
 pub mod signal;
 pub mod testing;

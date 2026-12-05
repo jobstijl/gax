@@ -34,7 +34,7 @@ cameras posed by gax motors.
 | quantum | `affine_toda`, `graphene`, `hubbard_dimer`, `hubbard_ring`, `kane_mele`, `kitaev_wire`, `magnetic_resonance`, `neutrino_isospin`, `particle_charges`, `process_tomography`, `stabilizer`, `superconductivity`, `two_spins` |
 | electromagnetism | `beltrami_fields`, `constitutive`, `eddy_brake`, `electrostriction`, `fresnel`, `induced_dipoles`, `lie_advection`, `magnetic_bottle`, `maxwell`, `moving_charge`, `piezoelectric`, `second_harmonic` |
 | orientation | `conformal_circle`, `mechanical_work`, `mirror_energy`, `normals`, `optical_rotation`, `spinning_wheel`, `wu_experiment` (intrinsic and extrinsic elements under a mirror, ADR-051) |
-| thermodynamics | `contact_geometry`, `entropy_production`, `generic`, `heat_cycles`, `phase_change`, `property_charts`, `ruppeiner`, `state_space` (Grassmann algebras, every generator squaring to zero; the charts are `src/shared/thermodynamics_charts.rs`) |
+| thermodynamics | `contact_geometry`, `entropy_production`, `generic`, `heat_cycles`, `phase_change`, `property_charts`, `ruppeiner`, `state_space`, `thermocouple` (Grassmann algebras, every generator squaring to zero; the charts are `src/shared/thermodynamics_charts.rs`; the transport on a sheet has spacetime with a degenerate direction for entropy, `src/shared/thermodynamics_transport.rs`) |
 
 Binaries are named `<area>_<example>`, the area numga's at `6e6dbaa4`. `maxwell` is numga's of `7dff347`:
 numga has since folded its stress-energy into `constitutive` (6e38d341).
