@@ -1,24 +1,28 @@
-//! numga's `mechanics/tippe_top`: a hollow tippe top, a shell carved by a turned cavity and
-//! joined to a stem with a ball at its end, released with equal and opposite spins (PGA3D).
+//! numga's `mechanics/hollow_top`: an asymmetric hollow top, a shell carved by an offset, turned
+//! cavity and joined to a stem with a ball at its end, released with equal and opposite spins
+//! on a table with friction (PGA3D).
 //!
 //! The same Boolean solid of quadrics supplies the visible surfaces and the mass: a grid of
 //! samples, each kept where it lies inside the shell and outside the cavity, or inside the stem
 //! or the tip, gives the mass (a point at the centre of mass, weighted by the mass) and the
-//! inertia about the shell's centre, the sum of each sample's `p & [p, ·]`. The cavity turns
-//! the mass distribution relative to the outer shell, so the top is not symmetric about its
-//! axis. It steps as the spinning top does: a free rigid step under gravity, then the contacts
-//! at the shell and the tip corrected part by part (`shared/mechanics_contact.rs`, numga's
-//! spinning-top core). Sliding friction at the shell or the tip couples spinning to rocking:
-//! the top spun one way rises onto its stem and comes to rest on its tip, inverted; spun the
-//! other way it stays upright, as the turned cavity makes the two spins differ.
+//! inertia about the shell's centre, the sum of each sample's `p & [p, ·]`. The offset, turned
+//! cavity breaks the mirror symmetry between the mass and the outer shell, so the two spins
+//! need not move alike. It steps as the spinning top does: a free rigid step under gravity,
+//! then the contacts at the shell and the tip corrected part by part
+//! (`shared/mechanics_contact.rs`, numga's spinning-top core). What the run shows: the top
+//! spun one way flips upside down onto its stem, and the top spun the other way stays upright.
+//!
+//! (At numga 35797de this was `mechanics/tippe_top`. Its claim that sliding friction is what
+//! couples the spin to the rocking was withdrawn upstream and is not made here: the port
+//! reports the two motions and tests the step, not a mechanism.)
 //!
 //! The animation ray traces both tops over the 80 s run, the shell chequered in blocks fixed to
 //! the body so that its spin shows, each view following its top's travel across the table, and
 //! plots how far each top's axis points up.
 
+mod hollow;
 #[cfg(test)]
 mod tests;
-mod tippe;
 
 use gax::pga3d::{Plane, Point};
 use gax_colour::Light;
@@ -29,7 +33,7 @@ use gax_numga_examples::{
     Anim, Axes, Camera, Canvas, Lens, Marker, Point2, Point3, Rect, backdrop, caption, label_above,
     palette, run_with,
 };
-use tippe::*;
+use hollow::*;
 use tracing::{CLEARANCE, FAR, Quadric, region_hit};
 
 /// The loop: every recorded state, 0.16 s of the run, shown for 40 ms.
@@ -233,7 +237,7 @@ fn scenes() -> Scenes {
         .map(|r| r.iter().map(|(m, _): &(M, R)| *m).collect::<Vec<_>>());
     let vertical = motors
         .each_ref()
-        .map(|ms| ms.iter().map(|m| tippe::vertical(*m)).collect());
+        .map(|ms| ms.iter().map(|m| hollow::vertical(*m)).collect());
     let travel = motors.each_ref().map(|ms| travel(&body, ms));
     Scenes {
         body,
@@ -262,7 +266,7 @@ fn draw(c: &mut Canvas, s: &Scenes, t: f32) {
     let time = now as f64 * FRAME_INTERVAL;
     caption(
         c,
-        "TIPPE TOP: A HOLLOW TOP SPUN BOTH WAYS",
+        "HOLLOW TOP: AN ASYMMETRIC TOP SPUN BOTH WAYS",
         &format!(
             "ONE SOLID OF QUADRICS GIVES SURFACES AND MASS; CONTACTS AT SHELL AND TIP (PGA3D). T = {time:.1}"
         ),
@@ -271,7 +275,7 @@ fn draw(c: &mut Canvas, s: &Scenes, t: f32) {
 
 fn main() {
     run_with(
-        Anim::new("tippe_top", SECONDS).size(480, 270).scale(2),
+        Anim::new("hollow_top", SECONDS).size(480, 270).scale(2),
         scenes,
         draw,
     );

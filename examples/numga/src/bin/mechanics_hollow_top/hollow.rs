@@ -1,4 +1,4 @@
-//! numga's `core.py` and `scenarios.py` of the tippe top: the hollow body built of quadrics, its
+//! numga's `core.py` and `scenarios.py` of the hollow top: the hollow body built of quadrics, its
 //! mass read from them, its launch, and its steps: a free rigid step, then the spinning top's
 //! contact corrections at the shell and the tip.
 

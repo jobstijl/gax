@@ -1,7 +1,9 @@
-//! numga's tests of the tippe top, its scenario check, and its numbers.
+//! The hollow top's tests: numga's scenario checks and its numbers, and the three tests of
+//! numga 35797de that the head dropped for a coverage test, kept as the port's own (each still
+//! tests what the port computes).
 
 use super::contact::lowest_point;
-use super::tippe::*;
+use super::hollow::*;
 use gax::motions::Motions;
 use gax::pga3d::{Direction, Line, Motor, Point};
 use gax_numga_examples::shared::mechanics_lie::rigid::G;
@@ -14,10 +16,16 @@ fn model() -> &'static Body {
 }
 
 /// The body as numga builds it: its mass, a point weighted by the volume, and its inertia's
-/// pairings with the unit rates.
+/// pairings with the unit rates; and numga's scenario checks of it: the mass is positive, and
+/// the inertia pairs a turn about one axis with a turn about another symmetrically (1e-12).
 #[test]
 fn the_body_is_numgas() {
     let b = model();
+    assert!((w() & b.mass).s() > 0.0);
+    let [x, y, z] = axes();
+    let (xy, yz) = (x ^ y, y ^ z);
+    let skew = (xy & b.inertia.of(yz)).s() - (yz & b.inertia.of(xy)).s();
+    assert!(skew.abs() < 1e-12, "{skew:e}");
     let numga = [
         0.053_486_132_812_49,
         0.043_059_960_937_49,
@@ -52,8 +60,8 @@ fn the_body_is_numgas() {
     }
 }
 
-/// The contacts lie on their parts with horizontal tangent planes, for normals all round the
-/// sphere; the cavity never removes the shell's exposed support, and the stem lies behind the
+/// The port's own (numga 35797de's test, dropped at the head). The contacts lie on their parts
+/// with horizontal tangent planes, for normals all round the sphere; the cavity never removes the shell's exposed support, and the stem lies behind the
 /// contacts.
 #[test]
 fn contacts_lie_on_the_parts_and_have_horizontal_tangents() {
@@ -84,8 +92,8 @@ fn contacts_lie_on_the_parts_and_have_horizontal_tangents() {
     }
 }
 
-/// Over a frame of steps gravity and friction exchange and dissipate energy: some, not much,
-/// is lost; and with the table far below, the centre of mass follows its parabola.
+/// The port's own (numga 35797de's test, dropped at the head). Over a frame of steps the
+/// contacts take energy from the top: some, not much, is lost; and with the table far below, the centre of mass follows its parabola.
 #[test]
 fn gravity_and_friction_transfer_and_dissipate_energy() {
     let b = model();
@@ -116,7 +124,8 @@ fn gravity_and_friction_transfer_and_dissipate_energy() {
     );
 }
 
-/// Mirroring the body and its launch in the plane across `y` mirrors the motion: the centre,
+/// The port's own (numga 35797de's test, dropped at the head). Mirroring the body and its
+/// launch in the plane across `y` mirrors the motion: the centre,
 /// the axis and the rate after a frame of steps. (numga also checks its batch against single
 /// launches; the port steps each launch alone.)
 #[test]
@@ -154,9 +163,10 @@ fn mirroring_the_cavity_and_launch_mirrors_the_motion() {
     assert!(close(&(mirror >> r0).c, &r1.c), "{:?} {r1:?}", mirror >> r0);
 }
 
-/// numga's scenario check over the 80 s run: the top spun clockwise turns over onto its tip,
-/// its axis pointing down, while the one spun counterclockwise stays upright; and the run
-/// follows numga's, state by state: to 1e-6 up to the flip, to 1e-3 after it.
+/// numga's scenario checks over the 80 s run: the top spun clockwise flips upside down onto
+/// its stem, its axis pointing down, while the one spun counterclockwise stays upright, and
+/// the last placements are unit motors (1e-12); and the run follows numga's, state by state:
+/// to 1e-6 up to the flip, to 1e-3 after it.
 #[test]
 fn the_top_spun_one_way_turns_over() {
     let runs = evolve(model());
@@ -165,6 +175,9 @@ fn the_top_spun_one_way_turns_over() {
         .map(|r| r.iter().map(|(m, _)| vertical(*m)).collect::<Vec<_>>());
     let last = n_states() - 1;
     assert!(vertical[0][last] < -0.8 && vertical[1][last] > 0.8);
+    for run in &runs {
+        assert!((run[last].0.norm() - 1.0).abs() < 1e-12);
+    }
     let numga = [
         (10, [0.883_551_234_190_73, 0.905_211_877_073_82]),
         (100, [0.996_915_505_105_21, 0.948_373_428_339_55]),

@@ -1,5 +1,5 @@
 //! numga's `mechanics/spinning_top/core.py` contacts, shared by the tops that use them
-//! (`mechanics_spinning_top`, `mechanics_tippe_top`): solid quadrics against a ground quadric,
+//! (`mechanics_spinning_top`, `mechanics_hollow_top`): solid quadrics against a ground quadric,
 //! a part's lowest point against the ground's normal, and the position-based correction of
 //! numga's `project_contacts`, part after part (Gauss–Seidel): pressed out by its depth, held
 //! against sliding when the full correction fits the static friction cone, then the rate the
