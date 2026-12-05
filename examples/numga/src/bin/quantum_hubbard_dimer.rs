@@ -3,7 +3,7 @@
 //! the left site (`a`, `b`) and on the right (`c`, `d`). A state of two electrons is a
 //! bivector, the wedge of the two occupied orbitals: it vanishes when both are the same orbital
 //! (exclusion) and changes sign when they trade places (exchange). A one-electron map acts on a
-//! pair by acting on each electron in turn, `lift(h)(u ^ v) = h(u) ^ v + u ^ h(v)`: in a
+//! pair by acting on each electron in turn, `pair_extension(h)(u ^ v) = h(u) ^ v + u ^ h(v)`: in a
 //! Euclidean basis, `Σ h(eᵢ) ^ (eᵢ ⌋ pair)`, each orbital taken out of the pair in turn and its
 //! image put back. The repulsion is a sum of dyads on the two doubly occupied configurations.
 //! (numga writes the lift without the metric, a join with an open complement and a trace; the
@@ -114,7 +114,7 @@ mod hubbard {
 
     /// The correlation of the two spins, in ħ²: -3/4 on the singlet, 1/4 on the triplets, and
     /// zero where a site is empty and the other doubly occupied.
-    pub fn spin_correlation() -> Hamiltonian {
+    pub fn spin_alignment() -> Hamiltonian {
         (Pair::slot() - double_occupancy() - dyad(singlet()) * 4.0) * 0.25
     }
 
@@ -128,7 +128,7 @@ mod hubbard {
 
     /// A one-electron map acting on either electron of a pair in turn: each orbital taken out of
     /// the pair by the contraction and its image wedged back in.
-    pub fn lift(single: Hopping) -> Hamiltonian {
+    pub fn pair_extension(single: Hopping) -> Hamiltonian {
         orbitals()
             .into_iter()
             .map(|e| single.of(e) ^ e.lc(Pair::slot()))
@@ -137,7 +137,7 @@ mod hubbard {
 
     /// Either electron hops, and sharing a site costs the repulsion.
     pub fn hamiltonian(strength: f64, repulsion: f64) -> Hamiltonian {
-        lift(hopping(strength)) + double_occupancy() * repulsion
+        pair_extension(hopping(strength)) + double_occupancy() * repulsion
     }
 
     /// Each orbital's number, half signed, lifted to pairs.
@@ -147,7 +147,7 @@ mod hubbard {
             .zip(signs)
             .map(|(e, s)| e * (e | Orbital::slot()) * (0.5 * s))
             .sum();
-        lift(numbers)
+        pair_extension(numbers)
     }
 
     /// A unit field along z that differs between the sites, half on each: up raised and down
@@ -182,7 +182,7 @@ mod hubbard {
     /// less the shifted Hamiltonian, divided by its norm. (A sum of two pairs is not a blade:
     /// `normalized` would scale it to a unit versor, `x ~x = 1` with the 4-vector part too, which
     /// is not a state's normalization.)
-    pub fn ground(strength: f64, repulsion: f64) -> Pair {
+    pub fn ground_state(strength: f64, repulsion: f64) -> Pair {
         let lower =
             singlet() * block_rate(strength, repulsion) - shifted_singlet(strength, repulsion);
         lower / lower.norm()
@@ -224,7 +224,7 @@ mod hubbard {
     /// the singlet's block the Hamiltonian is half the repulsion plus the shifted part, whose
     /// cosine and sine act on the singlet as those of the rate; the half repulsion turns the two
     /// into each other by its own angle.
-    pub fn exchange(strength: f64, repulsion: f64, time: f64) -> InTime<Pair> {
+    pub fn exchange_parts(strength: f64, repulsion: f64, time: f64) -> InTime<Pair> {
         let rate = block_rate(strength, repulsion);
         let block = phasor(rate * time);
         let along = singlet() * block.e20();
@@ -258,12 +258,12 @@ mod hubbard {
     }
 
     /// The ground state's configuration probabilities, double occupancy and spin correlation.
-    pub fn ground_state(repulsion: f64) -> ([f64; 6], f64, f64) {
-        let g = ground(HOPPING, repulsion);
+    pub fn ground_states(repulsion: f64) -> ([f64; 6], f64, f64) {
+        let g = ground_state(HOPPING, repulsion);
         (
             probabilities(g),
             expectation(g, double_occupancy()),
-            expectation(g, spin_correlation()),
+            expectation(g, spin_alignment()),
         )
     }
 
@@ -273,7 +273,7 @@ mod hubbard {
         let gap = exchange_gap(HOPPING, repulsion);
         phases
             .iter()
-            .map(|p| exchange(HOPPING, repulsion, p / gap))
+            .map(|p| exchange_parts(HOPPING, repulsion, p / gap))
             .collect()
     }
 
@@ -342,7 +342,7 @@ fn data() -> Data {
             .iter()
             .map(|u| exchange_cycle(*u, &phases))
             .collect(),
-        correlations: REPULSIONS.iter().map(|u| ground_state(*u).2).collect(),
+        correlations: REPULSIONS.iter().map(|u| ground_states(*u).2).collect(),
         levels: sweep.iter().map(|u| spectrum(*u).0).collect(),
         fields: FIELD_RATIOS
             .iter()
@@ -610,7 +610,7 @@ mod tests {
                 assert!((e - w).abs() < ROUND_OFF, "{u}: {energies:?}");
             }
             assert!((from_block - gap).abs() < ROUND_OFF);
-            let (probabilities, d, correlation) = ground_state(u);
+            let (probabilities, d, correlation) = ground_states(u);
             let single = (1.0 - doubles) / 2.0;
             let want = [doubles / 2.0, 0.0, single, single, 0.0, doubles / 2.0];
             for (p, w) in probabilities.iter().zip(want) {
