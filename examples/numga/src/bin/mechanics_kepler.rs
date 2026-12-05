@@ -639,6 +639,20 @@ mod tests {
         }
     }
 
+    /// numga 6e6dbaa4's scenario checks of the lifted orbit (1e-10): one revolution brings the
+    /// position back and negates the spinor, and the second brings the spinor back too, over
+    /// the 64 samples of the figure and the 180 frames of the animation's two revolutions.
+    #[test]
+    fn one_revolution_negates_the_spinor() {
+        let once = lift(64, 1);
+        assert!((once.positions[64] - once.positions[0]).norm() < 1e-10);
+        assert!((once.spinors[64] + once.spinors[0]).norm() < 1e-10);
+        let twice = lift(180, 2);
+        assert!((twice.positions[90] - twice.positions[0]).norm() < 1e-10);
+        assert!((twice.spinors[90] + twice.spinors[0]).norm() < 1e-10);
+        assert!((twice.spinors[180] - twice.spinors[0]).norm() < 1e-10);
+    }
+
     #[test]
     fn spinor_gauge_changes_neither_orbit_nor_clock() {
         for ((_, orbit), angle) in initial_orbits().iter().zip([0.3, -0.5, 0.7]) {
