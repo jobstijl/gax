@@ -20,7 +20,7 @@ use std::fmt::Write as _;
 /// # Errors
 /// Where the kernel has more than [`TERMS_MAX`] terms (found while a kind still holds the
 /// result): it is over the budget (ADR-060).
-pub(crate) fn product_kernel(
+pub(super) fn product_kernel(
     spec: &AlgebraSpec,
     op: BinOp,
     a: &KindSpec,
@@ -299,10 +299,9 @@ impl Emitter<'_> {
             self.stats.schemes.push(a.name.clone());
             opening
         });
-        let recorded = self.recorded(op, (a, b, &out), &table, oo, &mut body);
         let _ = write!(
             body,
-            "impl<S1: Slots, S2: Slots, T: Coef, OA: gx::Orientation, OB: gx::Orientation> {tr}<{bn}<S2, T, OB>> for {an}<S1, T, OA> {{\n    type Output = {on}<Cat<S1, S2>, T, {oo}>;\n    {inline}\n    fn {m}(self, rhs: {bn}<S2, T, OB>) -> {on}<Cat<S1, S2>, T, {oo}> {{\n{recorded}{scheme}{by_entries}        let a = self.c.map(SlotArr::<S1, T>);\n        let b = rhs.c.map(SlotArr::<S2, T>);\n{ops}        {on} {{\n            o: core::marker::PhantomData,\n            c: [\n"
+            "impl<S1: Slots, S2: Slots, T: Coef, OA: gx::Orientation, OB: gx::Orientation> {tr}<{bn}<S2, T, OB>> for {an}<S1, T, OA> {{\n    type Output = {on}<Cat<S1, S2>, T, {oo}>;\n    {inline}\n    fn {m}(self, rhs: {bn}<S2, T, OB>) -> {on}<Cat<S1, S2>, T, {oo}> {{\n{scheme}{by_entries}        let a = self.c.map(SlotArr::<S1, T>);\n        let b = rhs.c.map(SlotArr::<S2, T>);\n{ops}        {on} {{\n            o: core::marker::PhantomData,\n            c: [\n"
         );
         for e in exprs {
             let _ = writeln!(body, "                {e},");
@@ -313,27 +312,6 @@ impl Emitter<'_> {
             .products
             .push((op, a.name.clone(), b.name.clone(), out.name.clone()));
         Ok(())
-    }
-
-    /// `adjoint kernels;`: for a coefficient type that records calls (a tape's), a product is
-    /// one call with a generated adjoint (ADR-070). Its type is written to `body`, before the
-    /// impl, and the statements returned open the impl's body, before the scheme's.
-    fn recorded(
-        &mut self,
-        op: BinOp,
-        kinds: (&KindSpec, &KindSpec, &KindSpec),
-        table: &[Term2],
-        oo: &str,
-        body: &mut String,
-    ) -> String {
-        crate::adjoints::product(self.spec, op, kinds, table, oo).map_or_else(
-            String::new,
-            |(before, opening, stat)| {
-                body.push_str(&before);
-                self.stats.adjoints.push(stat);
-                opening
-            },
-        )
     }
 
     pub(super) fn unary(&mut self, op: UnOp, k: &KindSpec) {

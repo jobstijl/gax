@@ -205,23 +205,6 @@ where
     <Retype<R, Cat<M1::Slots, M2::Slots>, R::Coef> as Extensor>::from_coeffs(c)
 }
 
-/// A function `f` of the values of `N` coefficients, run once per slot entry of the slot
-/// arrays `x`: its `M` results collected per result, over the same slots. Generated
-/// sandwiches of maps call it under `adjoint kernels;` on a coefficient type that records
-/// calls, with `f` one recorded call (ADR-070).
-#[inline]
-#[doc(hidden)]
-pub fn each_entry<S: Slots, T: Coef, const N: usize, const M: usize>(
-    x: &[S::Arr<T>; N],
-    f: impl Fn([T; N]) -> [T; M],
-) -> [S::Arr<T>; M] {
-    let results: S::Arr<[T; M]> = S::from_flat(
-        &mut |k| f(core::array::from_fn(|i| S::get_flat(&x[i], k))),
-        0,
-    );
-    core::array::from_fn(|o| S::map(&results, &mut |r: &[T; M]| r[o]))
-}
-
 impl HasCat for () {
     type Cat<R: Slots> = R;
 }

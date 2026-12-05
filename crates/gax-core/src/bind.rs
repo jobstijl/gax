@@ -1,10 +1,9 @@
 //! Binding and composition: filling slots with values or with other maps.
 
 use crate::cast::{Cast, SubKind};
-use crate::coef::{AdjointKernel, Coef};
 use crate::kind::{Extensor, Kind, Retype};
 use crate::map::LinearMap;
-use crate::slots::{Cat, SlotArr, Slots, SplitFirst};
+use crate::slots::{Cat, SlotArr, SplitFirst};
 
 /// Fill the first slot of an extensor.
 ///
@@ -78,25 +77,14 @@ where
         macro_rules! contract {
             ($xc:expr) => {{
                 let xc = $xc;
-                // `adjoint kernels;`: on a coefficient type that records calls (a tape's),
-                // one call per pair of slot entries, with a generated adjoint (ADR-070).
-                let recorded = if const {
-                    <M::Coef as Coef>::RECORDS_CALLS && <M::Kind as Kind>::APPLIES_AS_CALLS
-                } {
-                    recorded_of::<M, X::Slots>(&self, xc.as_ref())
-                } else {
-                    None
-                };
-                recorded.unwrap_or_else(|| {
-                    M::Kind::arr_map(self.coeffs(), |col| {
-                        let col = <M::Slots as SplitFirst>::split(col);
-                        let (c, xs) = (col.as_ref(), xc.as_ref());
-                        let term = |i: usize| {
-                            SlotArr::<X::Slots, M::Coef>(xs[i])
-                                * SlotArr::<<M::Slots as SplitFirst>::Tail, M::Coef>(c[i])
-                        };
-                        (1..c.len()).fold(term(0), |acc, i| acc + term(i)).0
-                    })
+                M::Kind::arr_map(self.coeffs(), |col| {
+                    let col = <M::Slots as SplitFirst>::split(col);
+                    let (c, xs) = (col.as_ref(), xc.as_ref());
+                    let term = |i: usize| {
+                        SlotArr::<X::Slots, M::Coef>(xs[i])
+                            * SlotArr::<<M::Slots as SplitFirst>::Tail, M::Coef>(c[i])
+                    };
+                    (1..c.len()).fold(term(0), |acc, i| acc + term(i)).0
                 })
             }};
         }
@@ -116,73 +104,6 @@ where
         };
         <Self::Output as Extensor>::from_coeffs(out)
     }
-}
-
-/// The first slot of `m` filled with `xs` (in the slot's layout, with the slots `Sx`), each
-/// pair of a slot entry of `xs` and one of `m`'s other slots as one recorded call of the
-/// kernel the output kind has for a matrix on a vector ([`Kind::recorded_of`]): the result's
-/// coefficients, or `None` where the kind has no kernel of that size.
-#[inline(always)]
-fn recorded_of<M, Sx>(
-    m: &M,
-    xs: &[Sx::Arr<M::Coef>],
-) -> Option<<M::Kind as Kind>::Arr<<Cat<Sx, <M::Slots as SplitFirst>::Tail> as Slots>::Arr<M::Coef>>>
-where
-    M: Extensor,
-    M::Slots: SplitFirst,
-    Sx: Slots,
-{
-    type Head<M> = <<M as Extensor>::Slots as SplitFirst>::Head;
-    type Tail<M> = <<M as Extensor>::Slots as SplitFirst>::Tail;
-    let rest = <Tail<M> as Slots>::SIZE;
-    let mut found = true;
-    let calls = <Cat<Sx, Tail<M>> as Slots>::from_flat(
-        &mut |k| {
-            // The matrix of the entry `k % rest` of the other slots, and the vector of the
-            // entry `k / rest` of `xs`.
-            let rows = M::Kind::arr_map(m.coeffs(), |col| {
-                let col = <M::Slots as SplitFirst>::split(col);
-                <Head<M> as Kind>::arr_map(&col, |c| <Tail<M> as Slots>::get_flat(c, k % rest))
-            });
-            let x = <Head<M> as Kind>::arr_from_fn(|i| Sx::get_flat(&xs[i], k / rest));
-            <M::Kind as Kind>::recorded_of::<Head<M>, M::Coef>(&rows, &x).unwrap_or_else(|| {
-                found = false;
-                M::Kind::arr_from_fn(|_| <M::Coef as Coef>::zero())
-            })
-        },
-        0,
-    );
-    // Back to output-first coefficients.
-    found.then(|| {
-        M::Kind::arr_from_fn(|o| {
-            <Cat<Sx, Tail<M>> as Slots>::map(&calls, &mut |r: &<M::Kind as Kind>::Arr<M::Coef>| {
-                r.as_ref()[o]
-            })
-        })
-    })
-}
-
-/// The rows `m` of a matrix and a vector `x` of the kind `H` as the inputs of the kernel `K`
-/// (the rows in order, then `x`: `I = (O + 1) H::N`), and `K` on them as one recorded call:
-/// what a generated [`Kind::recorded_of`] returns.
-#[doc(hidden)]
-#[inline(always)]
-pub fn applied<K, H, T, const I: usize, const O: usize>(m: &[H::Arr<T>; O], x: &H::Arr<T>) -> [T; O]
-where
-    K: AdjointKernel<I, O>,
-    H: Kind,
-    T: Coef,
-{
-    let n = H::N;
-    debug_assert_eq!(I, (O + 1) * n);
-    let inputs: [T; I] = core::array::from_fn(|k| {
-        if k < O * n {
-            m[k / n].as_ref()[k % n]
-        } else {
-            x.as_ref()[k - O * n]
-        }
-    });
-    T::recorded_call::<K, I, O>(&inputs)
 }
 
 /// Whether a [`Cast::SHARED`] table maps every blade of a kind with `n` blades to itself,

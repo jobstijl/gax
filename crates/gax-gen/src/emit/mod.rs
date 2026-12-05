@@ -13,7 +13,6 @@ mod sandwich;
 pub(crate) use kinds::hodge_map;
 pub use kinds::{ComplementPairs, complement_pairs, reciprocal_frame};
 pub use oracle_tests::emit_tests;
-pub(crate) use products::product_kernel;
 
 use crate::spec::{AlgebraSpec, KindSpec};
 use crate::table::{BinOp, UnOp};
@@ -53,8 +52,6 @@ pub struct Stats {
     /// The kinds whose geometric product with itself has a scheme of fewer multiplications
     /// for the coefficient types it is for (`schemes;`, ADR-065).
     pub schemes: Vec<String>,
-    /// The kernels with a generated adjoint (`adjoint kernels;`, ADR-070).
-    pub adjoints: Vec<crate::adjoints::AdjointStat>,
     /// Every generated unary impl: `(op, kind, output)`.
     pub unary: Vec<(UnOp, String, String)>,
     /// Every sandwich kernel.
@@ -306,10 +303,6 @@ pub fn try_emit(
     }
     kind_eqs(spec, &mut e.out);
     kind_tables(spec, &mut e.out);
-    // `adjoint kernels;`: the kernels of a map applied to a value, by the kinds' sizes.
-    let (applied, adjoints) = crate::adjoints::applied(spec);
-    e.out.push_str(&applied);
-    e.stats.adjoints.extend(adjoints);
     crate::par::report(&format!("{} values", spec.name), phase);
     let phase = std::time::Instant::now();
     for op in BinOp::ALL {

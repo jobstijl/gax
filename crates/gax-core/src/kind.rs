@@ -53,24 +53,6 @@ pub trait Kind: Copy + Debug + PartialEq + 'static {
     /// means (`Point` for `Point<(), f32, Intrinsic>`), is intrinsic.
     const DEFAULT_INTRINSIC: bool;
 
-    /// Whether [`recorded_of`](Self::recorded_of) has kernels: true for the kinds of an
-    /// algebra generated under the statement `adjoint kernels;` (ADR-070, an experiment).
-    #[doc(hidden)]
-    const APPLIES_AS_CALLS: bool = false;
-    /// A map `Self <- (H,)`, as its rows `m` (one per coefficient of `Self`), applied to the
-    /// value `x` of the slot's kind, as one recorded call of a generated kernel
-    /// ([`Coef::recorded_call`]); `None` where the kind has no kernel for a slot of `H`'s
-    /// size, and the caller computes it.
-    #[doc(hidden)]
-    #[inline(always)]
-    #[must_use]
-    fn recorded_of<H: Kind, T: Coef>(
-        _m: &Self::Arr<H::Arr<T>>,
-        _x: &H::Arr<T>,
-    ) -> Option<Self::Arr<T>> {
-        None
-    }
-
     /// Build an array from its index.
     fn arr_from_fn<X: Elem>(f: impl FnMut(usize) -> X) -> Self::Arr<X>;
     /// Elementwise map.

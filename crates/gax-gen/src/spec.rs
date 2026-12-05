@@ -120,9 +120,6 @@ pub struct AlgebraSpec {
     /// `schemes;`: which coefficient types take a scheme of fewer multiplications for the
     /// products that have one (ADR-065).
     pub schemes: Schemes,
-    /// `adjoint kernels;`: a product or a sandwich called on tape values is one entry of the
-    /// tape, with a generated adjoint (ADR-070, an experiment).
-    pub adjoint_kernels: bool,
     /// `subalgebra vga3d;`: the standard algebras whose values include into this one's kinds.
     pub subalgebras: Vec<Subalgebra>,
 }
@@ -331,7 +328,6 @@ impl AlgebraSpec {
         let mut matrix_inverse = false;
         let mut matrix_products = MatrixProducts::Off;
         let mut schemes = Schemes::Off;
-        let mut adjoint_kernels = false;
         let mut raw_subalgebras: Vec<(String, Option<Vec<char>>)> = Vec::new();
         while let Some(tok) = p.next() {
             let Tok::Ident(word) = tok else {
@@ -481,16 +477,6 @@ impl AlgebraSpec {
                         Schemes::ByCost
                     };
                     p.expect_punct(';')?;
-                }
-                // `adjoint kernels;`: one tape entry per kernel call (ADR-070).
-                "adjoint" => {
-                    if !p.eat_ident("kernels") {
-                        return Err(AlgebraError(
-                            "`adjoint`: only `adjoint kernels;` is known".into(),
-                        ));
-                    }
-                    p.expect_punct(';')?;
-                    adjoint_kernels = true;
                 }
                 // `subalgebra vga3d;`, `subalgebra vga3d as [ex, ey, ez];`: a standard algebra
                 // whose generators are among this one's, by name or as listed (ADR-057).
@@ -665,7 +651,6 @@ impl AlgebraSpec {
             matrix_inverse,
             matrix_products,
             schemes,
-            adjoint_kernels,
             subalgebras,
         })
     }
@@ -812,10 +797,8 @@ mod tests {
             Schemes::Always
         );
         assert!(parse("schemes never;").is_err());
-        assert!(!plain.adjoint_kernels);
-        assert!(parse("adjoint kernels;").expect("parse").adjoint_kernels);
-        assert!(parse("adjoint;").is_err());
-        assert!(parse("adjoint products;").is_err());
+        // The statement of ADR-070's experiment is gone with it (Phase 16).
+        assert!(parse("adjoint kernels;").is_err());
     }
 
     /// `subalgebra`: a standard algebra whose generators are among this one's, by their own
