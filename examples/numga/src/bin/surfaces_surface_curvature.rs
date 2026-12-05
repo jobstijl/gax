@@ -42,7 +42,7 @@ mod curvature {
 
     /// A central quadric with one weight per axis, a sum of plane dyads less the plane at
     /// infinity's: `Σ wᵢ Aᵢ (Aᵢ & X) - e0 (e0 & X)`.
-    pub fn quadric(weights: [f64; 3]) -> Quadric {
+    pub fn central_quadric(weights: [f64; 3]) -> Quadric {
         let x = Point::slot();
         let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
             .map(|n| Plane::with_normal(Point::direction(n[0], n[1], n[2]), 0.0));
@@ -114,7 +114,7 @@ mod curvature {
         /// curve positively. The form `Point & Q(Point)` with the projector onto the tangent
         /// plane in both slots is the second fundamental form, up to the length of the gradient;
         /// its eigenvalues against the metric are the principal curvatures and the normal's 0.
-        pub fn principal(&self, p: Point) -> [f64; 2] {
+        pub fn principal_curvatures(&self, p: Point) -> [f64; 2] {
             let tangent = self.q.of(p);
             // The normal: the tangent plane's dual, as a direction (its weight dropped), and
             // the length of the gradient.
@@ -135,7 +135,7 @@ mod curvature {
         /// The parameters of the confocal quadrics through a point: the eigenvalues of the
         /// shape less the point's own dyad. One is the surface itself; the level sets of the
         /// other two are its lines of curvature.
-        pub fn confocal(&self, p: Point) -> [f64; 2] {
+        pub fn confocal_parameters(&self, p: Point) -> [f64; 2] {
             // The point's offset from the centre, a direction, as the plane it is normal to.
             let position = (p.unitized() - self.centre).dual();
             let through_point =
@@ -148,12 +148,12 @@ mod curvature {
 
     /// The ellipsoid with semi-axes 3, 2 and 1.2.
     pub fn ellipsoid() -> Quadric {
-        quadric(SEMI_AXES.map(|a| 1.0 / (a * a)))
+        central_quadric(SEMI_AXES.map(|a| 1.0 / (a * a)))
     }
 
     /// The hyperboloid of one sheet `x² / 1.6² + y² - z² = 1`.
     pub fn hyperboloid() -> Quadric {
-        quadric([1.0 / (1.6 * 1.6), 1.0, -1.0])
+        central_quadric([1.0 / (1.6 * 1.6), 1.0, -1.0])
     }
 }
 
@@ -190,8 +190,8 @@ fn seen(surface: &Surface, cam: &Camera, q: Point2, height: f64) -> Option<Seen>
     let facing = Plane::orthogonal_to(lamp(d)).normalized();
     Some(Seen {
         light: (0.4 + 0.6 * (tangent | facing).s().abs()) as f32,
-        k: surface.principal(p),
-        t: surface.confocal(p),
+        k: surface.principal_curvatures(p),
+        t: surface.confocal_parameters(p),
     })
 }
 
@@ -201,7 +201,7 @@ fn ranges(surface: &Surface, sample: impl Fn(f64, f64) -> Point) -> [[f64; 2]; 2
     let mut r = [[f64::MAX, f64::MIN]; 2];
     for i in 0..=60 {
         for j in 0..120 {
-            let t = surface.confocal(sample(i as f64 / 60.0, j as f64 / 120.0));
+            let t = surface.confocal_parameters(sample(i as f64 / 60.0, j as f64 / 120.0));
             for f in 0..2 {
                 r[f] = [r[f][0].min(t[f]), r[f][1].max(t[f])];
             }
@@ -385,15 +385,15 @@ mod tests {
     fn tip_and_umbilics() {
         let s = Surface::new(ellipsoid());
         let [a, b, c] = SEMI_AXES;
-        let tip = s.principal(Point::xyz(a, 0.0, 0.0));
+        let tip = s.principal_curvatures(Point::xyz(a, 0.0, 0.0));
         assert!(
             rel(tip[0], a / (b * b), 1e-8) && rel(tip[1], a / (c * c), 1e-8),
             "{tip:?}"
         );
         for u in umbilics() {
-            let k = s.principal(u);
+            let k = s.principal_curvatures(u);
             assert!(rel(k[0], k[1], 1e-8), "{k:?}");
-            let t = s.confocal(u);
+            let t = s.confocal_parameters(u);
             assert!(rel(t[0], t[1], 1e-6), "{t:?}");
         }
     }
@@ -404,7 +404,7 @@ mod tests {
         let s = Surface::new(ellipsoid());
         let [a, b, c] = SEMI_AXES;
         for p in surface_points(&s) {
-            let k = s.principal(p);
+            let k = s.principal_curvatures(p);
             let [x, y, z] = p.to_euclidean();
             let sum = x * x / a.powi(4) + y * y / b.powi(4) + z * z / c.powi(4);
             let expected = 1.0 / (a * b * c).powi(2) / (sum * sum);
@@ -427,11 +427,14 @@ mod tests {
         let moved = Surface::new(placed(ellipsoid(), m));
         for p in points {
             let q = m >> p;
-            let (k, kq) = (s.principal(p), moved.principal(q));
-            let (t, tq) = (s.confocal(p), moved.confocal(q));
+            let (k, kq) = (s.principal_curvatures(p), moved.principal_curvatures(q));
+            let (t, tq) = (s.confocal_parameters(p), moved.confocal_parameters(q));
             for i in 0..2 {
                 assert!(rel(kq[i], k[i], 1e-6), "{k:?} {kq:?}");
                 assert!(rel(tq[i], t[i], 1e-6), "{t:?} {tq:?}");
+                // numga's since `6e6dbaa4`, tighter for parameters of the order of the squared
+                // semi-axes.
+                assert!((tq[i] - t[i]).abs() < 1e-6, "{t:?} {tq:?}");
             }
         }
     }
