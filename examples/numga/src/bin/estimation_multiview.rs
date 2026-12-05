@@ -15,6 +15,12 @@
 //! solve moves them all. A third aligns each pixel's sight line to the other cameras' belief
 //! without placing a point, and lands where the joint steps do.
 //!
+//! Since numga `6e6dbaa4` the core also has `alignment_steps`, the alternating steps as a stream
+//! with each step stretched and capped, and `pose_uncertainties`, each camera's position
+//! ellipsoid and heading spread from its curvature; numga draws them in a figure of their own,
+//! the port tests them (against numga's numbers too) and draws the joint steps' covariances as
+//! before.
+//!
 //! The core is written once, as a macro instantiated for PGA2D (the drawings) and PGA3D (the
 //! tests). The animation plays numga's four alignments in the plane: one and two moving cameras
 //! a step at a time, three free cameras at an even pace along their screws, and the joint steps
@@ -90,7 +96,7 @@ macro_rules! multiview_core {
 
         /// Per-pixel transverse precision dyads on the sensor line of a planar camera: the line
         /// through the pixel across the sensor, joined with its own readout.
-        pub fn sensor_disk(pixel: P) -> Quadric {
+        pub fn sensor_ball(pixel: P) -> Quadric {
             let normal = plane(0) - w().gp((plane(0) & pixel).s());
             normal * (normal & Point::slot())
         }
@@ -98,7 +104,7 @@ macro_rules! multiview_core {
         /// A sensor quadric given at the principal point, moved to a pixel by the translation
         /// between them (numga's square root of their ratio).
         #[cfg_attr(not(test), allow(dead_code))]
-        pub fn sensor_disk_at(pixel: P, principal: P, sensor: Quadric) -> Quadric {
+        pub fn shifted_sensor_ball(pixel: P, principal: P, sensor: Quadric) -> Quadric {
             let trans = Motor::between(principal.unitized(), pixel.unitized());
             trans >> sensor.of(trans << Point::slot())
         }
@@ -127,7 +133,7 @@ macro_rules! multiview_core {
         /// Scene points as the vertices of the fused cones: quadratic constraints add, and the
         /// fused cone's polar of its vertex vanishes; adding the gauge dyad on the weight makes
         /// the vertex the pole of the plane at infinity.
-        pub fn triangulate(motors: &[M], cones: &[Vec<Quadric>]) -> (Vec<P>, Vec<Quadric>) {
+        pub fn triangulation(motors: &[M], cones: &[Vec<Quadric>]) -> (Vec<P>, Vec<Quadric>) {
             let gauge = w() * (w() & Point::slot());
             world_cones(motors, cones)
                 .into_iter()
@@ -145,6 +151,29 @@ macro_rules! multiview_core {
             -Twist::slot().commutator(local)
         }
 
+        /// The slope of the cone value over each camera's twist: the point's polar joined with
+        /// its motion.
+        pub fn camera_slope(
+            motors: &[M],
+            cones: &[Vec<Quadric>],
+            points: &[P],
+        ) -> Vec<Scalar<(Twist,)>> {
+            motors
+                .iter()
+                .enumerate()
+                .map(|(c, m)| {
+                    points
+                        .iter()
+                        .zip(cones)
+                        .map(|(p, row)| {
+                            let local = *m << *p;
+                            row[c].of(local) & motion(local)
+                        })
+                        .sum()
+                })
+                .collect()
+        }
+
         /// One Gauss-Newton step per camera on the cone value, its twist solved by least
         /// squares with a cutoff, scaled by `free` (0 holds the anchored cameras).
         fn step_motors(
@@ -155,19 +184,12 @@ macro_rules! multiview_core {
             damping: f64,
             free: &[f64],
         ) -> Vec<M> {
+            let slope = camera_slope(motors, cones, points);
             motors
                 .iter()
                 .enumerate()
                 .map(|(c, m)| {
-                    let gradient: Scalar<(Twist,)> = points
-                        .iter()
-                        .zip(cones)
-                        .map(|(p, row)| {
-                            let local = *m << *p;
-                            row[c].of(local) & motion(local)
-                        })
-                        .sum();
-                    let step: Tw = information[c].lstsq_with(-gradient, 1e-4);
+                    let step: Tw = information[c].lstsq_with(-slope[c], 1e-4);
                     *m * step.gp(0.5 * damping * free[c]).exp()
                 })
                 .collect()
@@ -198,7 +220,7 @@ macro_rules! multiview_core {
 
         /// Camera poses and points by alternating triangulation with damped Gauss-Newton steps
         /// on the poses; `free` is 1 for each camera that moves, 0 for the anchors.
-        pub fn align(
+        pub fn alternating_alignment(
             initial: &[M],
             cones: &[Vec<Quadric>],
             iterations: usize,
@@ -207,30 +229,120 @@ macro_rules! multiview_core {
         ) -> (Vec<M>, Vec<P>, Vec<Quadric>) {
             let mut motors = initial.to_vec();
             for _ in 0..iterations {
-                let (points, _) = triangulate(&motors, cones);
+                let (points, _) = triangulation(&motors, cones);
                 let h = camera_curvature(&motors, cones, &points);
                 motors = step_motors(&motors, cones, &points, &h, damping, free);
             }
-            let (points, fused) = triangulate(&motors, cones);
+            let (points, fused) = triangulation(&motors, cones);
             (motors, points, fused)
+        }
+
+        /// A state of `alignment_steps`: the poses, the cones in the world, the fused splats
+        /// and their centres, and each camera's curvature of the cone value there.
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub struct AlignmentState {
+            pub poses: Vec<M>,
+            pub world_cones: Vec<Vec<Quadric>>,
+            pub splats: Vec<Quadric>,
+            pub centres: Vec<P>,
+            pub curvature: Vec<Information>,
+        }
+
+        /// The states of the alternating alignment from `poses` on, without end (numga's
+        /// `alignment_steps`, since `6e6dbaa4`): each camera takes its whole Gauss-Newton step
+        /// (a plain solve, without the cutoff), stretched by `stretch` and capped. A step's
+        /// size is how far it moves the pinhole plus how far it turns a landmark at
+        /// `landmark_depth` about it, and of a step of size `s` the share
+        /// `step_cap / (s + step_cap)` is taken: a small step whole, a large one no further
+        /// than the cap.
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub fn alignment_steps<'a>(
+            poses: &[M],
+            cones: &'a [Vec<Quadric>],
+            pinhole: P,
+            free: &'a [f64],
+            stretch: f64,
+            step_cap: f64,
+            landmark_depth: f64,
+        ) -> impl Iterator<Item = AlignmentState> + 'a {
+            let mut poses = poses.to_vec();
+            core::iter::from_fn(move || {
+                let (centres, splats) = triangulation(&poses, cones);
+                let curvature = camera_curvature(&poses, cones, &centres);
+                let slope = camera_slope(&poses, cones, &centres);
+                let state = AlignmentState {
+                    world_cones: world_cones(&poses, cones),
+                    poses: poses.clone(),
+                    splats,
+                    centres,
+                    curvature,
+                };
+                for (c, pose) in poses.iter_mut().enumerate() {
+                    let step: Tw = state.curvature[c].solve(-slope[c]);
+                    let step = step.gp(free[c] * stretch);
+                    let travel = ((step.gp(0.5).exp() >> pinhole) - pinhole).ideal_norm();
+                    let size = travel + landmark_depth * step.norm();
+                    *pose = *pose * step.gp(0.5 * step_cap / (size + step_cap)).exp();
+                }
+                Some(state)
+            })
+        }
+
+        /// How uncertain each pose is, from its curvature of the cone value (numga's
+        /// `pose_uncertainties`, since `6e6dbaa4`): the curvature over the squared pixel noise
+        /// is the pose's information, and its inverse the covariance of the pose's twist.
+        /// Pushed through the pinhole's motion it is the pinhole's covariance, a map from
+        /// planes to displacements; `n_sigmas` squared times it, less the pinhole's own dyad,
+        /// is the dual of the quadric `n_sigmas` standard deviations out about the pinhole
+        /// (zero on the ellipsoid, minus one at the pinhole, whose polar is the plane at
+        /// infinity). The heading's spread is the deviation, times `n_sigmas`, of the rate at
+        /// which the optical axis leaves the transverse plane. Returns the quadrics and the
+        /// spreads, per camera.
+        #[cfg_attr(not(test), allow(dead_code))]
+        pub fn pose_uncertainties(
+            poses: &[M],
+            curvature: &[Information],
+            pinhole: P,
+            transverse_plane: Pl,
+            optical_axis: Direction,
+            pixel_noise: f64,
+            n_sigmas: f64,
+        ) -> (Vec<Quadric>, Vec<f64>) {
+            let axis = embed().of(optical_axis);
+            let heading_rate = transverse_plane & Twist::slot().commutator(axis);
+            (poses.iter().zip(curvature))
+                .map(|(pose, curvature)| {
+                    let information = curvature.gp(1.0 / (pixel_noise * pixel_noise));
+                    let centre = *pose >> pinhole;
+                    let pinhole_motion = *pose >> Twist::slot().commutator(pinhole);
+                    let response: Twist<(Plane,)> =
+                        information.solve(Plane::slot() & pinhole_motion);
+                    let dual_ellipsoid = pinhole_motion.of(response).gp(n_sigmas * n_sigmas)
+                        - centre * (Plane::slot() & centre);
+                    let turned: Tw = information.solve(heading_rate);
+                    #[allow(clippy::disallowed_methods)] // a deviation from a variance
+                    let spread = heading_rate.of(turned).s().sqrt() * n_sigmas;
+                    (dual_ellipsoid.inverse(), spread)
+                })
+                .unzip()
         }
 
         /// Uncertainty that does not grow with depth, in units of depth: calibration, the
         /// extent of a point and whatever else the cones leave out. Pixel noise grows with
         /// depth, and the two variances add.
-        pub const FLOOR: f64 = 0.1;
+        pub const DEPTH_FLOOR: f64 = 0.1;
 
         /// The cones in pixel units: each divided by the square of the depth of its point in
         /// its camera, the weight of the projected point, plus the floor's square, iterated
         /// since the points depend on the weights (numga's three times).
-        pub fn reweight_cones(
+        pub fn depth_weighted_cones(
             camera: Camera,
             motors: &[M],
             cones: &[Vec<Quadric>],
         ) -> Vec<Vec<Quadric>> {
             let mut weighted = cones.to_vec();
             for _ in 0..3 {
-                let (points, _) = triangulate(motors, &weighted);
+                let (points, _) = triangulation(motors, &weighted);
                 weighted = cones
                     .iter()
                     .zip(&points)
@@ -239,7 +351,7 @@ macro_rules! multiview_core {
                             .zip(motors)
                             .map(|(q, m)| {
                                 let depth = (w() & camera.of(*m << *p)).s();
-                                q.gp(1.0 / (depth * depth + FLOOR * FLOOR))
+                                q.gp(1.0 / (depth * depth + DEPTH_FLOOR * DEPTH_FLOOR))
                             })
                             .collect()
                     })
@@ -276,7 +388,7 @@ macro_rules! multiview_core {
         /// `N` cameras' twists, one least-squares solve moves all of them at once, and the
         /// anchored cameras, zeroed in the form, fix where the scene lies. Returns the poses,
         /// points, fused quadrics and the information of the last step.
-        pub fn align_jointly<const N: usize>(
+        pub fn joint_alignment<const N: usize>(
             camera: Camera,
             initial: &[M],
             cones: &[Vec<Quadric>],
@@ -288,8 +400,8 @@ macro_rules! multiview_core {
             let mut motors = initial.to_vec();
             let mut information = Joint::<N>::zero();
             for _ in 0..iterations {
-                let scaled = reweight_cones(camera, &motors, cones);
-                let (points, _) = triangulate(&motors, &scaled);
+                let scaled = depth_weighted_cones(camera, &motors, cones);
+                let (points, _) = triangulation(&motors, &scaled);
                 // A world displacement of a point, carried into each camera.
                 let moved: Vec<Point<(Direction,)>> =
                     motors.iter().map(|m| *m << embed()).collect();
@@ -334,7 +446,8 @@ macro_rules! multiview_core {
                     .map(|(c, m)| *m * step.site(c).gp(0.5 * damping).exp())
                     .collect();
             }
-            let (points, fused) = triangulate(&motors, &reweight_cones(camera, &motors, cones));
+            let (points, fused) =
+                triangulation(&motors, &depth_weighted_cones(camera, &motors, cones));
             (motors, points, fused, information)
         }
 
@@ -391,7 +504,7 @@ mod plane {
 
     /// Camera poses at offsets along the x axis, each looking along its `+y` panned clockwise
     /// (towards `+x`) by its gaze: numga's `exp(xw offset / 2) exp(xy gaze / 2)`.
-    pub fn rig(offsets: &[f64], gazes: &[f64]) -> Vec<M> {
+    pub fn rig_poses(offsets: &[f64], gazes: &[f64]) -> Vec<M> {
         offsets
             .iter()
             .zip(gazes)
@@ -402,7 +515,7 @@ mod plane {
     }
 
     /// The landmarks, and the sight cones of their pixels in each camera, `[point][camera]`.
-    pub fn observe(true_motors: &[M]) -> (Vec<P>, Vec<Vec<Quadric>>) {
+    pub fn scene_observations(true_motors: &[M]) -> (Vec<P>, Vec<Vec<Quadric>>) {
         let truth: Vec<P> = LANDMARKS.iter().map(|c| point(c)).collect();
         let camera = pinhole();
         let cones = truth
@@ -412,7 +525,7 @@ mod plane {
                     .iter()
                     .map(|m| {
                         let pixel = reading(camera.of(*m << *p));
-                        make_cone(camera, sensor_disk(pixel))
+                        make_cone(camera, sensor_ball(pixel))
                     })
                     .collect()
             })
@@ -422,23 +535,23 @@ mod plane {
 
     /// Left and right cameras panned inwards, and a third at the origin looking ahead.
     pub fn three_camera_truth() -> Vec<M> {
-        rig(&[-BASELINE, BASELINE, 0.0], &[gaze(), -gaze(), 0.0])
+        rig_poses(&[-BASELINE, BASELINE, 0.0], &[gaze(), -gaze(), 0.0])
     }
 
     /// Two convergent cameras, the second panned 5% too far, aligned by eight steps; the
     /// scenario's check is that the cone cost vanishes.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn aligned_pair() -> (Vec<M>, Vec<P>, f64) {
-        let truth = rig(&[-BASELINE, BASELINE], &[gaze(), -gaze()]);
-        let (_, cones) = observe(&truth);
-        let initial = rig(&[-BASELINE, BASELINE], &[gaze(), -gaze() * 1.05]);
-        let (motors, points, _) = align(&initial, &cones, 8, 0.8, &[0.0, 1.0]);
+        let truth = rig_poses(&[-BASELINE, BASELINE], &[gaze(), -gaze()]);
+        let (_, cones) = scene_observations(&truth);
+        let initial = rig_poses(&[-BASELINE, BASELINE], &[gaze(), -gaze() * 1.05]);
+        let (motors, points, _) = alternating_alignment(&initial, &cones, 8, 0.8, &[0.0, 1.0]);
         let cost = cone_cost(&motors, &points, &cones);
         (motors, points, cost)
     }
 
     /// Camera alignment without placing a point: each pixel's sight line is brought through
-    /// the belief of the other cameras about its point (numga's `align_rays_to_splats`). A
+    /// the belief of the other cameras about its point (numga's `ray_splat_alignment`). A
     /// cone is minus twice the log-likelihood of its pixel as a function of where the point
     /// lies, flat along the sight line, so a splat, the cones summed, is minus twice the log of
     /// the belief about its point. A pixel's cost is the least value the splat of the other
@@ -447,11 +560,11 @@ mod plane {
     /// value is the meet of the two points' polar planes paired with the line, over the
     /// stiffness along the line, `polar(h) & h`; leaving each pixel's own cone out (it
     /// vanishes along its own line) changes neither the cost nor its slope and lets the steps
-    /// converge as fast as `align_jointly`. Where along each line the belief is least, its
+    /// converge as fast as `joint_alignment`. Where along each line the belief is least, its
     /// depth, weights the cones into pixel units for the next step. The pinhole and the pixels
     /// are in the cameras' frames, `pixels[point][camera]`.
     #[cfg_attr(not(test), allow(dead_code))]
-    pub fn align_rays_to_splats(
+    pub fn ray_splat_alignment(
         initial: &[M],
         cones: &[Vec<Quadric>],
         pinhole: P,
@@ -512,7 +625,7 @@ mod plane {
             weighted = (cones.iter().zip(&depths))
                 .map(|(row, ds)| {
                     (row.iter().zip(ds))
-                        .map(|(q, d)| q.gp(1.0 / (d * d + FLOOR * FLOOR)))
+                        .map(|(q, d)| q.gp(1.0 / (d * d + DEPTH_FLOOR * DEPTH_FLOOR)))
                         .collect()
                 })
                 .collect();
@@ -539,11 +652,11 @@ mod plane {
         free: Vec<f64>,
         iterations: usize,
     ) -> Scenario {
-        let (_, cones) = observe(&three_camera_truth());
+        let (_, cones) = scene_observations(&three_camera_truth());
         let mut states = vec![initial];
         for _ in 0..iterations {
             let last = states.last().expect("a state");
-            let (next, _, _) = align(last, &cones, 1, damping, &free);
+            let (next, _, _) = alternating_alignment(last, &cones, 1, damping, &free);
             states.push(next);
         }
         Scenario {
@@ -557,7 +670,7 @@ mod plane {
 
     /// One moving camera, the right one with a 25% pan mismatch; the others anchored.
     pub fn one_camera(iterations: usize) -> Scenario {
-        let initial = rig(&[-BASELINE, BASELINE, 0.0], &[gaze(), -gaze() * 1.25, 0.0]);
+        let initial = rig_poses(&[-BASELINE, BASELINE, 0.0], &[gaze(), -gaze() * 1.25, 0.0]);
         convergence(
             "ONE MOVING CAMERA",
             initial,
@@ -569,7 +682,7 @@ mod plane {
 
     /// Two moving cameras, both perturbed; the left one anchored.
     pub fn two_cameras(iterations: usize) -> Scenario {
-        let initial = rig(
+        let initial = rig_poses(
             &[-BASELINE, BASELINE, -0.1],
             &[gaze(), -gaze() * 1.25, 0.05],
         );
@@ -586,7 +699,7 @@ mod plane {
     /// offset scaled by `[0.7, 1.2, 1]` and shifted by `[0, 0, -0.45]`, each turn scaled by
     /// `[1.6, 2.2, 1]` and turned further by `[0, 0, 0.35]`, a tenth of each step taken.
     pub fn three_cameras(iterations: usize) -> Scenario {
-        let initial = rig(
+        let initial = rig_poses(
             &[-BASELINE * 0.7, BASELINE * 1.2, -0.45],
             &[gaze() * 1.6, -gaze() * 2.2, 0.35],
         );
@@ -598,7 +711,7 @@ mod plane {
 
     /// The depth at which a camera's turn counts as much as its move, about where the
     /// landmarks are.
-    pub const LEVER: f64 = 1.5;
+    pub const ROTATION_LEVER: f64 = 1.5;
 
     /// The distance travelled along an alignment, at each state from the start: per step the
     /// pinholes' moves plus their cameras' turns counted at the lever's depth (twice the lever
@@ -611,7 +724,7 @@ mod plane {
                 .map(|(a, b)| {
                     let screw = (*b * a.reverse()).log();
                     let (from, to) = (*a >> Point::origin(), *b >> Point::origin());
-                    (to - from).ideal_norm() + 2.0 * LEVER * screw.norm()
+                    (to - from).ideal_norm() + 2.0 * ROTATION_LEVER * screw.norm()
                 })
                 .sum();
             travelled.push(travelled.last().expect("a start") + step);
@@ -621,13 +734,14 @@ mod plane {
 
     /// One moving camera as in `one_camera`, by the joint steps; each state carries each
     /// camera's own block of the information from the step taken there.
-    pub fn jointly(iterations: usize) -> Scenario {
-        let (_, cones) = observe(&three_camera_truth());
+    pub fn joint_one_camera(iterations: usize) -> Scenario {
+        let (_, cones) = scene_observations(&three_camera_truth());
         let free = vec![0.0, 1.0, 0.0];
-        let mut motors = rig(&[-BASELINE, BASELINE, 0.0], &[gaze(), -gaze() * 1.25, 0.0]);
+        let mut motors = rig_poses(&[-BASELINE, BASELINE, 0.0], &[gaze(), -gaze() * 1.25, 0.0]);
         let (mut states, mut information) = (Vec::new(), Vec::new());
         for _ in 0..=iterations {
-            let (next, _, _, joint) = align_jointly::<3>(pinhole(), &motors, &cones, 1, 0.7, &free);
+            let (next, _, _, joint) =
+                joint_alignment::<3>(pinhole(), &motors, &cones, 1, 0.7, &free);
             states.push(motors);
             information.push((0..3).map(|i| block(joint, i, i)).collect());
             motors = next;
@@ -679,13 +793,13 @@ struct Data {
 
 /// The four scenarios, and the sight cones they are measured against.
 fn data() -> Data {
-    let (_, cones) = plane::observe(&plane::three_camera_truth());
+    let (_, cones) = plane::scene_observations(&plane::three_camera_truth());
     Data {
         scenarios: vec![
             plane::one_camera(ITERATIONS),
             plane::two_cameras(ITERATIONS),
             plane::three_cameras(FREE_ITERATIONS),
-            plane::jointly(ITERATIONS),
+            plane::joint_one_camera(ITERATIONS),
         ],
         cones,
     }
@@ -713,7 +827,7 @@ fn coverage(value: f64, level: f64, pixel: f64) -> f64 {
 fn scene(c: &mut Canvas, ax: &Axes, motors: &[plane::M], cones: &[Vec<plane::Quadric>]) {
     use gax::pga2d::{Line, Motor, Point};
     let world = plane::world_cones(motors, cones);
-    let (points, fused) = plane::triangulate(motors, cones);
+    let (points, fused) = plane::triangulation(motors, cones);
     // Each camera's focal line, oriented so that a point ahead reads a positive depth.
     let focal: Vec<Line> = motors
         .iter()
@@ -902,7 +1016,7 @@ fn draw_errors(
 ) {
     const FLOOR: f64 = 1e-13;
     let cost = |m: &[plane::M]| {
-        let (points, _) = plane::triangulate(m, &data.cones);
+        let (points, _) = plane::triangulation(m, &data.cones);
         plane::cone_cost(m, &points, &data.cones).max(FLOOR) as f32
     };
     let errors = Axes::new(chart, [0.0, FREE_ITERATIONS as f32], [FLOOR as f32, 10.0]).log_y();
@@ -949,7 +1063,7 @@ fn draw_notes(c: &mut Canvas, chart: Rect, data: &Data, s: &plane::Scenario, mot
             cams.join(", ")
         }
     };
-    let (now, _) = plane::triangulate(motors, &data.cones);
+    let (now, _) = plane::triangulation(motors, &data.cones);
     let cost = plane::cone_cost(motors, &now, &data.cones);
     for (k, (text, size, light)) in [
         (
@@ -1039,15 +1153,29 @@ mod tests {
     use gax_numga_examples::rng::{Draw, rng};
     use gax_numga_examples::testing::larger;
 
+    /// How far two rigs are apart (numga's `pose_discrepancy`, by which its tests compare
+    /// motors since `6e6dbaa4`): the largest, over the cameras, of the distance between the
+    /// pinholes plus the norm of the logarithm of the motor from one pose to the other, half
+    /// the angle between them.
+    fn pose_discrepancy(a: &[plane::M], b: &[plane::M]) -> f64 {
+        let pinhole = plane::point(&[0.0, 0.0]);
+        (a.iter().zip(b))
+            .map(|(a, b)| {
+                let shift = ((*a >> pinhole) - (*b >> pinhole)).ideal_norm();
+                shift + (*a * b.reverse()).log().norm()
+            })
+            .fold(0.0, larger)
+    }
+
     /// Cone pullback and fusion reconstruct the landmarks given the true poses, and the fused
     /// precision is positive on every displacement: the splat is a bounded ellipse.
     #[test]
-    fn triangulate_cones() {
+    fn triangulation_from_cones() {
         let mut rng = rng(123);
         let truth: Vec<plane::P> = (0..6)
             .map(|_| gax::pga2d::Point::xy(rng.range(-0.6, 0.6), rng.range(1.0, 2.5)))
             .collect();
-        let motors = plane::rig(&[-0.75, 0.75], &[plane::gaze(), -plane::gaze()]);
+        let motors = plane::rig_poses(&[-0.75, 0.75], &[plane::gaze(), -plane::gaze()]);
         let camera = plane::pinhole();
         // A sensor quadric at the principal point, moved to each pixel, pulled back.
         let x = plane::plane(0);
@@ -1060,12 +1188,15 @@ mod tests {
                     .iter()
                     .map(|m| {
                         let pixel = plane::reading(camera.of(*m << *p));
-                        plane::make_cone(camera, plane::sensor_disk_at(pixel, principal, sensor))
+                        plane::make_cone(
+                            camera,
+                            plane::shifted_sensor_ball(pixel, principal, sensor),
+                        )
                     })
                     .collect()
             })
             .collect();
-        let (points, fused) = plane::triangulate(&motors, &cones);
+        let (points, fused) = plane::triangulation(&motors, &cones);
         for (p, t) in points.iter().zip(&truth) {
             assert!(p.max_abs_diff(t) < 1e-5, "{p:?} {t:?}");
         }
@@ -1078,16 +1209,89 @@ mod tests {
         }
     }
 
-    /// Alternating Newton steps on the cone value recover the scene from a perturbed camera.
+    /// Alternating Newton steps on the cone value recover the scene from a perturbed camera,
+    /// and so do the capped steps of `alignment_steps`, whose curvature gives each pose an
+    /// ellipsoid centred on its pinhole and a positive heading spread (numga's test since
+    /// `6e6dbaa4`). The numbers beside numga's bounds are numga's own at that revision, for
+    /// the same rig.
     #[test]
-    fn alternating_alignment_converges() {
-        let (truth, cones) = plane::observe(&plane::three_camera_truth());
+    fn alternating_alignment_and_pose_uncertainties() {
+        let (truth, cones) = plane::scene_observations(&plane::three_camera_truth());
         let g = plane::gaze();
-        let initial = plane::rig(&[-0.75, 0.75, 0.0], &[g, -g * 1.05, 0.0]);
-        let (start, _) = plane::triangulate(&initial, &cones);
-        let (_, points, _) = plane::align(&initial, &cones, 12, 0.9, &[0.0, 1.0, 0.0]);
+        let initial = plane::rig_poses(&[-0.75, 0.75, 0.0], &[g, -g * 1.05, 0.0]);
+        let free = [0.0, 1.0, 0.0];
+        let (start, _) = plane::triangulation(&initial, &cones);
+        let (_, points, _) = plane::alternating_alignment(&initial, &cones, 12, 0.9, &free);
         let (e0, e1) = (plane::rmse(&start, &truth), plane::rmse(&points, &truth));
         assert!(e1 < e0 && e1 < 0.02, "{e0} {e1}");
+
+        let pinhole = plane::point(&[0.0, 0.0]);
+        let states: Vec<plane::AlignmentState> =
+            plane::alignment_steps(&initial, &cones, pinhole, &free, 4.0, 0.08, 1.5)
+                .take(6)
+                .collect();
+        let errors: Vec<f64> = (states.iter())
+            .map(|s| plane::rmse(&s.centres, &truth))
+            .collect();
+        assert!(errors[5] < e0, "{errors:?}");
+        // numga's RMS distances of the six states (the first is the initial rig's).
+        let numgas = [
+            0.047_933_309_105_130_24,
+            0.023_970_927_374_945_65,
+            0.009_072_663_205_942_418,
+            0.003_518_535_793_635_962,
+            0.001_327_004_244_471_263_9,
+            0.000_489_009_421_323_188_8,
+        ];
+        assert!((errors[0] - e0).abs() < 1e-15);
+        for (e, n) in errors.iter().zip(numgas) {
+            assert!((e - n).abs() < 1e-12, "{e} {n}");
+        }
+        // The anchored cameras stay; the state carries the cones and splats it was made from.
+        let last = &states[5];
+        assert!(
+            pose_discrepancy(&[last.poses[0], last.poses[2]], &[initial[0], initial[2]]) == 0.0
+        );
+        assert_eq!(last.world_cones, plane::world_cones(&last.poses, &cones));
+        assert_eq!(last.splats, plane::triangulation(&last.poses, &cones).1);
+
+        let x = plane::plane(0);
+        let ahead = gax::pga2d::Direction::new(0.0, 1.0);
+        let (ellipsoids, spreads) =
+            plane::pose_uncertainties(&last.poses, &last.curvature, pinhole, x, ahead, 0.035, 3.0);
+        let value = |q: &plane::Quadric, p: plane::P| (q.of(p) & p).s();
+        // numga's values of each ellipsoid a centimetre from its pinhole along x and along y,
+        // and its heading spreads.
+        let along_x = [
+            -0.996_985_357_997_088_2,
+            -0.996_345_781_155_563_4,
+            -0.994_327_810_949_329_8,
+        ];
+        let along_y = [
+            -0.994_653_173_129_748_2,
+            -0.995_128_479_654_301_4,
+            -0.996_189_042_950_090_1,
+        ];
+        let numgas_spreads = [
+            0.079_128_168_968_763_22,
+            0.075_698_309_226_358_84,
+            0.070_036_666_814_956_2,
+        ];
+        for (c, (ellipsoid, pose)) in ellipsoids.iter().zip(&last.poses).enumerate() {
+            let centre = *pose >> pinhole;
+            // numga's check: the pinhole's polar is the plane at infinity, which has no norm.
+            assert!(ellipsoid.of(centre).norm() < 1e-10);
+            assert!((value(ellipsoid, centre) + 1.0).abs() < 1e-10);
+            let beside = centre + gax::pga2d::Point::direction(0.01, 0.0);
+            let above = centre + gax::pga2d::Point::direction(0.0, 0.01);
+            assert!((value(ellipsoid, beside) - along_x[c]).abs() < 1e-9);
+            assert!((value(ellipsoid, above) - along_y[c]).abs() < 1e-9);
+            assert!(spreads[c] > 0.0);
+            assert!(
+                (spreads[c] - numgas_spreads[c]).abs() < 1e-10,
+                "{spreads:?}"
+            );
+        }
     }
 
     /// With two cameras free, a point's response to a step of one changes the cost seen by the
@@ -1095,16 +1299,16 @@ mod tests {
     /// anchored the scale of the scene is free, so the cone cost, not the distance to the true
     /// poses, measures convergence.
     #[test]
-    fn the_joint_step_moves_two_free_cameras_together() {
-        let (_, cones) = plane::observe(&plane::three_camera_truth());
+    fn joint_alignment_moves_two_free_cameras_together() {
+        let (_, cones) = plane::scene_observations(&plane::three_camera_truth());
         let g = plane::gaze();
-        let mut motors = plane::rig(&[-0.75, 0.75 * 1.1, 0.15], &[g, -g * 1.25, 0.12]);
-        let cost = |m: &[plane::M]| plane::cone_cost(m, &plane::triangulate(m, &cones).0, &cones);
+        let mut motors = plane::rig_poses(&[-0.75, 0.75 * 1.1, 0.15], &[g, -g * 1.25, 0.12]);
+        let cost = |m: &[plane::M]| plane::cone_cost(m, &plane::triangulation(m, &cones).0, &cones);
         let initial = cost(&motors);
         let mut previous = motors.clone();
         for _ in 0..5 {
             previous = motors.clone();
-            motors = plane::align_jointly::<3>(
+            motors = plane::joint_alignment::<3>(
                 plane::pinhole(),
                 &motors,
                 &cones,
@@ -1119,20 +1323,18 @@ mod tests {
             "{} {initial}",
             cost(&motors)
         );
-        for (a, b) in motors.iter().zip(&previous) {
-            assert!(a.max_abs_diff(b) < 1e-5);
-        }
+        assert!(pose_discrepancy(&motors, &previous) < 1e-5);
     }
 
     /// Aligning sight lines to the other cameras' beliefs, weighted into pixel units by depths
     /// read off those beliefs, recovers the perturbed camera as the joint step does, without
     /// placing a point.
     #[test]
-    fn ray_alignment_matches_the_joint_step() {
+    fn ray_splat_alignment_matches_joint_alignment() {
         let truth_motors = plane::three_camera_truth();
-        let (truth, cones) = plane::observe(&truth_motors);
+        let (truth, cones) = plane::scene_observations(&truth_motors);
         let g = plane::gaze();
-        let initial = plane::rig(&[-0.75, 0.75, 0.0], &[g, -g * 1.05, 0.0]);
+        let initial = plane::rig_poses(&[-0.75, 0.75, 0.0], &[g, -g * 1.05, 0.0]);
         let free = [0.0, 1.0, 0.0];
         let camera = plane::pinhole();
         let pixels: Vec<Vec<plane::P>> = (truth.iter())
@@ -1142,7 +1344,7 @@ mod tests {
                     .collect()
             })
             .collect();
-        let (by_rays, _) = plane::align_rays_to_splats(
+        let (by_rays, _) = plane::ray_splat_alignment(
             &initial,
             &cones,
             plane::point(&[0.0, 0.0]),
@@ -1152,22 +1354,26 @@ mod tests {
             &free,
         );
         let (jointly, _, _, _) =
-            plane::align_jointly::<3>(camera, &initial, &cones, 10, 1.0, &free);
-        for ((a, b), t) in by_rays.iter().zip(&jointly).zip(&truth_motors) {
-            assert!(a.max_abs_diff(t) < 1e-10, "{a:?} {t:?}");
-            assert!(a.max_abs_diff(b) < 1e-10, "{a:?} {b:?}");
-        }
+            plane::joint_alignment::<3>(camera, &initial, &cones, 10, 1.0, &free);
+        // numga's bound is 1e-9 since `6e6dbaa4` (1e-10 on the coefficients before); the port
+        // keeps 1e-10 on the new measure, where numga itself reaches 8e-15.
+        let to_truth = pose_discrepancy(&by_rays, &truth_motors);
+        let to_joint = pose_discrepancy(&by_rays, &jointly);
+        assert!(
+            to_truth < 1e-10 && to_joint < 1e-10,
+            "{to_truth} {to_joint}"
+        );
     }
 
     /// The joint step with the Schur complement converges and returns the pose information:
     /// symmetric, zero on the anchored cameras, positive definite on the moving one.
     #[test]
     fn joint_alignment_converges_and_yields_information() {
-        let (truth, cones) = plane::observe(&plane::three_camera_truth());
+        let (truth, cones) = plane::scene_observations(&plane::three_camera_truth());
         let g = plane::gaze();
-        let initial = plane::rig(&[-0.75, 0.75, 0.0], &[g, -g * 1.05, 0.0]);
-        let (start, _) = plane::triangulate(&initial, &cones);
-        let (_, points, _, information) = plane::align_jointly::<3>(
+        let initial = plane::rig_poses(&[-0.75, 0.75, 0.0], &[g, -g * 1.05, 0.0]);
+        let (start, _) = plane::triangulation(&initial, &cones);
+        let (_, points, _, information) = plane::joint_alignment::<3>(
             plane::pinhole(),
             &initial,
             &cones,
@@ -1201,7 +1407,8 @@ mod tests {
         assert!(values.iter().all(|v| *v > 0.0), "{values:?}");
     }
 
-    /// The figure's scenario: two cameras aligned, the cone cost vanishes.
+    /// The figure's scenario: two cameras aligned, the cone cost vanishes (within 1e-12, the
+    /// bound numga loosened to 1e-10 at `6e6dbaa4`; numga's own cost is 2e-16).
     #[test]
     fn the_two_camera_rig_aligns() {
         let (_, _, cost) = plane::aligned_pair();
@@ -1211,18 +1418,22 @@ mod tests {
     /// Each convergence scenario lowers the cone cost at its fused points, step by step. The
     /// alternating solver converges linearly and slowly (about 7% of the pan error per step at
     /// numga's damping 0.38: the points follow the moving camera), the Schur complement step,
-    /// which moves the points with the cameras, to a hundredth of a millimetre in ten steps.
+    /// which moves the points with the cameras, to a hundredth of a millimetre in ten steps:
+    /// from the same overturned camera the joint steps end below a hundredth of the cost the
+    /// alternating ones end at (the fact numga's scenario added at `6e6dbaa4`, with the
+    /// halving of the one- and two-camera costs, which the port had for every scenario).
     #[test]
     fn the_scenarios_converge() {
-        let (truth, cones) = plane::observe(&plane::three_camera_truth());
+        let (truth, cones) = plane::scene_observations(&plane::three_camera_truth());
+        let mut last_costs = Vec::new();
         for s in [
             plane::one_camera(10),
             plane::two_cameras(10),
             plane::three_cameras(30),
-            plane::jointly(10),
+            plane::joint_one_camera(10),
         ] {
             let cost =
-                |m: &[plane::M]| plane::cone_cost(m, &plane::triangulate(m, &cones).0, &cones);
+                |m: &[plane::M]| plane::cone_cost(m, &plane::triangulation(m, &cones).0, &cones);
             let costs: Vec<f64> = s.states.iter().map(|m| cost(m)).collect();
             assert!(
                 costs.windows(2).all(|w| w[1] < w[0]),
@@ -1231,9 +1442,15 @@ mod tests {
             );
             let last = costs.len() - 1;
             assert!(costs[last] < 0.5 * costs[0], "{} {costs:?}", s.name);
+            last_costs.push(costs[last]);
         }
-        let s = plane::jointly(10);
-        let error = plane::rmse(&plane::triangulate(&s.states[10], &cones).0, &truth);
+        let (one_camera, jointly) = (last_costs[0], last_costs[3]);
+        assert!(jointly < 1e-2 * one_camera, "{jointly} {one_camera}");
+        // numga's two costs at `6e6dbaa4`: 6.4455865565918695e-3 and 5.37e-13.
+        assert!((one_camera - 6.445_586_556_591_869_5e-3).abs() < 1e-12);
+        assert!(jointly < 1e-11);
+        let s = plane::joint_one_camera(10);
+        let error = plane::rmse(&plane::triangulation(&s.states[10], &cones).0, &truth);
         assert!(error < 1e-4, "{error}");
     }
 
@@ -1242,15 +1459,15 @@ mod tests {
     #[test]
     fn the_pace_counts_moves_and_turns() {
         let states = vec![
-            plane::rig(&[0.0, 1.0], &[0.0, 0.0]),
-            plane::rig(&[0.3, 1.0], &[0.0, 0.0]),
-            plane::rig(&[0.3, 1.0], &[0.0, 0.2]),
+            plane::rig_poses(&[0.0, 1.0], &[0.0, 0.0]),
+            plane::rig_poses(&[0.3, 1.0], &[0.0, 0.0]),
+            plane::rig_poses(&[0.3, 1.0], &[0.0, 0.2]),
         ];
         let pace = plane::pace(&states);
         assert!((pace[1] - 0.3).abs() < 1e-12, "{pace:?}");
         // The turn about the pinhole moves it nowhere.
         assert!(
-            (pace[2] - 0.3 - plane::LEVER * 0.2).abs() < 1e-12,
+            (pace[2] - 0.3 - plane::ROTATION_LEVER * 0.2).abs() < 1e-12,
             "{pace:?}"
         );
     }
@@ -1304,7 +1521,10 @@ mod tests {
                     .iter()
                     .map(|m| {
                         let pixel = space::reading(camera.of(*m << q));
-                        space::make_cone(camera, space::sensor_disk_at(pixel, principal, sensor))
+                        space::make_cone(
+                            camera,
+                            space::shifted_sensor_ball(pixel, principal, sensor),
+                        )
                     })
                     .collect()
             })
@@ -1315,7 +1535,7 @@ mod tests {
     /// In space the moving camera returns from pose errors of tens of degrees and most of a
     /// metre.
     #[test]
-    fn alignment_3d_recovers_a_badly_perturbed_camera() {
+    fn alignment_3d_recovers_large_perturbation() {
         let (truth, cones) = rig_3d();
         // Rotation vectors in degrees (a turn by the length about the direction), translations
         // and iterations.
@@ -1331,9 +1551,10 @@ mod tests {
                     spin.ideal_norm().to_radians(),
                 );
             let motors = vec![truth[0], perturbation * truth[1], truth[2]];
-            let (start, _) = space::triangulate(&motors, &cones);
+            let (start, _) = space::triangulation(&motors, &cones);
             let initial_cost = space::cone_cost(&motors, &start, &cones);
-            let (est, points, _) = space::align(&motors, &cones, iterations, 0.7, &[0.0, 1.0, 0.0]);
+            let (est, points, _) =
+                space::alternating_alignment(&motors, &cones, iterations, 0.7, &[0.0, 1.0, 0.0]);
             let centre = est[1] >> space::point(&[0.0, 0.0, 0.0]);
             let true_centre = space::point(&[0.75, 0.0, 0.0]);
             assert!(centre.max_abs_diff(&true_centre) < 0.02, "{centre:?}");
@@ -1355,12 +1576,13 @@ mod tests {
 
     /// In space, the second camera panned 5% too far aligns with the other two anchored.
     #[test]
-    fn alignment_3d_converges_from_a_small_perturbation() {
+    fn alignment_3d_converges_from_small_perturbation() {
         let (truth, cones) = rig_3d();
         let motors = vec![truth[0], right_camera(18f64.to_radians() * 1.05), truth[2]];
         let landmarks = landmarks();
-        let (start, _) = space::triangulate(&motors, &cones);
-        let (_, points, _) = space::align(&motors, &cones, 10, 0.9, &[0.0, 1.0, 0.0]);
+        let (start, _) = space::triangulation(&motors, &cones);
+        let (_, points, _) =
+            space::alternating_alignment(&motors, &cones, 10, 0.9, &[0.0, 1.0, 0.0]);
         let (e0, e1) = (
             space::rmse(&start, &landmarks),
             space::rmse(&points, &landmarks),
@@ -1389,7 +1611,7 @@ mod tests {
         }
         let numga = plane::Tw::from_coeffs([0.0, -0.375, 0.0]).exp()
             * plane::Tw::from_coeffs([0.0, 0.0, theta / 2.0]).exp();
-        let m = plane::rig(&[0.75], &[theta])[0];
+        let m = plane::rig_poses(&[0.75], &[theta])[0];
         assert!(m.into_inner().approx_eq(&numga.into_inner(), 1e-15));
     }
 
@@ -1420,6 +1642,7 @@ mod tests {
         })
     }
 
+    /// The port's own since numga dropped the test at `6e6dbaa4`.
     /// Derivatives with respect to the field of the free cameras' twists, `Sites<Twist, 2>`: the
     /// Hessian couples every camera with the other through the landmarks they share, and its
     /// Newton step is the one the Hessian of the twelve coefficients at once gives (nested duals
