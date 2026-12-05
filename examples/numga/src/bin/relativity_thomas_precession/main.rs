@@ -79,20 +79,21 @@ fn scene() -> Scene {
         .iter()
         .map(|g| orbit_velocities(*g, ORBIT_STEPS))
         .collect();
-    let (positions, path) = box_path(BOX_HALF_WIDTH, BOX_MOMENTUM, FLIGHT_FRAMES, BOUNCE_STEPS);
+    let (positions, path) =
+        box_trajectory(BOX_HALF_WIDTH, BOX_MOMENTUM, FLIGHT_FRAMES, BOUNCE_STEPS);
     let box_positions: Vec<Velocity> = (0..LOOPS).flat_map(|_| positions.clone()).collect();
     let box_path: Vec<Velocity> = (0..LOOPS).flat_map(|_| path.clone()).collect();
     let magic = magic(MUON_ANOMALY);
     Scene {
         boosts: rapidities()
             .into_iter()
-            .map(|r| two_boosts(r, EDGE_SAMPLES))
+            .map(|r| two_boost_states(r, EDGE_SAMPLES))
             .collect(),
-        orbit_spins: orbits.iter().map(|o| orbit_spins(o)).collect(),
+        orbit_spins: orbits.iter().map(|o| orbit_states(o)).collect(),
         orbits,
-        box_spins: bouncing(&box_path),
+        box_spins: box_states(&box_path),
         box_positions,
-        ring: ring(
+        ring: ring_states(
             magic,
             (RING_MAGNETIC, 0.0),
             MUON_ANOMALY,
@@ -143,14 +144,14 @@ fn disk_axes(c: &mut Canvas, rect: Rect, centre: Point2, half_width: f32) -> Axe
     ax
 }
 
-/// The rocket's two boosts, the swell played forward and back.
+/// The rocket's two boosts, their rapidity swelling and falling back over the loop.
 fn boosts_panel(c: &mut Canvas, rect: Rect, sc: &Scene, t: f32) {
-    let n = sc.boosts.len();
-    let k = at(t, 2 * n - 2);
-    let now = &sc.boosts[if k < n { k } else { 2 * n - 2 - k }];
+    let now = &sc.boosts[at(t, sc.boosts.len())];
     let ax = disk_axes(c, rect, Point2::xy(0.5, 0.2), 0.62);
-    let outline: Vec<Point2> = now.triangle.iter().map(|v| disk(*v)).collect();
+    let mut outline: Vec<Point2> = now.triangle.iter().map(|v| disk(*v)).collect();
     ax.fill(c, &outline, palette::BLUE.faded(0.3), 0.4);
+    // The sides are sampled without their ends: the outline closes on its first point.
+    outline.push(outline[0]);
     ax.polyline(c, &outline, 1.0, palette::INK);
     let tails = now.corners.map(disk);
     let straight = unit(space()[0]).gp(DISK_ARROW as f32);

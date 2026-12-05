@@ -1,10 +1,11 @@
-//! Thomas precession's mathematics, numga's `core.py` and `scenarios.py`: boosts as rotors,
-//! velocities on the hyperboloid, spins carried by pure boosts, and the frame of a particle with
-//! a magnetic moment turned by the Bargmann-Michel-Telegdi bivector.
+//! Thomas precession's mathematics, numga's `core.py` and `scenarios.py` at `6e6dbaa4`: boosts
+//! as rotors, velocities on the hyperboloid, spins carried by pure boosts, and the frame of a
+//! particle with a magnetic moment turned by the Bargmann-Michel-Telegdi bivector.
 
 use super::spacetime::{
     Bivector, Direction, Even, Vector, in_space, intrinsic, space, t, time, x, y, z,
 };
+use gax::Unit;
 
 /// A velocity, an event or a direction: an intrinsic trivector (numga's antivector).
 pub type Velocity = Direction;
@@ -25,37 +26,33 @@ pub fn exp(b: Bivector) -> Rotor {
 
 /// The pure boost by `rapidity` along a unit spatial direction: a turn in the plane of the
 /// direction and time, their join, which the Hodge dual turns into a generator.
-pub fn boost(direction: Direction, rapidity: f64) -> Rotor {
+pub fn pure_boost(direction: Direction, rapidity: f64) -> Rotor {
     exp((direction & time()).hodge().gp(rapidity / 2.0))
 }
 
-/// The pure boost carrying the lab's time direction to `velocity`.
-pub fn rest_boost(velocity: Velocity) -> Rotor {
-    (velocity * time().inverse()).sqrt().into_inner()
+/// The pure boost from velocity `tail` to velocity `head`, in their plane: the square root of
+/// their ratio.
+pub fn step_boost(tail: Velocity, head: Velocity) -> Unit<Rotor> {
+    (head * tail.inverse()).sqrt()
 }
 
 /// A spin of the frame moving at `velocity`, as the observer at rest reads it: after the pure
 /// boost back to rest.
-pub fn lab_view(velocity: Velocity, spin: Spin) -> Spin {
-    (time() * velocity.inverse()).sqrt() >> spin
+pub fn lab_spin(velocity: Velocity, spin: Spin) -> Spin {
+    step_boost(velocity, time()) >> spin
 }
 
-/// The pure boost from velocity `tail` to velocity `head`, in their plane.
-pub fn transport(tail: Velocity, head: Velocity) -> Rotor {
-    (head * tail.inverse()).sqrt().into_inner()
-}
-
-/// The velocities along the pure boost from `tail` to `head`, at `samples` fractions of the way
-/// from none to all.
-pub fn geodesic(tail: Velocity, head: Velocity, samples: usize) -> Vec<Velocity> {
-    let generator = (head * tail.inverse()).sqrt().log();
+/// The velocities along the pure boost from `tail` to `head`, at `samples` even fractions of
+/// the way from none, without the end.
+pub fn geodesic_velocities(tail: Velocity, head: Velocity, samples: usize) -> Vec<Velocity> {
+    let generator = step_boost(tail, head).log();
     (0..samples)
-        .map(|k| exp(generator.gp(k as f64 / (samples - 1) as f64)) >> tail)
+        .map(|k| exp(generator.gp(k as f64 / samples as f64)) >> tail)
         .collect()
 }
 
 /// The velocity whose spatial part is `spatial`: the unit direction in time above it.
-pub fn on_hyperboloid(spatial: Direction) -> Velocity {
+pub fn hyperboloid_velocity(spatial: Direction) -> Velocity {
     // The mass shell: the energy √(1 + p²) of the momentum per unit mass.
     #[allow(clippy::disallowed_methods)]
     let height = (1.0 + (spatial * spatial).s()).sqrt();
@@ -64,11 +61,11 @@ pub fn on_hyperboloid(spatial: Direction) -> Velocity {
 
 /// A spin carried along a path of velocities by the pure boost between each velocity and the
 /// next, torque-free: the spin at each velocity.
-pub fn carried(velocities: &[Velocity], spin: Spin) -> Vec<Spin> {
+pub fn carried_spins(velocities: &[Velocity], spin: Spin) -> Vec<Spin> {
     let mut spins = vec![spin];
     for w in velocities.windows(2) {
         let last = spins[spins.len() - 1];
-        spins.push(transport(w[0], w[1]) >> last);
+        spins.push(step_boost(w[0], w[1]) >> last);
     }
     spins
 }
@@ -142,21 +139,23 @@ pub fn anomalous_angle(velocity: Velocity, spin: Spin) -> f64 {
     let along: Spin = direction.commutator(xy()) & z().hodge();
     // The product of two such patches is the rotor through their angle, read by pairing with
     // the orbit's patch.
-    let turn = (along.inverse() * lab_view(velocity, spin)).unit().log();
+    let turn = (along.inverse() * lab_spin(velocity, spin)).unit().log();
     (turn & xy().hodge()).s()
 }
 
 // --- the scenes -------------------------------------------------------------------------
 
 /// The rocket's two equal boosts, their rapidity swelling and shrinking between two values over
-/// the loop, and the samples along each side of the triangle of velocities.
-pub const BOOST_FRAMES: usize = 120 / 2 + 1;
+/// a cosine loop of this many frames, and the samples along each side of the triangle of
+/// velocities, the side's end left to the next side.
+pub const BOOST_FRAMES: usize = 120;
 pub const MIN_RAPIDITY: f64 = 0.8;
 pub const MAX_RAPIDITY: f64 = 2.0;
-pub const EDGE_SAMPLES: usize = 32;
-/// Lorentz factors of the circular orbits, their steps around, and the steps between frames.
+pub const EDGE_SAMPLES: usize = 31;
+/// Lorentz factors of the circular orbits, their steps around, and the steps between frames:
+/// a whole number of strides, so the last frame shown is the closed orbit.
 pub const ORBIT_GAMMAS: [f64; 3] = [1.25, 1.5, 1.75];
-pub const ORBIT_STEPS: usize = 450;
+pub const ORBIT_STEPS: usize = 448;
 pub const ORBIT_STRIDE: usize = 4;
 /// The box's half width, the gyroscope's momentum per unit mass along each axis, the frames of
 /// each flight and the steps of each bounce, and the round trips shown.
@@ -198,7 +197,7 @@ pub fn magic(anomaly: f64) -> f64 {
 /// The swell of the rocket's rapidity at each frame.
 pub fn rapidities() -> Vec<f64> {
     (0..BOOST_FRAMES)
-        .map(|k| core::f64::consts::PI * k as f64 / (BOOST_FRAMES - 1) as f64)
+        .map(|k| core::f64::consts::TAU * k as f64 / BOOST_FRAMES as f64)
         .map(|a| {
             MIN_RAPIDITY + (MAX_RAPIDITY - MIN_RAPIDITY) * gax_numga_examples::signal::haversine(a)
         })
@@ -217,22 +216,22 @@ pub struct TwoBoosts {
 
 /// The rocket boosting along its own `x` and then its own `y` by a rapidity, and straight back
 /// to rest.
-pub fn two_boosts(rapidity: f64, samples: usize) -> TwoBoosts {
+pub fn two_boost_states(rapidity: f64, samples: usize) -> TwoBoosts {
     let [ax, ay, _] = space();
-    let first = boost(ax, rapidity);
-    let rocket = first * boost(ay, rapidity);
+    let first = pure_boost(ax, rapidity);
+    let rocket = first * pure_boost(ay, rapidity);
     let (corner, velocity) = (first >> time(), rocket >> time());
     let triangle = [(time(), corner), (corner, velocity), (velocity, time())]
         .into_iter()
-        .flat_map(|(a, b)| geodesic(a, b, samples))
+        .flat_map(|(a, b)| geodesic_velocities(a, b, samples))
         .collect();
     TwoBoosts {
         triangle,
         corners: [time(), corner, velocity],
         axes: [
             ax,
-            rest_boost(corner).reverse() >> (first >> ax),
-            rest_boost(velocity).reverse() >> (rocket >> ax),
+            step_boost(corner, time()) >> (first >> ax),
+            step_boost(velocity, time()) >> (rocket >> ax),
         ],
     }
 }
@@ -240,16 +239,19 @@ pub fn two_boosts(rapidity: f64, samples: usize) -> TwoBoosts {
 /// The turn a rocket's two equal boosts along its own `x` and `y` leave behind: their product
 /// after the straight boost from rest to the same velocity is undone.
 #[cfg(test)]
-pub fn wigner_turn(rapidity: f64) -> Rotor {
+pub fn wigner_rotor(rapidity: f64) -> Rotor {
     let [ax, ay, _] = space();
-    let rocket = boost(ax, rapidity) * boost(ay, rapidity);
-    rest_boost(rocket >> time()).reverse() * rocket
+    let rocket = pure_boost(ax, rapidity) * pure_boost(ay, rapidity);
+    // The boost back to rest as the reverse of the boost from rest: the inverse of `time` is
+    // exact, a fast velocity's is not, and with `step_boost(velocity, time)` (numga's head,
+    // which asks 1e-6 of the turn) the turn's image of time misses by 1.3e-11 at rapidity 2.
+    step_boost(time(), rocket >> time()).into_inner().reverse() * rocket
 }
 
 /// Twice the turn's angle in `xy`: twice its logarithm's scalar product with `xy`.
 #[cfg(test)]
 pub fn wigner_angle(rapidity: f64) -> f64 {
-    2.0 * wigner_turn(rapidity).unit().log().scalar_product(xy()).s()
+    2.0 * wigner_rotor(rapidity).unit().log().scalar_product(xy()).s()
 }
 
 /// Velocities around the circular orbit at a Lorentz factor, counterclockwise from moving along
@@ -259,26 +261,26 @@ pub fn orbit_velocities(gamma: f64, steps: usize) -> Vec<Velocity> {
         .map(|k| core::f64::consts::TAU * k as f64 / steps as f64)
         .map(|phase| {
             let direction = exp(xy().gp(-phase / 2.0)) >> space()[1];
-            boost(direction, gamma.acosh()) >> time()
+            pure_boost(direction, gamma.acosh()) >> time()
         })
         .collect()
 }
 
 /// The spin at every velocity of an orbit, carried from the gyroscope's spin in the orbit's
 /// first frame, as the observer at rest reads it.
-pub fn orbit_spins(velocities: &[Velocity]) -> Vec<Spin> {
-    let start = rest_boost(velocities[0]) >> gyroscope_spin();
-    carried(velocities, start)
+pub fn orbit_states(velocities: &[Velocity]) -> Vec<Spin> {
+    let start = step_boost(time(), velocities[0]) >> gyroscope_spin();
+    carried_spins(velocities, start)
         .into_iter()
         .zip(velocities)
-        .map(|(s, v)| lab_view(*v, s))
+        .map(|(s, v)| lab_spin(*v, s))
         .collect()
 }
 
 /// One round trip of a particle bouncing along a diamond between the midpoints of a square
 /// box's walls: its positions and velocities. In flight the velocity holds; at a wall the
 /// momentum along the wall holds and the momentum across it reverses.
-pub fn box_path(
+pub fn box_trajectory(
     half_width: f64,
     momentum: f64,
     flight: usize,
@@ -298,11 +300,11 @@ pub fn box_path(
         let (before, after) = (corners[wall + 1], corners[wall + 2]);
         for k in 0..flight {
             positions.push(start + (end - start).gp(share(k, flight)));
-            velocities.push(on_hyperboloid(before));
+            velocities.push(hyperboloid_velocity(before));
         }
         for k in 0..bounce {
             positions.push(end);
-            velocities.push(on_hyperboloid(
+            velocities.push(hyperboloid_velocity(
                 before + (after - before).gp(share(k, bounce)),
             ));
         }
@@ -311,12 +313,12 @@ pub fn box_path(
 }
 
 /// The spin carried along the box's path, as the observer at rest reads it at each step.
-pub fn bouncing(velocities: &[Velocity]) -> Vec<Spin> {
-    let start = rest_boost(velocities[0]) >> gyroscope_spin();
-    carried(velocities, start)
+pub fn box_states(velocities: &[Velocity]) -> Vec<Spin> {
+    let start = step_boost(time(), velocities[0]) >> gyroscope_spin();
+    carried_spins(velocities, start)
         .into_iter()
         .zip(velocities)
-        .map(|(s, v)| lab_view(*v, s))
+        .map(|(s, v)| lab_spin(*v, s))
         .collect()
 }
 
@@ -334,7 +336,7 @@ pub fn square_area(a: f64) -> f64 {
 /// lies along the momentum.
 pub fn ring_start(gamma: f64, magnetic: f64, electric: f64) -> (Velocity, Rotor) {
     let event = space()[0].gp(ring_radius(gamma, magnetic, electric));
-    (event, boost(space()[1], gamma.acosh()))
+    (event, pure_boost(space()[1], gamma.acosh()))
 }
 
 /// A frame of the storage ring: the particle's event, velocity, and spin as the observer at
@@ -346,7 +348,7 @@ pub struct RingState {
 }
 
 /// Every `stride`-th step of a particle's turns around the ring.
-pub fn ring(
+pub fn ring_states(
     gamma: f64,
     ring: (f64, f64),
     anomaly: f64,
@@ -365,7 +367,7 @@ pub fn ring(
             states.push(RingState {
                 event,
                 velocity,
-                spin: lab_view(velocity, frame >> muon_spin()),
+                spin: lab_spin(velocity, frame >> muon_spin()),
             });
         }
         (event, frame) = bmt_step(
@@ -442,12 +444,15 @@ mod tests {
     }
 
     /// numga's first test, and the scenario's at every frame of the swell: two equal
-    /// perpendicular boosts leave a pure turn, by the closed form `-2 atan(tanh²(η/2))`.
+    /// perpendicular boosts leave a pure turn, by the closed form `-2 atan(tanh²(η/2))`. At
+    /// 1e-12 and on the whole time direction, as at `35797de`; the head asks 1e-6 of its time
+    /// reading alone.
     #[test]
     fn two_equal_perpendicular_boosts_leave_the_closed_form_turn() {
         for rapidity in [0.3, 1.0, 2.0].into_iter().chain(rapidities()) {
-            let turn = wigner_turn(rapidity);
-            assert!((turn >> time()).abs_diff_eq(&time(), 1e-12));
+            let turn = wigner_rotor(rapidity);
+            let miss = (turn >> time()).max_abs_diff(&time());
+            assert!(miss < 1e-12, "{rapidity}: {miss:e}");
             let expected = -2.0 * (rapidity / 2.0).tanh().powi(2).atan();
             assert!(
                 (wigner_angle(rapidity) - expected).abs() < 1e-12,
@@ -456,22 +461,24 @@ mod tests {
         }
     }
 
-    /// numga's scenario check: the turn is the area of the triangle of velocities, half a turn
-    /// less twice the angle at rest.
+    /// The turn is the area of the triangle of velocities, half a turn less twice the angle at
+    /// rest: numga's scenario check at `35797de`, dropped at the head and kept here as the
+    /// port's own.
     #[test]
     #[allow(clippy::disallowed_methods)] // the angle at rest, the reference
     fn the_turn_is_the_triangles_area() {
         for rapidity in rapidities() {
             let [ax, ay, _] = space();
-            let last = (boost(ax, rapidity) * boost(ay, rapidity)) >> time();
+            let last = (pure_boost(ax, rapidity) * pure_boost(ay, rapidity)) >> time();
             let [x, y] = planar(last);
             let expected = -(core::f64::consts::FRAC_PI_2 - 2.0 * y.atan2(x));
             assert!((wigner_angle(rapidity) - expected).abs() < 1e-12);
         }
     }
 
-    /// numga's second test, and the scenario's at three speeds: around a circular orbit the
-    /// spin turns back by the cap's area, `2π (γ - 1)`.
+    /// The scenario's check at three speeds, and numga's second test at `35797de` (dropped at
+    /// the head, kept here): around a circular orbit the spin turns back by the cap's area,
+    /// `2π (γ - 1)`. The scenario's orbit closes on a frame shown.
     #[test]
     fn a_circular_orbit_turns_the_spin_back_by_the_caps_area() {
         for (gammas, steps, tol) in [
@@ -479,20 +486,43 @@ mod tests {
             (&ORBIT_GAMMAS[..], ORBIT_STEPS, 5e-3),
         ] {
             for gamma in gammas {
-                let spins = orbit_spins(&orbit_velocities(*gamma, steps));
+                let spins = orbit_states(&orbit_velocities(*gamma, steps));
                 let turn = exp(xy().gp(core::f64::consts::PI * (gamma - 1.0)));
                 let expected = turn >> gyroscope_spin();
                 assert!(near(spins[steps], expected, tol), "{gamma}");
             }
         }
+        assert_eq!(ORBIT_STEPS % ORBIT_STRIDE, 0);
+    }
+
+    /// The head's scenario check: in the purely magnetic ring at the magic Lorentz factor, three
+    /// turns advance the spin the observer at rest reads by `6π a γ`, the anomaly's share of
+    /// the cyclotron turns.
+    #[test]
+    fn three_turns_in_the_magnetic_ring_advance_the_spin_by_the_anomaly() {
+        let gamma = magic(MUON_ANOMALY);
+        let states = ring_states(
+            gamma,
+            (RING_MAGNETIC, 0.0),
+            MUON_ANOMALY,
+            RING_TURNS,
+            RING_TURN_STEPS,
+            RING_STRIDE,
+        );
+        assert_eq!(states.len(), RING_TURNS * RING_TURN_STEPS / RING_STRIDE + 1);
+        let angle = core::f64::consts::PI * RING_TURNS as f64 * MUON_ANOMALY * gamma;
+        let expected = exp(xy().gp(-angle)) >> states[0].spin;
+        let last = states[states.len() - 1].spin;
+        let miss = (last - expected).norm();
+        assert!(miss < 5e-3, "{miss}");
     }
 
     /// numga's third test, and the scenario's three round trips: each round trip in the box
     /// turns the spin back by the area the square of momenta encloses on the hyperboloid.
     #[test]
     fn each_round_trip_in_the_box_turns_the_spin_back_by_its_area() {
-        let (_, path) = box_path(1.0, BOX_MOMENTUM, 2, 60);
-        let spins = bouncing(&path);
+        let (_, path) = box_trajectory(1.0, BOX_MOMENTUM, 2, 60);
+        let spins = box_states(&path);
         let expected = exp(xy().gp(square_area(BOX_MOMENTUM) / 2.0)) >> gyroscope_spin();
         let last = spins[spins.len() - 1];
         assert!(
@@ -501,16 +531,17 @@ mod tests {
             path[0]
         );
 
-        let (_, path) = box_path(BOX_HALF_WIDTH, BOX_MOMENTUM, FLIGHT_FRAMES, BOUNCE_STEPS);
+        let (_, path) = box_trajectory(BOX_HALF_WIDTH, BOX_MOMENTUM, FLIGHT_FRAMES, BOUNCE_STEPS);
         let path: Vec<Velocity> = (0..LOOPS).flat_map(|_| path.iter().copied()).collect();
-        let spins = bouncing(&path);
+        let spins = box_states(&path);
         let area = LOOPS as f64 * square_area(BOX_MOMENTUM);
         let expected = exp(xy().gp(area / 2.0)) >> gyroscope_spin();
         assert!(near(spins[spins.len() - 1], expected, 5e-2));
     }
 
-    /// numga's fourth test: at the magic Lorentz factor the electric field drops out of the
-    /// anomalous rate; at a Lorentz factor of 2 it enters.
+    /// numga's fourth test at `35797de` (dropped at the head, kept here): at the magic Lorentz
+    /// factor the electric field drops out of the anomalous rate; at a Lorentz factor of 2 it
+    /// enters.
     #[test]
     fn the_magic_lorentz_factor_removes_the_electric_field() {
         for electric in [-0.2, 0.0, 0.2] {
@@ -548,7 +579,7 @@ mod tests {
     /// keeps it a unit velocity.
     #[test]
     fn the_anomaly_cancels_on_the_velocity() {
-        let states = ring(2.0, (1.0, 0.1), 0.3, 1, 40, 1);
+        let states = ring_states(2.0, (1.0, 0.1), 0.3, 1, 40, 1);
         for s in &states {
             assert!(((s.velocity * s.velocity).s() + 1.0).abs() < 1e-12);
             let field = ring_field(s.event, 1.0, 0.1);
