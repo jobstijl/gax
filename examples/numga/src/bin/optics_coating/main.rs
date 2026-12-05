@@ -45,8 +45,8 @@ use coating::{Direction, Polarization, in_plane};
 use gax::pga2d::Point;
 use gax::pga3d;
 use gax_numga_examples::{
-    Align, Anim, Axes, Camera, Canvas, Light, Marker, Rect, Scene3, backdrop, caption, colormap,
-    palette, points::bounds, run_with, signal::haversine,
+    Align, Anim, Axes, Camera, Canvas, Light, Marker, Point2, Rect, Scene3, backdrop, caption,
+    colormap, palette, run_with, signal::haversine,
 };
 use scenes::{
     BAND_WAVELENGTH, CELLS, LINEAR, Results, SLAB_END, SLAB_START, helix, in_slab, positions,
@@ -186,9 +186,9 @@ fn draw_pulse(c: &mut Canvas, rect: Rect, s: &Results, at: f64) {
         .into_iter()
         .chain(corners)
         .filter_map(|p| unit.px(p));
-    let [low, high] = bounds(extent);
-    let scale =
-        (0.94 * view.width() / (high[0] - low[0])).min(0.9 * view.height() / (high[1] - low[1]));
+    let [low, high] = Point2::bounding_box(extent).expect("the slab's corners on the screen");
+    let span = high - low;
+    let scale = (0.94 * view.width() / span.e20()).min(0.9 * view.height() / span.e01());
     let cam = camera(scale);
     c.clip(rect);
     let mut sc = Scene3::new(cam.viewport(view));

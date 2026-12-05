@@ -85,14 +85,8 @@ const FILL: f32 = 0.85;
 /// overflow the panel's narrower side (their size on the canvas falls about as one over the
 /// distance).
 pub fn framing(rect: Rect, points: &[Point64], azimuth: f32, elevation: f32) -> Camera {
-    let coordinates: Vec<[f64; 3]> = points.iter().map(|p| p.to_euclidean()).collect();
-    let bound = |axis: usize, pick: fn(f64, f64) -> f64, from: f64| {
-        coordinates.iter().map(|c| c[axis]).fold(from, pick)
-    };
-    let middle = [0, 1, 2].map(|axis| {
-        (bound(axis, f64::min, f64::INFINITY) + bound(axis, f64::max, f64::NEG_INFINITY)) / 2.0
-    });
-    let centre = Point64::xyz(middle[0], middle[1], middle[2]);
+    let [low, high] = Point64::bounding_box(points.iter().copied()).expect("points to frame");
+    let centre = low.lerp(high, 0.5);
     let reach = points
         .iter()
         .map(|&p| (p.unitized() - centre).ideal_norm())

@@ -36,11 +36,6 @@ pub fn sheet() -> Pl {
     Plane::new(0.0, 0.0, 1.0, 0.0)
 }
 
-/// The point halfway between two finite points.
-fn midpoint(a: P, b: P) -> P {
-    (a + b).gp(0.5)
-}
-
 /// The square sheet, and the eleven crease planes: point coincidences set the main flaps, line
 /// coincidences open the two horns, and the last two folds turn opposite layers about the same
 /// brim crease.
@@ -54,12 +49,12 @@ pub fn kabuto() -> (Paper, [Pl; 11]) {
         .iter()
         .fold(Point::direction(0.0, 0.0, 0.0), |sum, p| sum + *p)
         .gp(0.25);
-    let top = midpoint(upper_right, upper_left);
-    let left = midpoint(upper_left, lower_left);
-    let quarter = midpoint(upper_left, centre);
-    let upper_centre = midpoint(centre, top);
-    let left_centre = midpoint(centre, left);
-    let eighth = midpoint(centre, quarter);
+    let top = upper_right.lerp(upper_left, 0.5);
+    let left = upper_left.lerp(lower_left, 0.5);
+    let quarter = upper_left.lerp(centre, 0.5);
+    let upper_centre = centre.lerp(top, 0.5);
+    let left_centre = centre.lerp(left, 0.5);
+    let eighth = centre.lerp(quarter, 0.5);
     let planes = [
         point_bisector(upper_left, lower_right),
         point_bisector(upper_right, lower_right),

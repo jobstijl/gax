@@ -148,7 +148,7 @@ fn draw(c: &mut Canvas, path: &[(Line, f64)], t: f32) {
     backdrop(&mut left);
     // Centred between the world's origin and the true camera.
     let origin = Point::origin();
-    let middle = (origin + (truth().exp() >> origin)).gp(0.5);
+    let middle = origin.lerp(truth().exp() >> origin, 0.5);
     let cam = Camera::orbit(
         left.rect(),
         middle,

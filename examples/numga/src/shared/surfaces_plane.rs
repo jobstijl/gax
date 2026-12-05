@@ -31,14 +31,9 @@ impl Flat {
             .map(|&[x, y]| Point2::xy(x as f32, y as f32))
             .collect();
         let place = |p: Point2| p.to_euclidean();
-        let (mut low, mut high) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
-        for &p in &points {
-            let q = place(p);
-            for k in 0..2 {
-                low[k] = low[k].min(q[k]);
-                high[k] = high[k].max(q[k]);
-            }
-        }
+        let [low, high] = Point2::bounding_box(points.iter().copied())
+            .expect("a mesh's vertices")
+            .map(place);
         let size = [0, 1].map(|k| (high[k] - low[k]).max(1e-9) / BUCKETS as f32);
         let mut buckets = vec![Vec::new(); BUCKETS * BUCKETS];
         let cell = |v: f32, k: usize| {
@@ -182,7 +177,7 @@ impl Flat {
     /// Each face's centroid.
     pub fn centroid(&self, f: usize) -> Point2 {
         let [a, b, c] = self.faces[f].map(|v| self.points[v]);
-        (a + b + c).unitized()
+        Point2::centroid([a, b, c])
     }
 }
 

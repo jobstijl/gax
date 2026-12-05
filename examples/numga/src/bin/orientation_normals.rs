@@ -151,19 +151,11 @@ fn unit(d: Point) -> Point {
     d.with_ideal_norm(1.0)
 }
 
-/// The middle of points: their sum, whose weight is their count, at weight one.
-fn middle(points: &[Point]) -> Point {
-    points
-        .iter()
-        .fold(Point::new(0.0, 0.0, 0.0, 0.0), |sum, p| sum + *p)
-        .unitized()
-}
-
 /// A square piece of the mirror `2 half` wide about the foot of `centre`, which is halfway
 /// from `centre` to its mirror image; its sides along two directions in the mirror, each the
 /// direction of the mirror's meet with a plane through the origin.
 fn sheet(mirror: Plane, centre: Point, half: f64) -> [Point; 4] {
-    let foot = (centre + mirror.reflect(centre)).unitized();
+    let foot = Point::centroid([centre, mirror.reflect(centre)]);
     // Across: the meet with the plane normal to the axis least like the mirror's normal (the
     // inner product of two planes is that of their normals).
     let axes = [
@@ -209,8 +201,7 @@ fn camera(rect: Rect, centre: Point, radius: f64, azimuth: f32, elevation: f32, 
 /// the left and the winding's on the right, where arrows follow the vertices' order.
 fn draw_normals(c: &mut Canvas, rects: &[Rect], at: f32) {
     let n = reflect_normals(triangle(), side(), mirror());
-    let all: Vec<Point> = n.vertices.iter().flatten().copied().collect();
-    let centre = middle(&all);
+    let centre = Point::centroid(n.vertices.iter().flatten().copied());
     let span = 4.8;
     let sheet = sheet(mirror(), centre, span * 0.32);
     let normals = [n.sides.map(|p| p.normal()), n.windings.map(|p| p.normal())];
@@ -227,7 +218,7 @@ fn draw_normals(c: &mut Canvas, rects: &[Rect], at: f32) {
                 s.tri(a, b, d, FACE.faded(0.35), 0.75);
                 s.polyline(&[a, b, d, a], 1.4, FACE.faded(0.6));
                 s.arrow(
-                    middle(triangle),
+                    Point::centroid(*triangle),
                     normal.with_ideal_norm(span * 0.22),
                     3.0,
                     10.0,
@@ -250,7 +241,7 @@ fn draw_normals(c: &mut Canvas, rects: &[Rect], at: f32) {
 fn draw_line_in_mirror(c: &mut Canvas, rects: &[Rect], at: f32) {
     let ends = ends_in_mirror();
     let lines = reflect_line(ends, mirror());
-    let centre = middle(&ends);
+    let centre = Point::centroid(ends);
     let span = ends[0].distance(ends[1]);
     let sheet = sheet(mirror(), centre, span * 0.7);
     let labels = [
@@ -281,7 +272,7 @@ fn draw_line_in_mirror(c: &mut Canvas, rects: &[Rect], at: f32) {
 fn draw_pairs_in_mirror(c: &mut Canvas, rects: &[Rect], at: f32) {
     let (planes, ends) = crossing();
     let x = reflect_crossing(planes, ends, mirror());
-    let centre = middle(&x.ends[0]);
+    let centre = Point::centroid(x.ends[0]);
     let span = x.ends[0][0].distance(x.ends[0][1]);
     let along = unit(x.ends[0][1] - x.ends[0][0]);
     let sheet = sheet(mirror(), centre, span * 0.95);
@@ -404,7 +395,7 @@ mod tests {
         let [a, b, c] = n.vertices[0];
         let witness = Point::xyz(-1.7, -0.1, 1.0);
         assert!(near(
-            (a + b + c).unitized() + Point::direction(0.0, 0.0, 1.0),
+            Point::centroid([a, b, c]) + Point::direction(0.0, 0.0, 1.0),
             witness,
             1e-12
         ));

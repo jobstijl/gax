@@ -63,18 +63,13 @@ impl View {
                 elevation.to_radians() - quarter,
             )
             * Motor::rotation_about(Point::direction(0.0, 0.0, 1.0), -azimuth.to_radians());
-        let seen: Vec<[f64; 3]> = points.iter().map(|p| (turn >> *p).to_euclidean()).collect();
-        let range = |k: usize| {
-            let values = seen.iter().map(|v| v[k]);
-            let low = values.clone().fold(f64::INFINITY, f64::min);
-            (low, values.fold(f64::NEG_INFINITY, f64::max))
-        };
-        let [x, y, z] = [range(0), range(1), range(2)];
-        let middle = |(low, high): (f64, f64)| 0.5 * (low + high);
+        let [low, high] =
+            Point::bounding_box(points.iter().map(|p| turn >> *p)).expect("points to frame");
+        let span = high - low;
         View {
             turn,
-            centre: Point::xyz(middle(x), middle(y), middle(z)),
-            scale: FILL / (x.1 - x.0).max(y.1 - y.0),
+            centre: low.lerp(high, 0.5),
+            scale: FILL / span.e032().max(span.e013()),
         }
     }
 
@@ -127,16 +122,9 @@ impl Facet {
         let n = flat.len();
         let edges = (0..n).map(|i| flat[i] & flat[(i + 1) % n]).collect();
         let ends = (0..n).map(|i| [corners[i], corners[(i + 1) % n]]).collect();
-        let xs = flat.iter().map(|p| p.to_euclidean());
-        let bounds = xs.fold(
-            [
-                f64::INFINITY,
-                f64::INFINITY,
-                f64::NEG_INFINITY,
-                f64::NEG_INFINITY,
-            ],
-            |b, [x, y]| [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)],
-        );
+        let [low, high] =
+            pga2d::Point::bounding_box(flat.iter().copied()).expect("a face's corners");
+        let bounds = [low.e20(), low.e01(), high.e20(), high.e01()];
         Facet {
             corners: flat,
             edges,

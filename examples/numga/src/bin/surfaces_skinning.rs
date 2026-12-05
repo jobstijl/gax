@@ -123,7 +123,7 @@ fn panel(c: &mut Canvas, skin: &[Point], angle: f64, azimuth: f32, title: &str) 
     for i in 0..RINGS - 1 {
         for j in 0..AROUND {
             let q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
-            let mid = (q[0] + q[1] + q[2] + q[3]).unitized();
+            let mid = Point::centroid(q);
             let face = q[0] & q[1] & q[2];
             // The bone axis inside, at the quad's middle: where the plane through the middle
             // across the axis meets it.

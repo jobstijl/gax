@@ -72,16 +72,10 @@ struct Bounds {
 }
 
 fn bounds(points: impl IntoIterator<Item = P>) -> Bounds {
-    let (mut low, mut high) = ([f64::MAX; 3], [f64::MIN; 3]);
-    for p in points {
-        for (i, v) in p.to_euclidean().into_iter().enumerate() {
-            (low[i], high[i]) = (low[i].min(v), high[i].max(v));
-        }
-    }
-    let [x, y, z] = [0, 1, 2].map(|i| (low[i] + high[i]) / 2.0);
+    let [low, high] = Point::bounding_box(points).expect("a rod's points");
     Bounds {
-        centre: Point::xyz(x, y, z),
-        half: [0, 1, 2].map(|i| (high[i] - low[i]) / 2.0),
+        centre: low.lerp(high, 0.5),
+        half: (high - low).gp(0.5).ideal_vector().c,
     }
 }
 

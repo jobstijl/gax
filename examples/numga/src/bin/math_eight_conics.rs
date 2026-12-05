@@ -20,7 +20,7 @@
 use gax::pga2d::{Line, Motor, Point};
 use gax_numga_examples::{
     Align, Anim, Axes, Canvas, Light, Point2, Rect, backdrop, caption, contour, label_under,
-    palette, points, run_with,
+    palette, run_with,
 };
 
 /// Penrose's configuration: conics as maps, their contacts.
@@ -194,7 +194,7 @@ mod conics {
         let line = line.normalized();
         let origin = Point::origin();
         // Reflection gives the foot of the perpendicular from the origin.
-        let anchor = (origin + (line >> origin)).gp(0.5);
+        let anchor = origin.lerp(line >> origin, 0.5);
         let direction = line.direction();
         let quadratic = (conic.of(direction) & direction).s();
         let linear = (conic.of(anchor) & direction).s();
@@ -228,9 +228,9 @@ fn curve(conic: Conic) -> Vec<[Point2; 2]> {
 fn framing() -> (Point2, f32) {
     let first = conics::at(0.0);
     let ends = first.conics.iter().flat_map(|c| curve(*c)).flatten();
-    let [[x0, y0], [x1, y1]] = points::bounds(ends);
-    let centre = Point2::xy(0.5 * (x0 + x1), 0.5 * (y0 + y1));
-    (centre, 0.5 * (x1 - x0).max(y1 - y0) * 1.12)
+    let [low, high] = Point2::bounding_box(ends).expect("the conics' curves");
+    let span = high - low;
+    (low.lerp(high, 0.5), 0.5 * span.e20().max(span.e01()) * 1.12)
 }
 
 /// The conics at a share of the loop: the other four faint, the three neighbours with their

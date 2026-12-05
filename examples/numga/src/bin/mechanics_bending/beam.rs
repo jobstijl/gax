@@ -124,8 +124,7 @@ pub fn area(s: &Section) -> f64 {
 
 /// The centroid of the whole section: the middle of each wall, weighted by the wall's area.
 pub fn centroid(s: &Section) -> P2 {
-    let weighted: P2 = walls(s).map(|([a, b], area)| (a + b) * (area / 2.0)).sum();
-    weighted.unitized()
+    P2::centroid(walls(s).map(|([a, b], area)| (a + b) * (area / 2.0)))
 }
 
 /// The bending stiffness: each fibre, through a point of the section, stretches by the strain's

@@ -428,10 +428,17 @@ impl Diagram {
         let pad = 2.0 * self.unit;
         let [left, top] = rect.lo.to_euclidean();
         let [right, bottom] = rect.hi.to_euclidean();
-        let boxed = |segs: Vec<(Vec<[Point2; 2]>, f32)>| {
-            let [lo, hi] =
-                crate::points::bounds(segs.into_iter().flat_map(|(s, _)| s.into_iter().flatten()));
+        // The pixel box around points, grown by the pad: its least and greatest `[x, y]`
+        // (inside out for no points, which is inside the panel and clear of every box).
+        let padded = |points: Vec<Point2>| {
+            let [lo, hi] = Point2::bounding_box(points)
+                .map_or([[f32::MAX; 2], [f32::MIN; 2]], |corners| {
+                    corners.map(Point2::to_euclidean)
+                });
             [[lo[0] - pad, lo[1] - pad], [hi[0] + pad, hi[1] + pad]]
+        };
+        let boxed = |segs: Vec<(Vec<[Point2; 2]>, f32)>| {
+            padded((segs.into_iter().flat_map(|(s, _)| s.into_iter().flatten())).collect())
         };
         let mut taken: Vec<[[f32; 2]; 2]> = (fixed.iter())
             .map(|l| {
@@ -448,8 +455,7 @@ impl Diagram {
                     .into_iter()
                     .flat_map(|(s, _)| s.into_iter().flatten())
                     .collect();
-                let [lo, hi] = crate::points::bounds(segs);
-                let (lo, hi) = ([lo[0] - pad, lo[1] - pad], [hi[0] + pad, hi[1] + pad]);
+                let [lo, hi] = padded(segs);
                 let inside = lo[0] >= left && hi[0] <= right && lo[1] >= top && hi[1] <= bottom;
                 let clear = taken
                     .iter()
@@ -856,14 +862,7 @@ pub fn cuboid(s: &mut Scene3, centre: Point3, half: [f32; 3], l: Light, opacity:
 /// A camera for an apparatus in the panel `rect`, at an elevation and azimuth (degrees; the
 /// azimuth turned from looking along `+y`), its parallel lens fitted to show the corners whole.
 pub fn apparatus_camera(rect: Rect, corners: &[Point3], azimuth: f32, elevation: f32) -> Camera {
-    let n = corners.len() as f32;
-    let middle: Point3 = corners
-        .iter()
-        .fold(Point3::direction(0.0, 0.0, 0.0), |sum, p| {
-            sum + (p.unitized() - Point3::ORIGIN)
-        })
-        .gp(1.0 / n)
-        + Point3::ORIGIN;
+    let middle = Point3::centroid(corners.iter().map(|p| p.unitized()));
     let orbit = |lens| {
         Camera::orbit(
             rect,

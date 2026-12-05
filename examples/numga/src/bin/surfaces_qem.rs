@@ -80,7 +80,7 @@ mod qem {
         let (qa, qb) = (quadric(planes_a), quadric(planes_b));
         let q_edge = qa + qb;
         let (a, b) = (ridge_patch().0[0], ridge_patch().0[1]);
-        let v_edge = collapse_position(q_edge, (a + b).gp(0.5));
+        let v_edge = collapse_position(q_edge, a.lerp(b, 0.5));
         (qa, qb, q_edge, v_edge)
     }
 
@@ -203,7 +203,7 @@ mod qem {
                     .map(|[a, b]| quadrics[*a] + quadrics[*b])
                     .collect();
                 let optima: Vec<Point> = (edges.iter().zip(&edge_quadrics))
-                    .map(|([a, b], q)| collapse_position(*q, (vertices[*a] + vertices[*b]).gp(0.5)))
+                    .map(|([a, b], q)| collapse_position(*q, vertices[*a].lerp(vertices[*b], 0.5)))
                     .collect();
                 let errors: Vec<f64> = (edge_quadrics.iter().zip(&optima))
                     .map(|(q, x)| error(*q, *x))
@@ -340,11 +340,6 @@ mod qem {
 
 use qem::*;
 
-/// The point `t` of the way from `a` to `b` (unit points).
-fn lerp(a: Point, b: Point, t: f64) -> Point {
-    a + (b - a).gp(t)
-}
-
 /// The face colours: blue for the flanking faces, red for the corner at a, purple for the ramp
 /// at b.
 fn face_colour(f: usize) -> Light {
@@ -423,8 +418,8 @@ fn collapse_panel(c: &mut Canvas, scene: &Collapse, progress: f64, azimuth: f32)
     let target = scene.v_edge;
     let mut pts = scene.vertices;
     let (a, b) = (pts[0], pts[1]);
-    pts[0] = lerp(a, target, progress);
-    pts[1] = lerp(b, target, progress);
+    pts[0] = a.lerp(target, progress);
+    pts[1] = b.lerp(target, progress);
     let faces: Vec<_> = scene.faces.iter().copied().enumerate().collect();
     mesh(&mut s, &pts, &faces, 0.55);
     s.seg(a, b, 1.5, palette::RED.faded(0.5));

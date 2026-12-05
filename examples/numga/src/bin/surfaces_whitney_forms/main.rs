@@ -300,7 +300,7 @@ fn row(c: &Canvas) -> [Rect; 4] {
 fn draw_hats(c: &mut Canvas, h: &Hats) {
     let panels = row(c);
     let points = h.corners.map(at);
-    let centroid = (points[0] + points[1] + points[2]).unitized();
+    let centroid = Point2::centroid(points);
     let longest = h.gradients.iter().map(|g| g.norm()).fold(0.0, f64::max);
     for (k, &rect) in panels.iter().take(3).enumerate() {
         let ax = fit(rect, points, 1.22);
@@ -368,7 +368,7 @@ fn arrows(c: &mut Canvas, ax: &Axes, field: &[(Point, Plane)], reach: f64, l: Li
 /// An edge with an arrow about its middle along it.
 fn running(c: &mut Canvas, ax: &Axes, from: Point2, to: Point2, l: Light) {
     ax.line(c, from, to, 2.4, l);
-    let middle = (from + to).unitized();
+    let middle = Point2::centroid([from, to]);
     let along = (to - from).gp(0.2);
     ax.arrow(c, middle - along, middle + along, 2.0, 10.0, l);
 }
@@ -467,7 +467,7 @@ fn draw_tet(c: &mut Canvas, t: &Tet, phase: f32) {
     let rod = |s: &mut Scene3, [a, b]: [usize; 2], l: Light| {
         s.seg(p[a], p[b], 3.0, l);
         let (from, to) = (p[a], p[b]);
-        let middle = (from + to).unitized();
+        let middle = Point3::centroid([from, to]);
         s.arrow(
             middle - (to - from).gp(0.18),
             (to - from).gp(0.4),

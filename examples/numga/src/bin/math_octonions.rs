@@ -212,9 +212,18 @@ fn places() -> [Point2; 8] {
         Point2::xy(p.e20(), p.e01())
     };
     let (b, d, g) = (corner(90.0), corner(210.0), corner(330.0));
-    let mid = |p: Point2, q: Point2| (p + q).gp(0.5);
     let origin = ORIGIN2;
-    [origin, origin, b, mid(d, g), d, mid(b, g), mid(b, d), g]
+    let half = 0.5;
+    [
+        origin,
+        origin,
+        b,
+        d.lerp(g, half),
+        d,
+        b.lerp(g, half),
+        b.lerp(d, half),
+        g,
+    ]
 }
 
 /// An arrowhead a fraction of the way from `from` to `to`, pointing along.
@@ -237,7 +246,7 @@ fn draw_triple(ax: &Axes, c: &mut Canvas, triple: [usize; 3], colour: Light) {
     if on_circle(triple) {
         for k in 0..3 {
             // Along the shorter arc: towards the middle of the chord pushed out to the circle.
-            let (from, middle) = (at[k], (at[k] + at[(k + 1) % 3]).gp(0.5));
+            let (from, middle) = (at[k], at[k].lerp(at[(k + 1) % 3], 0.5));
             let out = (middle - centre).gp(0.5 / middle.distance(centre));
             head(ax, c, from, centre + out, colour);
         }

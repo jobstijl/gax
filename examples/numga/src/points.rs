@@ -45,18 +45,6 @@ pub fn sides<P: Copy>(poly: &[P]) -> impl Iterator<Item = (P, P)> + '_ {
         .zip(poly.iter().copied().cycle().skip(1))
 }
 
-/// The box around `points`: their least and greatest coordinates, `[x, y]` each (inside out,
-/// `[MAX, MIN]`, for no points).
-pub fn bounds(points: impl IntoIterator<Item = Point2>) -> [[f32; 2]; 2] {
-    let start = [[f32::MAX; 2], [f32::MIN; 2]];
-    points
-        .into_iter()
-        .map(|p| p.to_euclidean())
-        .fold(start, |[lo, hi], [x, y]| {
-            [[lo[0].min(x), lo[1].min(y)], [hi[0].max(x), hi[1].max(y)]]
-        })
-}
-
 /// The coefficient types the examples compute in.
 pub trait Precision: Coef {
     /// Rounded to `f32`, the drawing precision.

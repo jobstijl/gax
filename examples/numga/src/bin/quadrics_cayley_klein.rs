@@ -281,7 +281,7 @@ fn draw_triangle(c: &mut Canvas, rect: Rect, s: &Scene, centre: Point) {
         );
     }
     for i in 0..3 {
-        let midpoint = (s.vertices[i] + s.vertices[(i + 1) % 3]).gp(0.5);
+        let midpoint = s.vertices[i].lerp(s.vertices[(i + 1) % 3], 0.5);
         ax.text(
             c,
             midpoint.position() + Point::direction(0.03, -0.07),

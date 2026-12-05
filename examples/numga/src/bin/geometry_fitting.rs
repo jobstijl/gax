@@ -401,22 +401,14 @@ mod tests {
             .collect();
         let points = jitter(&cloud, 0.05, &mut draws);
         let centroid = point_to_points(&points).unitized();
-        assert!(centroid.approx_eq(&mean(&points), 1e-10));
-    }
-
-    /// The mean of points: their sum, unitized.
-    fn mean(points: &[Point]) -> Point {
-        points
-            .iter()
-            .map(|p| p.unitized())
-            .sum::<Point>()
-            .unitized()
+        let mean = Point::centroid(points.iter().map(|p| p.unitized()));
+        assert!(centroid.approx_eq(&mean, 1e-10));
     }
 
     /// The principal axes of points about their centroid, by the symmetric eigenproblem of the
     /// scatter form on vectors (ascending).
     fn principal_axes(points: &[Point]) -> [vga3d::Vector; 3] {
-        let centre = mean(points);
+        let centre = Point::centroid(points.iter().map(|p| p.unitized()));
         let v = vga3d::Vector::slot();
         let scatter: vga3d::Scalar<(vga3d::Vector, vga3d::Vector)> = points
             .iter()

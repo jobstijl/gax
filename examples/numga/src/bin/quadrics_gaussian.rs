@@ -118,7 +118,7 @@ fn draw(c: &mut Canvas, t: f32) {
     // Equal scales about the middle of the data box, widened to the rectangle's aspect.
     let ax = {
         let half = ((Y[1] - Y[0]) / 2.0).max((X[1] - X[0]) / 2.0 * rect.height() / rect.width());
-        let middle = (Point2::xy(X[0], Y[0]) + Point2::xy(X[1], Y[1])).unitized();
+        let middle = Point2::centroid([Point2::xy(X[0], Y[0]), Point2::xy(X[1], Y[1])]);
         Axes::equal(rect, middle, half)
     };
     ax.image(c, 1, |p| {

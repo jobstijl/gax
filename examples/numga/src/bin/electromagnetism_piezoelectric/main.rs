@@ -166,8 +166,8 @@ fn draw_strip(
         let across = upper - lower;
         let reach = across.gp(0.32 * t / across.ideal_norm().max(1e-6));
         for (centre, d) in [
-            ((upper.gp(0.75) + lower.gp(0.25)).unitized(), reach),
-            ((upper.gp(0.25) + lower.gp(0.75)).unitized(), -reach),
+            (lower.lerp(upper, 0.75), reach),
+            (lower.lerp(upper, 0.25), -reach),
         ] {
             ax.arrow(
                 c,

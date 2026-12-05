@@ -177,7 +177,7 @@ fn diverging(t: f64) -> Light {
 fn level_inside(ax: &Axes, mesh: &Flat, f: impl Fn(Point2) -> f32, level: f32) -> Vec<[Point2; 2]> {
     let segs = contour::of_fn(f, ax.x, ax.y, CONTOUR_GRID, level);
     segs.into_iter()
-        .filter(|[a, b]| mesh.locate((*a + *b).unitized()).is_some())
+        .filter(|&[a, b]| mesh.locate(Point2::centroid([a, b])).is_some())
         .collect()
 }
 

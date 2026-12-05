@@ -63,21 +63,16 @@ struct Triangulation {
 impl Triangulation {
     /// The enclosing triangle of `points`, about the centre of their bounding box.
     fn enclosing(points: &[Point]) -> Self {
-        let coordinates: Vec<[f64; 2]> = points.iter().map(|p| p.to_euclidean()).collect();
-        let bound = |axis: usize, pick: fn(f64, f64) -> f64, from: f64| {
-            coordinates.iter().map(|c| c[axis]).fold(from, pick)
-        };
-        let low = [0, 1].map(|axis| bound(axis, f64::min, f64::INFINITY));
-        let high = [0, 1].map(|axis| bound(axis, f64::max, f64::NEG_INFINITY));
-        let [cx, cy] = [0, 1].map(|axis| (low[axis] + high[axis]) / 2.0);
-        let reach = ENCLOSING * (high[0] - low[0]).max(high[1] - low[1]).max(1.0);
+        let [low, high] =
+            Point::bounding_box(points.iter().copied()).unwrap_or([Point::origin(); 2]);
+        let (centre, span) = (low.lerp(high, 0.5), high - low);
+        let reach = ENCLOSING * span.e20().max(span.e01()).max(1.0);
         let n = points.len();
         let mut all = points.to_vec();
-        all.extend([
-            Point::xy(cx - reach, cy - reach),
-            Point::xy(cx + reach, cy - reach),
-            Point::xy(cx, cy + reach),
-        ]);
+        all.extend(
+            [[-reach, -reach], [reach, -reach], [0.0, reach]]
+                .map(|[x, y]| centre + Point::direction(x, y)),
+        );
         let mut mesh = Triangulation {
             points: all,
             triangles: Vec::new(),

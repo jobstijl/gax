@@ -115,15 +115,10 @@ fn stage_at(t: f32) -> (usize, f64) {
 /// azimuth of -110 degrees, about the middle of the source and target markers.
 fn camera(rect: Rect, distance: f32) -> Camera {
     let (source, target) = markers();
-    let middle = source
-        .iter()
-        .chain(&target)
-        .fold(gax::pga3d::Point::direction(0.0, 0.0, 0.0), |sum, p| {
-            sum + p.unitized()
-        });
+    let middle = Point::centroid(source.iter().chain(&target).map(|p| p.unitized()));
     Camera::orbit(
         rect,
-        middle.gp(1.0 / 6.0),
+        middle,
         distance,
         (-110f32).to_radians(),
         55f32.to_radians(),

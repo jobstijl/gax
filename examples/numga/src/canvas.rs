@@ -15,7 +15,7 @@
 
 use crate::font::{self, Align};
 use crate::parallel::par_rows;
-use crate::points::{Map2, ORIGIN2, Point2, bounds, box_map, sides};
+use crate::points::{Map2, ORIGIN2, Point2, box_map, sides};
 use gax::Extensor;
 use gax_colour::{DARK, Light, Srgb};
 
@@ -64,7 +64,7 @@ impl Rect {
 
     /// The centre: the midpoint of the corners.
     pub fn centre(self) -> Point2 {
-        (self.lo + self.hi).unitized()
+        Point2::centroid([self.lo, self.hi])
     }
 
     /// The rectangle with the given centre and half diagonal (a direction).
@@ -88,17 +88,17 @@ impl Rect {
 
     /// The middle of the top edge.
     pub fn top_middle(self) -> Point2 {
-        (self.lo + self.top_right()).unitized()
+        Point2::centroid([self.lo, self.top_right()])
     }
 
     /// The middle of the bottom edge.
     pub fn bottom_middle(self) -> Point2 {
-        (self.bottom_left() + self.hi).unitized()
+        Point2::centroid([self.bottom_left(), self.hi])
     }
 
     /// The middle of the left edge.
     pub fn left_middle(self) -> Point2 {
-        (self.lo + self.bottom_left()).unitized()
+        Point2::centroid([self.lo, self.bottom_left()])
     }
 
     /// The bottom left corner.
@@ -148,15 +148,17 @@ pub struct Canvas {
 }
 
 /// The pixel indices `[x0, y0, x1, y1]` of the box around `pts`, grown by `pad` pixels and
-/// limited to `clip` (ends excluded).
+/// limited to `clip` (ends excluded; no pixels for no points).
 fn span(pts: &[Point2], pad: f32, clip: [usize; 4]) -> [usize; 4] {
-    let [lo, hi] = bounds(pts.iter().copied());
+    let Some([lo, hi]) = Point2::bounding_box(pts.iter().copied()) else {
+        return [clip[2], clip[3], clip[0], clip[1]];
+    };
     let index = |v: f32, a: usize, b: usize| (v.max(a as f32) as usize).clamp(a, b);
     [
-        index((lo[0] - pad).floor(), clip[0], clip[2]),
-        index((lo[1] - pad).floor(), clip[1], clip[3]),
-        index((hi[0] + pad).ceil() + 1.0, clip[0], clip[2]),
-        index((hi[1] + pad).ceil() + 1.0, clip[1], clip[3]),
+        index((lo.e20() - pad).floor(), clip[0], clip[2]),
+        index((lo.e01() - pad).floor(), clip[1], clip[3]),
+        index((hi.e20() + pad).ceil() + 1.0, clip[0], clip[2]),
+        index((hi.e01() + pad).ceil() + 1.0, clip[1], clip[3]),
     ]
 }
 

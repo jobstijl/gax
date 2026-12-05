@@ -854,7 +854,7 @@ fn draw_ropes(c: &mut Canvas, rect: Rect, s: &Spaceships, r: f32) {
             c.fill(&hull, ship, shown);
         }
         // The label under the rope's middle.
-        let under = (rear_ship + front_ship).gp(0.5) + below;
+        let under = rear_ship.lerp(front_ship, 0.5) + below;
         ax.text(c, under, &label, size, colour, Align::Center);
     }
     ax.text(

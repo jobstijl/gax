@@ -301,7 +301,7 @@ fn draw_plane(c: &mut Canvas, rect: Rect, drive: &Drive<Pga2d>, k: usize) {
         }
         ax.scatter(c, &[at], Marker::Dot, 8.0, palette::RED);
     }
-    let between = (wheels[0] + wheels[1]).unitized();
+    let between = Point2::centroid([wheels[0], wheels[1]]);
     ax.line(c, wheels[0], wheels[1], 3.0, frame_light());
     ax.line(c, between, wheels[2], 3.0, frame_light());
     let scale = ax.scale();
@@ -382,7 +382,7 @@ fn draw_space(c: &mut Canvas, rect: Rect, drive: &Drive<Pga3d>, k: usize) {
                 s.seg(hub(w).point3(), hub(foot).point3(), 1.0, axle_light());
             }
         }
-        let between = hub((wheels[0] + wheels[1]).unitized());
+        let between = hub(pga3d::Point::centroid([wheels[0], wheels[1]]));
         s.seg(
             hub(wheels[0]).point3(),
             hub(wheels[1]).point3(),

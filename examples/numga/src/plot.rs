@@ -8,7 +8,7 @@
 
 use crate::canvas::{Canvas, Rect};
 use crate::font::{self, Align};
-use crate::points::{Dir2, Map2, Point2, Pos2, bounds, box_map};
+use crate::points::{Dir2, Map2, ORIGIN2, Point2, Pos2, box_map};
 use crate::{contour, palette};
 use gax::Extensor;
 use gax::pga2d::Motor;
@@ -184,14 +184,14 @@ impl Axes {
     /// Axes with equal scales, centred on the box around `points` and large enough to show it
     /// whole in `rect`, with `margin` to spare (`1.1` leaves a tenth).
     pub fn fitting<P: Pos2>(rect: Rect, points: impl IntoIterator<Item = P>, margin: f32) -> Axes {
-        // The box: its lower left and upper right corners.
+        // The box: its lower left and upper right corners (the origin's, for no points).
         let [lo, hi] =
-            bounds(points.into_iter().map(|p| p.point2())).map(|[x, y]| Point2::xy(x, y));
+            Point2::bounding_box(points.into_iter().map(|p| p.point2())).unwrap_or([ORIGIN2; 2]);
         // Its diagonal, fitted to the rectangle's aspect.
         let span = hi - lo;
         let aspect = rect.height() / rect.width();
         let half = 0.5 * span.e01().max(span.e20() * aspect) * margin;
-        Axes::equal(rect, (lo + hi).unitized(), half)
+        Axes::equal(rect, lo.lerp(hi, 0.5), half)
     }
 
     /// The same, logarithmic up.
