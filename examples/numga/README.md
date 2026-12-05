@@ -1,7 +1,7 @@
 # numga's examples in gax
 
 The examples of [numga](https://github.com/EelcoHoogendoorn/numga) (Eelco Hoogendoorn's Python
-geometric algebra library), ported to gax: all of them as of numga `35797de`, 166 binaries, each a small
+geometric algebra library), ported to gax: all of them as of numga `6e6dbaa4`, 189 binaries, each a small
 animation, each with numga's tests and the numeric checks of its scenarios. The math of each example is a module that does not
 touch the drawing code (numga checks the same of its own).
 
