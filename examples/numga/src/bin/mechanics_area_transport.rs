@@ -5,18 +5,24 @@
 //! and a slide of the horizontal layers along `x`. Its outermorphism moves an oriented patch by
 //! moving its two edges, `areas(a ^ b) = F(a) ^ F(b)`, and its determinant scales volumes. The
 //! adjugate carries a direction back so that it measures against a patch what the direction
-//! measures against the moved patch, `adj(c) & patch = c & areas(patch)`. That is a pairing
-//! solve, gax's induced map, with no inverse in it, so it exists at zero volume too, where the
-//! normal it returns pairs to nothing with every patch through the lost direction, the patches
-//! the area map crushes. Its adjoint through the metric `|`, the cofactor, carries the faces'
-//! area normals forward, their lengths the moved areas. gax has neither `adjugate` nor
-//! `adjoint` as a method; both are the pairing solves above.
+//! measures against the moved patch, `adj(c) & patch = c & areas(patch)`. That is a transpose
+//! through the pairing `&` (`adjugate()`), with no inverse in it, so it exists at zero volume
+//! too, where the normal it returns pairs to nothing with every patch through the lost
+//! direction, the patches the area map crushes. Its adjoint through the metric (`adjoint()`),
+//! the cofactor, carries the faces' area normals forward, their lengths the moved areas.
 //!
 //! A face's oriented patch is the wedge of its two edge directions, wound counter-clockwise
 //! seen from outside, and its area normal is the patch's dual: an intrinsic vector, a
 //! measurement against patches rather than an edge, so the adjugate and the cofactor are maps
 //! on normals. gax's `dual` is the metric-free complement, which in VGA3D takes a bivector to
-//! the same vector as numga's (Hodge) dual.
+//! the same vector as numga's (Hodge) dual. (numga has the dual picture: points and edges as
+//! antivectors, patches their joins, the flux through a patch a bivector; the numbers are the
+//! same.)
+//!
+//! In PGA3D (numga 6e6dbaa4) the same squeeze and slide, followed by a shift, is a map on
+//! points, and its adjugate is the map on planes that pulls a plane back: the image of a face's
+//! plane is the plane whose pullback is the face's, and it meets the moved corners as the
+//! face's plane met the corners.
 //!
 //! The animation squeezes a unit cube flat and back while shearing it: its faces, their area
 //! normals carried by the cofactor, and the faces' areas and the volume as bars. At the flat
@@ -29,10 +35,7 @@ use gax_numga_examples::{
     caption, palette, reach3, run, signal,
 };
 
-use gax_numga_examples::shared::mechanics_vga3d as space;
-
 mod area_transport {
-    use super::space::adjoint;
     use gax::vga3d::{Bivector, Vector, intrinsic};
 
     /// An area normal: the dual of a patch, intrinsic.
@@ -60,20 +63,14 @@ mod area_transport {
         Vector::slot() + (Z * height) * (thickness - 1.0) + (X * height) * shear
     }
 
-    /// The adjugate of an area map, from its defining pairing: `adj(c) & patch` equals
-    /// `c & areas(patch)` for every normal `c` and patch.
-    pub fn adjugate(areas: AreaMap) -> NormalMap {
-        let pairing = N::slot() & Bivector::slot();
-        pairing.solve(N::slot() & areas)
-    }
-
     /// A deformation with its areas carried forward and its measurements carried back.
     #[derive(Clone, Copy, Debug)]
     pub struct Transport {
         pub deformation: Linear,
         /// The outermorphism on patches.
         pub areas: AreaMap,
-        /// Pulls a volume measurement back through the area map.
+        /// Pulls a volume measurement back through the area map: `adjugate(c) & patch`
+        /// equals `c & areas(patch)` for every normal `c` and patch.
         pub adjugate: NormalMap,
         /// Pushes area normals forward.
         pub cofactor: NormalMap,
@@ -83,12 +80,12 @@ mod area_transport {
 
     pub fn transport(deformation: Linear) -> Transport {
         let areas = deformation.outermorphism::<Bivector>();
-        let adjugate = adjugate(areas);
+        let adjugate: NormalMap = areas.adjugate();
         Transport {
             deformation,
             areas,
             adjugate,
-            cofactor: adjoint(adjugate),
+            cofactor: adjugate.adjoint(),
             volume: deformation.det(),
         }
     }
@@ -149,6 +146,66 @@ mod area_transport {
         let t = transport(deformation(thickness, MAX_SHEAR * (1.0 - thickness)));
         let surface = carried(&cube(SIDE), &t);
         (t, surface)
+    }
+
+    /// numga 6e6dbaa4's projective sample (PGA3D), which its test alone reads: the animation
+    /// stays the cube's in VGA3D.
+    #[cfg(test)]
+    pub mod projective {
+        use gax::pga3d;
+
+        /// A map on the points of space (PGA3D).
+        pub type Placement = pga3d::Point<(pga3d::Point,)>;
+        /// The projective sample: its thickness, its slide and its shift along `x`.
+        pub const SAMPLE_THICKNESS: f64 = 0.35;
+        pub const SAMPLE_SHEAR: f64 = 0.45;
+        pub const TRANSLATION: f64 = 0.5;
+
+        /// The planes across `x`, `y` and `z` through the origin.
+        fn projective_axes() -> [pga3d::Plane; 3] {
+            [
+                pga3d::Plane::new(1.0, 0.0, 0.0, 0.0),
+                pga3d::Plane::new(0.0, 1.0, 0.0, 0.0),
+                pga3d::Plane::new(0.0, 0.0, 1.0, 0.0),
+            ]
+        }
+
+        /// The squeeze along `z` to `thickness` and the slide along `x` of `deformation`, as a
+        /// map on points, then a shift by `translation` along `x`.
+        pub fn projective_placement(thickness: f64, shear: f64, translation: f64) -> Placement {
+            let [x, _, z] = projective_axes();
+            let height = z & pga3d::Point::slot();
+            let squeeze: Placement = pga3d::Point::slot()
+                + (z.dual() * height) * (thickness - 1.0)
+                + (x.dual() * height) * shear;
+            let shift = pga3d::Motor::translation(pga3d::Point::direction(translation, 0.0, 0.0));
+            shift >> squeeze
+        }
+
+        /// A cube centred at the origin: its corners (in `cube`'s order) and the planes of its
+        /// faces, facing `+x`, `+y`, `+z`, `-x`, `-y`, `-z`.
+        pub fn projective_cube(side: f64) -> ([pga3d::Point; 8], [pga3d::Plane; 6]) {
+            let half = side / 2.0;
+            let sign = |i: usize, bit: usize| if i >> bit & 1 == 1 { half } else { -half };
+            let corners =
+                core::array::from_fn(|i| pga3d::Point::xyz(sign(i, 2), sign(i, 1), sign(i, 0)));
+            let axes = projective_axes();
+            let away = pga3d::Plane::infinity() * half;
+            let faces = core::array::from_fn(|f| {
+                if f < 3 {
+                    axes[f] - away
+                } else {
+                    -axes[f - 3] - away
+                }
+            });
+            (corners, faces)
+        }
+
+        /// The plane a placement carries `plane` to: the one its adjugate, the map on planes that
+        /// pulls a plane back through the placement, takes to `plane`.
+        pub fn carried_plane(placement: Placement, plane: pga3d::Plane) -> pga3d::Plane {
+            placement.adjugate().solve(plane)
+        }
     }
 }
 
@@ -333,6 +390,50 @@ mod tests {
             }
             assert!((t.volume - thickness).abs() < 1e-12);
         }
+    }
+
+    /// numga 6e6dbaa4's scenario check over its 36 frames, from the cube to the flat sheet: the
+    /// horizontal flux pulled back by the adjugate passes through every face at rest as the
+    /// horizontal flux does through the carried face (1e-12).
+    #[test]
+    fn the_pulled_back_flux_through_a_face_is_the_flux_through_its_image() {
+        let rest = cube(SIDE);
+        let flux = (X ^ Y).dual();
+        let n_frames = 36;
+        for k in 0..n_frames {
+            let angle = core::f64::consts::PI * f64::from(k) / f64::from(n_frames - 1);
+            let (t, surface) = collapse(gax_numga_examples::signal::phasor(angle).e20());
+            let pulled = t.adjugate.of(flux);
+            for (at_rest, carried) in rest.patches.iter().zip(&surface.patches) {
+                let off = (pulled & *at_rest).s() - (flux & *carried).s();
+                assert!(off.abs() < 1e-12, "frame {k}: {off:e}");
+            }
+        }
+    }
+
+    /// numga 6e6dbaa4's `test_projective_plane_transport_preserves_incidence`: a face's plane
+    /// carried by the squeeze, slide and shift meets every carried corner as the face's plane
+    /// met the corner (1e-12, all six faces with all eight corners).
+    #[test]
+    fn projective_plane_transport_preserves_incidence() {
+        use super::area_transport::projective::*;
+        let placement = projective_placement(SAMPLE_THICKNESS, SAMPLE_SHEAR, TRANSLATION);
+        let (corners, faces) = projective_cube(SIDE);
+        for face in faces {
+            let image = carried_plane(placement, face);
+            for corner in corners {
+                let (rest, moved) = (face & corner, image & placement.of(corner));
+                assert!((moved.s() - rest.s()).abs() < 1e-12, "{face:?} {corner:?}");
+            }
+        }
+        // The corners went where the squeeze, the slide and the shift send them.
+        let top = placement.of(corners[7]).to_euclidean();
+        let expected = [
+            0.5 + SAMPLE_SHEAR * 0.5 + TRANSLATION,
+            0.5,
+            SAMPLE_THICKNESS * 0.5,
+        ];
+        assert!(top.iter().zip(expected).all(|(a, b)| (a - b).abs() < 1e-12));
     }
 
     /// numga's `test_the_adjugate_identifies_the_lost_direction_at_collapse`.
