@@ -35,6 +35,20 @@ jobs:
         with:
           toolchain: ${{ matrix.rust }}
       - uses: Swatinem/rust-cache@v2
+      # Every test binary runs (one failure hid the binaries after it). Without colour, so that
+      # cargo's own `error:` lines are found; the failure is one annotation: the lines that
+      # name it and the log's end (a test that aborts, a stack overflow say, prints no panic).
+      - name: certified kernels only see units (check-units)
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          set -o pipefail
+          cargo test --no-fail-fast -p gax --features check-units -- --skip compile_fail 2>&1 | tee units.log || {
+            { grep -E -A6 "panicked|^error|FAILED|overflow|SIG|abort|exit code" units.log | head -50; echo "--- the log's end"; tail -12 units.log; } \
+              | sed -e 's/%/%25/g' | awk 'BEGIN { printf "::error::" } { printf "%s%%0A", $0 } END { print "" }'
+            exit 1
+          }
       # Compile-fail messages are pinned for the current stable compiler only, with every
       # algebra enabled (the all-algebras step runs them; `tests/compile_fail.rs`).
       # On failure, the panic and error lines are repeated as annotations, which the GitHub API
@@ -58,16 +72,6 @@ jobs:
           }
       - name: deterministic results across SIMD levels
         run: cargo test -p gax --features batch,deterministic --test determinism
-      # Every test binary runs (one failure hid the binaries after it), and the failures are
-      # annotations, as in the steps above.
-      - name: certified kernels only see units (check-units)
-        shell: bash
-        run: |
-          set -o pipefail
-          cargo test --no-fail-fast -p gax --features check-units -- --skip compile_fail 2>&1 | tee units.log || {
-            grep -E -A3 "panicked|^error|FAILED" units.log | head -40 | sed 's/^/::error::/'
-            exit 1
-          }
       - name: no_std build of the core
         run: cargo build -p gax-core --no-default-features
 
