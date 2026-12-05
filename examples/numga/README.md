@@ -93,6 +93,12 @@ numga has since folded its stress-energy into `constitutive` (6e38d341).
   the seam's triangles get another triangle's geometry, and a linear temperature conducts
   there (0.47 on 5 by 4 vertices, where the form's largest coupling is 5.6). The ports pair the
   strips by position (`src/shared/fluids_strip.rs`) and keep numga's numbers in a test each.
+  numga `6e6dbaa4`'s vortices on the sphere carry their circulation as the bivector's size, and
+  its midpoint step takes the flow of the plain average of a vortex and its successor, which is
+  shorter than either by the cosine of half the angle between them: during a step the vortices
+  induce a little less than their circulation (1e-5 after a step of the leapfrogging pairs,
+  6e-4 after a hundred). The port scales the middles back to the circulations and keeps
+  numga's numbers for both in a test.
 * **Scale.** Large batches are scaled to stay interactive (crystal waves' headings, the
   dispersion scans, Kane-Mele's mass sweep), with the tests at numga's sizes where it matters;
   independent scans and runs at start-up are spread over the cores (`par_map`).
