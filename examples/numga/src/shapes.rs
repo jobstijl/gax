@@ -363,8 +363,8 @@ mod tests {
             let theirs = self.get(case, key);
             let scale = theirs.iter().fold(0.0f64, |m, x| m.max(x.abs()));
             assert_eq!(theirs.len(), 2 * ours.len(), "{case}: the count of {key}");
-            for (i, (v, c)) in ours.iter().zip(theirs.chunks_exact(2)).enumerate() {
-                let theirs = Vector2::new(c[0], c[1]);
+            for (i, (v, &[x, y])) in ours.iter().zip(theirs.as_chunks::<2>().0).enumerate() {
+                let theirs = Vector2::new(x, y);
                 assert!(v.abs_diff_eq(&theirs, 1e-12 * scale), "{case}: {key} {i}");
             }
         }
@@ -378,8 +378,8 @@ mod tests {
                 3 * ours.len(),
                 "{case}: the count of vertices"
             );
-            for (i, (v, c)) in ours.iter().zip(theirs.chunks_exact(3)).enumerate() {
-                let theirs = Vector3::new(c[0], c[1], c[2]);
+            for (i, (v, &[x, y, z])) in ours.iter().zip(theirs.as_chunks::<3>().0).enumerate() {
+                let theirs = Vector3::new(x, y, z);
                 assert!(v.abs_diff_eq(&theirs, 1e-12 * scale), "{case}: vertex {i}");
             }
         }
