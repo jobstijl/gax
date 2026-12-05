@@ -185,37 +185,52 @@ fn speed_field_and_conductance_have_their_physical_scalings() {
     assert!(difference(&twice.heating, &base.heating.scaled(2.0)) < 1e-12);
 }
 
-#[test]
-fn turning_the_disc_and_magnet_turns_the_solution() {
+/// The disc, the magnet, the spin and the material carried by a versor: the solution is carried
+/// with them. The potential, the dual-edge fluxes and the heat are numbers and stay (numga's
+/// fluxes are intrinsic amounts, which a reflection reverses: `versor >> flux` there); the sheet
+/// current and the torque are carried.
+fn the_image_solves_the_image_problem<V>(versor: V)
+where
+    V: Copy
+        + core::ops::Shr<Vector3, Output = Vector3>
+        + core::ops::Shr<Bivector3, Output = Bivector3>
+        + core::ops::Shr<Conductivity, Output = Conductivity>
+        + core::ops::Shl<Conductivity, Output = Conductivity>,
+{
     let mesh = Mesh::disk(RADIUS, 6, 36);
-    // numga's `exp(xz * -0.35)`: `xz = -e31`.
-    let rotation = Bivector3::new(0.0, 0.35, 0.0).exp();
-    let turned_mesh = mesh.with_vertices(mesh.vertices.map(|v| rotation >> v));
-    let turned_magnet = Magnet {
-        centre: rotation >> (X * OFFSET),
-        plane: rotation >> XY,
+    let image_mesh = mesh.with_vertices(mesh.vertices.map(|v| versor >> v));
+    let image_magnet = Magnet {
+        centre: versor >> (X * OFFSET),
+        plane: versor >> XY,
         ..magnet(STRENGTH)
     };
     let conductivity = uniform(&mesh, (open() + X * (X | open())) * CONDUCTANCE);
-    let turned_conductivity = conductivity.map(|c| rotation >> c.of(rotation << open()));
+    let image_conductivity = conductivity.map(|c| versor >> c.of(versor << open()));
     let response = solve(
         &mesh,
         &magnet(STRENGTH).field(&mesh.edge_midpoints()),
         XY,
         &conductivity,
     );
-    let turned_field = turned_magnet.field(&turned_mesh.edge_midpoints());
-    let turned = solve(
-        &turned_mesh,
-        &turned_field,
-        rotation >> XY,
-        &turned_conductivity,
-    );
-    assert!(difference(&turned.potential, &response.potential) < 1e-12);
-    assert!(difference(&turned.flux, &response.flux) < 1e-9);
-    assert!(difference(&turned.current, &response.current.map(|j| rotation >> j)) < 1e-8);
-    assert!(turned.torque.max_abs_diff(&(rotation >> response.torque)) < 1e-12);
-    assert!(difference(&turned.heating, &response.heating) < 1e-12);
+    let image_field = image_magnet.field(&image_mesh.edge_midpoints());
+    let image = solve(&image_mesh, &image_field, versor >> XY, &image_conductivity);
+    // numga's bounds since `6e6dbaa4` are 1e-10, 1e-8, 1e-7, 1e-10, 1e-10 on a coarser disc;
+    // the port passes at those of `35797de`.
+    assert!(difference(&image.potential, &response.potential) < 1e-12);
+    assert!(difference(&image.flux, &response.flux) < 1e-9);
+    assert!(difference(&image.current, &response.current.map(|j| versor >> j)) < 1e-8);
+    assert!(image.torque.max_abs_diff(&(versor >> response.torque)) < 1e-12);
+    assert!(difference(&image.heating, &response.heating) < 1e-12);
+}
+
+/// numga's `test_rotation_and_reflection_covariance`: a turn in the disc's plane and the
+/// reflection in `x` (added at `6e6dbaa4`); and the port's own, from an earlier numga, a tilt
+/// out of the plane, `exp(xz * -0.35)` (`xz = -e31`).
+#[test]
+fn rotation_and_reflection_covariance() {
+    the_image_solves_the_image_problem(turn(XY, 0.7));
+    the_image_solves_the_image_problem(X);
+    the_image_solves_the_image_problem(Bivector3::new(0.0, 0.35, 0.0).exp());
 }
 
 #[test]
