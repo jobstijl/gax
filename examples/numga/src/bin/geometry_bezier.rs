@@ -300,11 +300,13 @@ mod tests {
     use super::bezier::*;
     use gax_numga_examples::signal::phasor;
 
-    /// numga's check: at each of the 48 middle weights of the sweep, every sample of the curve
-    /// and of its complement lies on the cone of the conic.
+    /// numga's checks, at each of the 96 frames of its sweep: every sample of the curve and of
+    /// its complement lies on the cone of the conic (1e-10); and, since `6e6dbaa4`, the conic
+    /// is symmetric: it pairs a sample of the curve with the complement's sample at the same
+    /// parameter as it pairs the two the other way round (1e-12).
     #[test]
-    fn both_arcs_lie_on_the_cone_of_their_conic() {
-        let frames = 48;
+    fn both_arcs_lie_on_the_cone_of_their_symmetric_conic() {
+        let frames = 96;
         let controls = controls();
         for k in 0..frames {
             let phase = core::f64::consts::TAU * k as f64 / frames as f64;
@@ -314,6 +316,10 @@ mod tests {
                 [weights, complementary(weights)].map(|w| curve(&controls, w, super::SAMPLES));
             for v in arcs.iter().flatten() {
                 assert!(on(shape, *v).abs() < 1e-10, "{k}: {}", on(shape, *v));
+            }
+            for (p, q) in arcs[0].iter().zip(&arcs[1]) {
+                let skew = (*q | shape.of(*p)).s() - (*p | shape.of(*q)).s();
+                assert!(skew.abs() < 1e-12, "{k}: {skew}");
             }
         }
     }
