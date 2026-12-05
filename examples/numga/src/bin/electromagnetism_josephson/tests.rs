@@ -264,7 +264,7 @@ fn a_fluxon_contracts_by_the_lorentz_factor() {
     for last in [false, true] {
         let peaks = runs.each_ref().map(|(_, first, end)| {
             let strengths = if last { end } else { first };
-            Scalar::new(strengths.iter().map(|s| s.s()).fold(0.0, f64::max)).sqrt()
+            Scalar::new(strengths.iter().map(|s| s.s()).fold(0.0, gax_numga_examples::testing::larger)).sqrt()
         });
         for (peak, rapidity) in peaks.iter().zip(RAPIDITIES) {
             let lorentz_factor = 1.0 / rapidity.cosh();
@@ -285,7 +285,7 @@ fn the_ring_shrinks() {
     let radius = |frame: usize| {
         let strong = currents[frame].iter().zip(square.vertices.iter());
         let strong = strong.filter(|(current, _)| current.norm() > 0.5);
-        strong.map(|(_, v)| v.antinorm()).fold(0.0, f64::max)
+        strong.map(|(_, v)| v.antinorm()).fold(0.0, gax_numga_examples::testing::larger)
     };
     let (first, later) = (radius(0), radius(30));
     assert!(later < first - 2.0, "{first} to {later}");

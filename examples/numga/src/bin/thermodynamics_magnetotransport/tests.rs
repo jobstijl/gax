@@ -94,7 +94,7 @@ fn hall_bar_at_compensation() {
         .map(|field| conductor_state(&bar.conductor, LENGTH, field, &carriers(), COMPENSATED))
         .map(|state| bar_readings(&bar, &state))
         .collect();
-    let largest = readings.iter().map(|r| r.resistance).fold(0.0, f64::max);
+    let largest = readings.iter().map(|r| r.resistance).fold(0.0, gax_numga_examples::testing::larger);
     assert!(readings.iter().all(|r| r.hall.abs() < 1e-12 * largest));
     assert!(
         readings
@@ -313,7 +313,7 @@ fn the_magnetization_sweep_reads_as_numgas_main_checks() {
     let scale = responses
         .iter()
         .map(|r| r.max_abs_diff(&Response::zero()))
-        .fold(0.0, f64::max);
+        .fold(0.0, gax_numga_examples::testing::larger);
     for (forward, backward) in responses.iter().zip(responses.iter().rev()) {
         assert!(near(*backward, forward.adjugate(), 1e-12 * scale));
     }

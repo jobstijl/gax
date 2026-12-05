@@ -105,7 +105,7 @@ fn largest_slope_error(
         let corner = |k: usize| gradients[k].site(f) * values.site(corners.site(f, k));
         (corner(0) + corner(1) + corner(2) - expected).norm()
     });
-    errors.fold(0.0, f64::max)
+    errors.fold(0.0, gax_numga_examples::testing::larger)
 }
 
 #[test]
