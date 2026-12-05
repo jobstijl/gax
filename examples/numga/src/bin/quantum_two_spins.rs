@@ -321,6 +321,7 @@ mod spins {
 
     /// Where a state without net spin sits on the singlet-triplet sphere: the spins' imbalance
     /// along `z`, the relative phase, and the balance of triplet against singlet.
+    #[cfg(test)]
     pub fn qubit_coordinates(state: Sp) -> [f64; 3] {
         let (first, second) = bloch(state);
         let imbalance = 0.5 * ((z() | first).s() - (big_z() | second).s());

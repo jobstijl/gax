@@ -44,6 +44,7 @@ mod station {
     /// White noise to a gust's push on the vessel.
     pub type Kicks = pga2d::Twist<(Forque,)>;
     /// A quadric on points, as the polar map `Line <- Point` (numga's `Plane <- Point`).
+    #[cfg(test)]
     pub type Quadric = Line<(Point,)>;
     pub type M = Unit<Motor>;
 
@@ -175,6 +176,7 @@ mod station {
     /// weight, is one plus the squared number of standard deviations to it. Zero on the
     /// ellipse, negative inside. A covariance that leaves the position certain along some line
     /// (the zero one of the start) has no such quadric.
+    #[cfg(test)]
     pub fn position_ellipsoid(covariance: Covariance, sigmas: f64) -> Quadric {
         let origin = Point::origin();
         let (shift, readout) = shift_and_readout();

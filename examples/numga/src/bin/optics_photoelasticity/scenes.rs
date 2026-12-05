@@ -199,6 +199,7 @@ pub fn polariscopes(axes: [Planar; 2]) -> [Polariscope; 3] {
 }
 
 /// The amplitudes of each principal path in the three polariscopes of [`polariscopes`].
+#[cfg(test)]
 pub fn polariscope_paths(directions: [Planar; 2], axes: [Planar; 2]) -> [[C; 2]; 3] {
     polariscopes(axes).map(|view| view.paths(directions))
 }

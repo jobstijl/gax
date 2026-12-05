@@ -134,7 +134,9 @@ jobs:
           workspaces: examples/numga
       - name: clippy
         working-directory: examples/numga
-        run: cargo clippy --tests -- -D warnings
+        # The binaries' plain builds too: an item only a port's tests use is dead code in the
+        # build that renders its frame, which this step meets an hour before that one does.
+        run: cargo clippy --bins --tests -- -D warnings
       - name: tests
         working-directory: examples/numga
         run: cargo test --release
