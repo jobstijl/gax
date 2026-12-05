@@ -792,6 +792,28 @@ mod tests {
         }
     }
 
+    /// The scene's check at numga `6e6dbaa4`: as the satellites spread over the sky, from the
+    /// first frame to the last, each semi-axis of the position's ellipsoid shortens (taken in
+    /// the order of their variances, as `eigh` gives them), and the ellipsoid's volume falls
+    /// below 0.4 of what it was.
+    #[test]
+    fn the_ellipsoid_shrinks_as_the_satellites_spread() {
+        let radii = |phase: f64| {
+            let (_, _, covariance) = positioning(phase);
+            let mut radii = position_spread(covariance)
+                .map(|d| spatial_distance(origin() + Event::from(d), origin()));
+            radii.sort_by(f64::total_cmp);
+            radii
+        };
+        let (narrow, wide) = (radii(FIRST_PHASE), radii(LAST_PHASE));
+        assert!(
+            wide.iter().zip(&narrow).all(|(w, n)| w < n),
+            "{wide:?} {narrow:?}"
+        );
+        let volume = |radii: [f64; 3]| radii.iter().product::<f64>();
+        assert!(volume(wide) < 0.4 * volume(narrow));
+    }
+
     #[test]
     fn a_frame_draws() {
         gax_numga_examples::app::assert_draws_with(super::draw, &super::scenes(), 1.0);
