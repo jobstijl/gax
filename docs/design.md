@@ -4360,6 +4360,61 @@ ADR-074 and the ones after it build what it lists.*
   identity boost, and probably the seam of the periodic strip in `convection` and
   `saltfingers`.
 
+## ADR-077: The simplicial topology's constructors and operators, in numga's order
+*Status: built (Phase 16, WP3). It adds to ADR-049 and ADR-058; `Topology::new` and the
+order of the simplices it derives are unchanged.*
+
+* **The problem.** numga 2.0 moved its mesh into the library as `numga.topology.Simplicial`,
+  with constructors (`chains`, `loops`, `grid`, `torus`, `rings`) and operators between
+  dimensions (`product`, `cone`, `border`, `subset`, `off`). 153 of its 191 examples build
+  their mesh by them or by the stock shapes on top of them, and 11 of the 23 new ones need
+  the product triangulations (ADR-073). A port's numbers per vertex or per face agree with
+  the oracle's only when vertices and simplices come in the same order, and gax's `Topology`
+  was built from a listed set of top simplices only: every port listed its own.
+* **Decision.** The constructors and operators that the examples use are `Topology`'s, each
+  numbering exactly as numga does, proven entry by entry against a fixture the oracle wrote
+  (`tests/fixtures/numga_topology.txt`, 40 topologies: the simplices of every dimension, the
+  facets with their signs, `off`, the pieces, the Euler characteristic, the orientation, the
+  sides; script `research/experiments/numga_topology.py`). The lower simplices that
+  `Topology::new` derives number as numga's for the same top list, so nothing existing moves.
+  * `Topology::<2>::chains(lengths)` and `loops(lengths)`: open and closed paths.
+  * `Topology::<3>::rings(rings, sectors)`: the disk of rings.
+  * For `N` of 2, 3 and 4 (paths, triangles, tetrahedra): `product(&self, path:
+    &Topology<2>) -> Topology<N + 1>` (numga's staircase: a vertex is `v_base · V_path +
+    v_path`, the base's edges sorted), `cone(&self) -> Topology<N + 1>` (the apex is the next
+    vertex number), `border(&self) -> Topology<N − 1>` on the result's dimension, and
+    `Topology::<{N + 1}>::grid(shape)`, `torus(shape)` as products of chains and loops.
+  * For every `N`: `subset::<M>(&self, selection) -> Topology<M>`, `off(n, m)` (for each
+    `m`-face of an `n`-simplex the vertices not on it, as `Incidence`s) with the free
+    function `complements(n, m)`, `components()` (the piece of each top simplex), and
+    `sides()` (each facet between two top simplices with the two vertices across, numga's
+    `facet_opposites`; four ports held a copy for triangles).
+  * `Mesh::from_topology(topology, vertices)`.
+* **`N − 1` and `N + 1` in a return type** are written by a macro per dimension, as
+  `outward` is: the methods are inherent, need no import and return concrete types. The
+  price is a turbofish at a constructor (`Topology::<3>::grid([3, 4])`). A trait with an
+  associated type was the other way; it would have needed an import at every call.
+* **`border` and `subset` keep the parent's vertex numbers**, as numga's do, so fields on the
+  parent's vertices read on them without a map back. `boundary()` (the indices of the
+  boundary facets, in the facets' own order) stays beside `border()`.
+* **The stock shapes** stay out of the library, as upstream's do
+  (`examples/util/shapes.py`): `examples/numga/src/shapes.rs` has `box2`, `box3`, `disk`,
+  `torus`, `flat_torus`, `sphere` and `ball` on the constructors, vertices as VGA vectors that
+  the caller places, each against an oracle fixture (simplices exactly, vertices to
+  `1e-12`). The head's sphere starts from an icosahedron that comes out of Qhull upstream:
+  its 12 vertices and 20 faces are a listed constant. The pin's icosphere and torus stay for
+  the ports written on them.
+* **Laws** (law Q, on random and fuzzed complexes; the fuzz target `mesh_complex` runs the
+  same checks): the subset of everything is the complex; cones and products keep `d ∘ d = 0`,
+  the orientation, pseudomanifoldness and the Euler characteristic they should have; the
+  border of a pseudomanifold is closed and signed as `d`.
+* **Not taken:** `Cubical`, `MultiChain`, `ChainMap` (ADR-073); `neighbours`, `on`, a
+  manifold test over vertex stars, the `Dual` object (at most one example each).
+* **Two differences to know.** gax's `euler_characteristic` counts a vertex that is in no
+  simplex and numga's does not, which shows on borders and subsets. And numga's `flat_torus`
+  is not unit-edged: `product` sorts the base's edges, so the seam's diagonals have length
+  `√3`; the port's shape matches the oracle and says so.
+
 ## Hypotheses
 
 | # | hypothesis | verdict | evidence / decision |
