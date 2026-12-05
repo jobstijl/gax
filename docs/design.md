@@ -4417,6 +4417,21 @@ ADR-057's rule is new.*
   fails). They compare by `max_abs_diff` or a NaN-keeping maximum now. `solvers_pga3d`'s
   unit motor is made by the library, not by a clamp under `Unit::new_unchecked`. The filter
   in `orientation_wu_experiment` and `unit_rows` are the ports' (the second half of WP2).
+* **The ports' half.** The example crate moved onto all of it: a vector's point, direction
+  and spatial part in 22 files, the centroid, `lerp` and the bounding box in 27, the
+  subalgebra statement in koebe's R(3,1) and the 3-sphere's R(4,0) (eight places), the
+  directions' dot and length in the contacts, complex values compared as values in two
+  ports; twelve private helpers went. **The Wu experiment's filter was a bug of the port:**
+  it read a point's weight where it meant the distance from the nucleus, so it removed
+  nothing and electrons were drawn on the nucleus in all three panels; it is the
+  `ideal_norm` of the difference now, with a test that failed before. `unit_rows` reads the
+  rows' lengths from the couplings (repeats summed, bit-equal to the dense rows). **The
+  folds were counted: 214, not about 150.** 106 feed a check and keep a NaN now
+  (`testing::larger`, or `max_abs_diff` where they ran over values); 93 scale a drawing and
+  15 scale a port's own computation, where the NaN stays in the data, and stay. No test
+  failed once a NaN was kept. Left on purpose and why: a 3D vector's planar part (no left
+  inverse of an inclusion in gax, six places), the means and boxes of VGA values (four
+  places; the functions are the points'), a macro over two algebras.
 * **`check-units` in CI.** The step stopped at `adjoint_kernels` on stable Windows and macOS
   on Phase 15's head and on main: its float test overflowed the 2 MB stack of a debug test
   thread there (jets of 26 directions under the unit checks). The step now runs every binary,
