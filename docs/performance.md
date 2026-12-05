@@ -1149,3 +1149,58 @@ section), three repeats, the 1-minute load 1.27, 1.43 and 1.17 at their starts a
   | CGA3D's even part (five kinds) | 14.0 s (13.97 to 14.05) | 17.5 s (17.34 to 17.59) | 13.2 s (12.97 to 13.52) | 15.6 s (15.28 to 15.87) |
 
   2.6 and 2.3 times the build for PGA3D, 1.25 and 1.2 times for CGA3D's even part.
+
+## The ports at numga 2.0 (Phase 16)
+
+Measured by the agents that wrote the ports, each in its own build directory under the
+12 GB cap with four jobs (release, no `-C target-cpu`; Ryzen 7 5800X, rustc 1.100.1), on a
+machine where two other builds waited for the same lock: the 1-minute load was 1.3 to 6, so
+these are sizes, not benchmarks. Where a line says "numga", it is numga `6e6dbaa4` on the
+same machine.
+
+### What a declared algebra costs a build
+
+| Declaration | Generators | Kinds and parts | Added to a release build |
+|---|---|---|---|
+| the transport on a sheet (`shared/thermodynamics_transport.rs`) | 5 (two null) | 17 now (measured with the thermocouple's, fewer) | 4.6 s (18.8 to 23.4 s for the crate's library) |
+| induced_charge's `x+y+t-w0` | 4 | | 2 to 4 s |
+| the junction's `x+y+t-` times `a+b+` | 5 | | 4 to 5 s |
+| saltfingers' `x+y+w0` times `v0 m0 s0 n0` | 7 | | the port builds and tests in 21 s |
+| the devices' bar, `x+t-w0` times `n0 p0 h0 l0` | 7 | 10 | **13.0 s** |
+| the devices' sheet, `x+y+t-w0` times the same | 8 | 11 | 1.0 s |
+
+The 7-generator bar costs thirteen times the 8-generator sheet that has the same kinds and
+one more. The cause is not measured (`TODO.md`, Phase 16, has a suspect in the generator's
+kernel extraction). A port's first build from nothing (gax with the features the example
+crate uses) takes 2 to 3.5 minutes at four jobs.
+
+### The new ports, a step or a run
+
+| Port | Size | Time |
+|---|---|---|
+| `thermodynamics_thermocouple` | 623 vertices | 75 frames under 20 ms |
+| `thermodynamics_rubber_band` | | 9 µs a step |
+| `thermodynamics_magnetotransport` | 409 vertices, a sparse LU and two right-hand sides | 1 ms a steady state |
+| `thermodynamics_flame` | 95 651 vertices | 3.2 ms a step |
+| `thermodynamics_snowflake` | 61 625 vertices | 4.3 ms a step |
+| `thermodynamics_semiconductor_devices` | MOSFET, 285 vertices; solar cell, 972 | 73 ms and 136 ms a steady state, numga's times |
+| `electromagnetism_superconductor` | 8 382 unknowns | 0.15 s a factorization, 122 of them in the schedule (19 s) |
+| `electromagnetism_dynamo` | numga's ball | 7.0 ms a step |
+| `fluids_mhd_sphere` | 10 242 vertices | 7.5 ms a Runge-Kutta step |
+| `fluids_convection` | 96×25 strip | 0.80 ms a step |
+| `fluids_saltfingers` | | 7.1 ms a step |
+| `fluids_electrokinetics` | 64×41 | a Newton step 30 ms, the coupled factorization 0.55 s, 1.1 ms a drive |
+| `fluids_superfluid` | 65×33 | twice 1 400 steps in 0.2 s |
+| `quantum_condensate` | 3 626 vertices | 700 steps in 0.6 s (numga 3.6 s) |
+| `quantum_skyrmions` | 48×48 | five checks in 0.6 s |
+| `mechanics_articulated` | 17 joints | 47 µs a step in flight, 55 µs on the ground |
+
+* **The sparse LU is the cost of the larger ports.** It takes 0.9 s for a Laplacian of
+  23 000 vertices and 17 s for electrokinetics' coupled system of 46 000 at numga's size,
+  and it cannot factor again on a kept ordering, so a schedule of 122 solves with changing
+  cells orders 122 times. The superconducting rod's default test runs at half numga's size
+  for it (2 s), the full size is `#[ignore]`d.
+* **`mechanics_articulated` keeps its derivatives by hand.** The 17 joint forces take
+  3.4 µs by hand, 19.9 µs as the tape's gradient of the potential energy and 26.9 µs by
+  jets (`gradient_forward`); the energy alone takes 0.71 µs. The tape and the jets are the
+  tests of the hand-written ones.
