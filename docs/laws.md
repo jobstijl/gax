@@ -638,12 +638,16 @@ functions of `Real` it holds up to the rounding of two different orders of summa
   `field::hessian_forward` and `field::hessian` of the energy through the solve within
   rounding, cell for cell, and symmetric to the last bit; the gradient with the unknowns
   held is the gradient through the solve (`the_hessian_at_an_equilibrium`).
-* [prop] A function recorded as one call with its own pullback (the tape's call entry,
-  ADR-071, section 1) gives the gradient that its operations recorded one by one give, in
-  `f64` the same numbers on products of complex numbers, under second derivatives, and exactly
-  over `ℤ/p` (`gax-core`'s `a_call_is_one_entry_and_the_same_gradient`,
-  `calls_under_second_derivatives_and_exactly`). The generated adjoint kernels that used
-  the entry (ADR-070) were deleted in Phase 16.
+* [prop] The call itself, apart from the solves: a function recorded as one call of a rule
+  with its own pullback (ADR-079) gives the gradient that its operations recorded one by one
+  give, in `f64` the same numbers on scalings that share a kept block, under second
+  derivatives (on dual numbers, and on the step over `ℤ/p`), and exactly on the tape of
+  `ℤ/p`; a call of constants records nothing, a call that does not fit fills the tape, and
+  a block kept by an earlier call panics (`gax-core`'s
+  `a_rule_is_one_entry_and_the_same_gradient`, `rules_under_second_derivatives_and_exactly`,
+  `a_rule_of_constants_records_nothing`, `a_rule_that_does_not_fit_fills_the_tape`,
+  `a_stale_block_panics`). The rule's call is the tape's only call: the call of the
+  generated adjoint kernels (ADR-070) was deleted with them in Phase 16.
 * [prop] In `f64`, on a misfit through `exp`, sandwiches, a square root and a quotient: the
   value has the jets' bits, and the gradient is within the stated bound of the jets'
   (`within_the_bound_in_floats`). `Strict` values have the bits of the plain ones and are

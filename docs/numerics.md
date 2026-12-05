@@ -137,11 +137,11 @@ summation only.
   `|g_tape − g_jet| ≤ 4 (d + 2) ε A` for every coefficient, with `A` from a second sweep of
   the same tape on absolute values (`tape::gradient_with_bound`). What is seen is far
   inside: the worst is under `8 ε A`.
-* **Through a recorded call** (the tape's call entry, ADR-071, section 1) the bound above
-  is not computed: the sweep on absolute values passes through a call with the call's
-  signs, and the longest chain counts a call as one operation. A rule that records a call
-  states its own bound. (The generated adjoint kernels of ADR-070, which were such calls,
-  were deleted in Phase 16.)
+* **Through a rule's call** (ADR-079; the direct solves record one each) the bound above is
+  not computed: the sweep on absolute values passes through a call with the call's signs,
+  and the longest chain counts a call as one operation. A rule states its own bound; the
+  solves' is next. (The tape has no other call: that of the generated adjoint kernels,
+  ADR-070, was deleted with them in Phase 16.)
 * **Through a direct solve** (ADR-079: a map's `solve`, `SparseMap::solve_direct`, a kept
   factorization's `solve`) the tape holds one call and not the elimination. The
   factorization runs on the same numbers in the same order with or without the rule, so the
@@ -157,7 +157,7 @@ summation only.
   ones of 4, at conditions from 2 to `3·10⁷`; what is seen is under `2 ε κ` (1.5 through
   the sparse factorization, 0.4 through the dense one), and a smaller part of `ε κ` as the
   condition grows. The sweep on absolute values (`gradient_with_bound`) passes through a
-  solve's call with the call's signs, as through any recorded call. A singular map is reported as
+  solve's call with the call's signs, as said above. A singular map is reported as
   in floats (`factor`, `try_solve_direct`, `try_solve`); a map's `solve`, which gives
   non-finite coefficients there, gives non-finite derivatives along the map's entries
   with them. `field::hessian_at_equilibrium` takes a solve by the kept factors for every

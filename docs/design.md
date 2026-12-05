@@ -3891,8 +3891,9 @@ statement `adjoint kernels;`, which no standard algebra declared. Measured again
 maps applied and the sandwiches of maps as calls, a camera's misfit gains 1.96 times where
 adopting it asked for 3: the statement, the generator's module, its tests and its bench are
 deleted (the last commit that has them is `3083427`; the last bullet has the numbers). The
-tape's call entry stays, for the rules of ADR-071, section 1. What follows describes the
-experiment as it was.*
+tape's entry for a kernel's call went after them in the same phase: the rule of the direct
+solves (ADR-079) has a call of its own, and nothing else recorded through the kernel's. What
+follows describes the experiment as it was.*
 
 * **The problem.** The tape of ADR-068 records what a kernel does one multiplication at a
   time: a motor product is 88 entries, each written to memory and read back by the sweep at
@@ -4052,12 +4053,16 @@ experiment as it was.*
     sandwiches, the hidden function of `Kind` and its branch in `Of::of`,
     `gax-gen/tests/adjoint_kernels.rs`, `gax/tests/adjoint_kernels.rs` and
     `gax-bench/benches/adjoint_kernels.rs`. The standard algebras never declared it:
-    `gax-regen --check` finds them unchanged. **Kept**: the tape's call entry
-    (`Coef::RECORDS_CALLS`, `Coef::recorded_call`, the trait `AdjointKernel`, the entry and
-    its sweep in `tape.rs`) with its own tests in `gax-core` (a call is one entry and the
-    same gradient, under second derivatives and exactly over `Fp`; a call that does not
-    fit fills the tape): the rule for the direct solves records through it. The counts
-    above of the adjoints that are kernels the algebra has stand without the code.
+    `gax-regen --check` finds them unchanged. **Deleted after them, in the same phase**:
+    the tape's entry for a kernel's call (`Coef::RECORDS_CALLS`, `Coef::recorded_call`, the
+    trait `AdjointKernel`, the marker `u32::MAX − 1`, the list of calls and its branch in
+    the sweeps of `tape.rs`) with its tests in `gax-core`. It was kept at first for the rule
+    of the direct solves; that rule was built with a call of its own kind (ADR-079: its own
+    marker, lists and constant), so nothing recorded through the kernel's, and the rule's
+    call is the tape's only call. Its tests say of the rule's call what the kernel's said
+    (one entry and the same gradient, under second derivatives and exactly over `Fp`, a
+    call that does not fit fills the tape). The counts above of the adjoints that are
+    kernels the algebra has stand without the code.
 
 ## ADR-071: Beyond the tape as built: rules for solvers, checkpoints, coloured Hessians, lanes (a proposal)
 *Status: proposed (Phase 15, WP7). Design only, but for section 1's direct solves and its
@@ -4073,10 +4078,12 @@ ADR-066 put in class 3 and on the ports' own loops and solves.*
 ### 1. Solvers by their implicit rules
 
 *Built this far (ADR-079, Phase 16): the table's first row, the direct solves, with a call
-of its own kind beside ADR-070's, and the second-order function as
-`field::hessian_at_equilibrium`. ADR-079 lists what differed from the design below and what
-was measured: the gradient 1.6 times faster, not 3; the Hessian at the time of the port's
-by hand. The other rows are not built.*
+of its own kind, and the second-order function as `field::hessian_at_equilibrium`. The
+kernel's call of ADR-070, which the design below starts from, was deleted with that
+experiment in the same phase: where the bullets name `RECORDS_CALLS` and `recorded_call`,
+the tape now has `RECORDS_RULES` and `recorded_rule` alone. ADR-079 lists what differed from
+the design and what was measured: the gradient 1.6 times faster, not 3; the Hessian at the
+time of the port's by hand. The other rows are not built.*
 
 * **A rule is one call with its own pullback, and the call is built.** ADR-070's experiment
   put it on the tape: beside the entries (two derivatives, three operands, unchanged) a list
@@ -4677,16 +4684,19 @@ have no rule. Law T gains the rule's cases.*
   operation (ADR-071): electrostriction's energy took 54 234 entries, two thirds of them the
   elimination of a 38 × 38 system, and the tape's Hessian factored once per column, 35 times
   the time of the chain rule the port wrote by hand.
-* **A rule's call.** Beside ADR-070's call of a kernel, whose interface is as it was, the
-  tape has a second kind of call. Its marker entry is `u32::MAX − 2`; it has a *block* of
-  its own in the tape's side lists (the entry numbers of its inputs, numbers it keeps,
-  integers it keeps) and may *share* a block with other calls; its outputs are leaves, as a
-  kernel's are; and its pullback is a function `Rule::pull(shared, own, w, back)` over any
-  `Coef`, which the sweep calls on a scratch vector and scatters to the inputs. A solver
-  reaches it through hidden items of `Coef`, as ADR-070's kernels reach theirs:
-  `RECORDS_RULES` (true for `Var` only), `rules()`, `unrecorded()` (the number without its
-  history), `keep(inputs, values, integers)` (a shared block) and `recorded_rule::<R>` (a
-  call). No public `tape::rule`, as ADR-071 said.
+* **A rule's call.** Beside its entries for single operations the tape has one kind of
+  call, the rule's. (It was built beside the call of ADR-070's generated kernels and left
+  that one as it was; the kernel's call was deleted with its experiment later in the
+  phase, with nothing of the rule's resting on it.) Its marker entry is `u32::MAX − 2`; it
+  has a *block* of its own in the tape's side lists (the entry numbers of its inputs,
+  numbers it keeps, integers it keeps) and may *share* a block with other calls; its
+  outputs are leaves, entries with no operands that the marker entry follows, so that the
+  sweep, coming from the end, meets the call when every later use of its outputs has been
+  swept; and its pullback is a function `Rule::pull(shared, own, w, back)` over any `Coef`,
+  which the sweep calls on a scratch vector and scatters to the inputs. A solver reaches it
+  through hidden items of `Coef`: `RECORDS_RULES` (true for `Var` only), `rules()`,
+  `unrecorded()` (the number without its history), `keep(inputs, values, integers)` (a
+  shared block) and `recorded_rule::<R>` (a call). No public `tape::rule`, as ADR-071 said.
 * **The solves.** `SparseMap::factor` (and so `solve_direct`, `try_solve_direct`, a block
   map's) on tape values takes the map's entries as they were assembled, factors their
   numbers without their history, in the same code and so with the same pivots and the same
@@ -4725,11 +4735,11 @@ have no rule. Law T gains the rule's cases.*
   the tape, 5.8 ms on the port, nine times the whole function's time. ADR-071 called it
   `field::hessian_through(solve)`; a solve is not what it takes.
 * **What differed from ADR-071's design.**
-  * The rule has a marker and lists of its own beside the kernels' call, not the `Call`
-    entry itself, and its own constant, `RECORDS_RULES`, not `RECORDS_CALLS`: a kernel's
-    call is fixed in size by its type and the rules are independent of whether the
-    experiment of ADR-070 stays. The call entry's interface and `gax-gen`'s emitted calls
-    are untouched.
+  * The rule has a marker, lists and a constant of its own (`RECORDS_RULES`), where
+    ADR-071 would have recorded it through the kernels' call of ADR-070 (`RECORDS_CALLS`):
+    a kernel's call was fixed in size by its type, and the rule was not to depend on
+    whether that experiment stayed. It did not stay: the kernel's call was deleted with
+    the experiment in the same phase, and the rule's call is the tape's only call.
   * A factorization and its solves are separate calls that share a block, where the table
     of ADR-071 had one call with the factors in its side list: a kept factorization solves
     many right-hand sides, and `Ā` sums over all of them.
