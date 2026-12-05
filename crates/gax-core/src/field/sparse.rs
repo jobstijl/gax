@@ -133,6 +133,37 @@ impl<C: Copy> SparseMap<C> {
         }
     }
 
+    /// The cells that couple a site to itself, as a field over the output sites: what
+    /// [`SparseMap::from_diagonal`] was given, of a map it made (numga's
+    /// `SparseExtensor.diagonal()`). Couplings that repeat are summed, and a site that does
+    /// not couple to itself reads zero.
+    ///
+    /// ```
+    /// use gax::field::{Field, SparseMap};
+    /// use gax::pga3d::Scalar;
+    /// let s = Scalar::<(), f64>::new;
+    /// // A chain of two springs: the stiffness of each bead is the sum of its springs'.
+    /// let ends = SparseMap::from_triples([(0, 0, s(-1.0)), (0, 1, s(1.0)), (1, 1, s(-1.0)), (1, 2, s(1.0))], (2, 3));
+    /// let stiffness = &ends.reverse() * &ends;
+    /// assert_eq!(stiffness.diagonal(), Field::new(vec![s(1.0), s(2.0), s(1.0)]));
+    /// let masses = Field::new(vec![s(2.0), s(3.0)]);
+    /// assert_eq!(SparseMap::from_diagonal(&masses).diagonal(), masses);
+    /// ```
+    #[must_use]
+    pub fn diagonal(&self) -> Field<C>
+    where
+        C: Extensor + Add<Output = C>,
+    {
+        let mut diagonal = Field::zeros(self.shape.0);
+        let sites = diagonal.sites_mut();
+        for (r, c, cell) in self.couplings() {
+            if r == c {
+                sites[r] = sites[r] + cell;
+            }
+        }
+        diagonal
+    }
+
     /// The selection map reading a field over `len` sites at the given ones, in that order,
     /// `[indices] <- [len]`, cells one of a scalar kind (numga's `mesh.reading`): the free
     /// vertices of a boundary-value problem, the boundary edges. Its transpose puts values at
