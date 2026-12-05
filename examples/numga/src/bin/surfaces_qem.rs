@@ -14,6 +14,10 @@
 //! the scene and contracts the ridge edge of a small patch into its vertex, the two faces
 //! flanking the edge shrinking away, each quadric's error ellipsoid drawn around its vertex;
 //! below, the Stanford bunny at numga's face targets.
+//!
+//! One difference from numga at `6e6dbaa4`: when a pass finds no legal contraction, the port
+//! stops with the face count it reached, as numga did at `35797de`. numga dropped that guard,
+//! and its loop then does not end on a mesh that runs out of legal contractions above a target.
 
 use gax::pga3d::{Direction, Motor, OriginPlane, Plane, Point, intrinsic};
 use gax_numga_examples::measure::roots;
@@ -233,6 +237,7 @@ mod qem {
                 }
                 let most = ((faces.len() - target) / 2).max(1);
                 let chosen = select_edges(&edges, &neighbourhoods, &errors, &legal, most);
+                // Not numga's since `6e6dbaa4`, which loops on here without end.
                 assert!(
                     !chosen.is_empty(),
                     "no legal contraction remains at {} faces before {target}",
@@ -755,12 +760,20 @@ mod tests {
                 let after = new.vertices[a] & new.vertices[b] & new.vertices[c];
                 assert!(before.scalar_product(after).s() > 0.0);
             }
-            // The merged vertex minimizes the initial planes its cluster inherits: the error's
-            // gradient vanishes, by central differences.
+            // The merged vertex minimizes the initial planes its cluster inherits. numga since
+            // `6e6dbaa4`: the cluster's quadric, each initial plane's dyad once per corner in
+            // the cluster, sends the optimum to a plane with no normal part (a plane's norm).
+            // And as before, the port's own now: the error's gradient vanishes by central
+            // differences.
             let multiplicity: Vec<f64> = (start.faces.iter())
                 .map(|f| f.iter().filter(|v| merged_cluster.contains(v)).count() as f64)
                 .collect();
             let optimum = new.vertices[added[0]];
+            let cluster_quadric: Quadric = (initial_planes.iter().zip(&multiplicity))
+                .map(|(p, m)| dyad(*p) * *m)
+                .sum();
+            let polar = cluster_quadric.of(optimum).norm();
+            assert!(polar < 1e-9, "{polar:e}");
             let cost = |x: Point| -> f64 {
                 (initial_planes.iter().zip(&multiplicity))
                     .map(|(p, m)| m * (*p & x).s().powi(2))
@@ -786,6 +799,12 @@ mod tests {
             let euler =
                 s.vertices.len() as i64 - edges(&s.faces).len() as i64 + s.faces.len() as i64;
             assert_eq!(euler, 2);
+        }
+        // numga's `main()` since `6e6dbaa4`: the last mesh is closed, two faces at every edge.
+        let last = snapshots.last().expect("the stages");
+        for [a, b] in edges(&last.faces) {
+            let beside = (last.faces.iter()).filter(|f| f.contains(&a) && f.contains(&b));
+            assert_eq!(beside.count(), 2);
         }
     }
 
