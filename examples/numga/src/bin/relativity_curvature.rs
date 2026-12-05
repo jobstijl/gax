@@ -18,6 +18,11 @@
 //! numga wrote this in its old STA, `t+x-y-z-` (`R(u ∧ s)·u`); gax's STA is `x+y+z+t-`, where
 //! a product of two vectors changes sign, so contractions and rotors' generators carry that sign
 //! (each noted where it is); the tides and their numbers are the same.
+//!
+//! The beads' accelerations are integrated twice by numga's symmetric cubic rule (`6e6dbaa4`;
+//! at `35797de` it was scipy's cumulative Simpson's rule). numga now asks 1e-7 of the ring
+//! against the strain's prediction, a fifth of the displacements; the rule lands within 7e-13,
+//! and the port keeps the 1e-12 of before.
 
 use gax::sta::Vector;
 
@@ -179,31 +184,28 @@ mod curvature {
             .collect()
     }
 
-    /// scipy's `cumulative_simpson` with `x` given and `initial=0`: on each interval, the
-    /// integral of the parabola through it and a neighbour (the next one for even intervals,
-    /// the previous one for odd intervals and the last), summed. Works on anything linear.
-    pub fn cumulative_simpson<T>(y: &[T], x: &[f64]) -> Vec<T>
+    /// numga's `cumulative_integral`: the running integral from zero of samples an even `step`
+    /// apart, each interval by the cubic through its four nearest samples (the first and the
+    /// last interval from the four at their end). Works on anything linear.
+    pub fn cumulative_integral<T>(step: f64, values: &[T]) -> Vec<T>
     where
         T: Copy + Add<Output = T> + Mul<f64, Output = T>,
     {
-        let n = y.len();
-        // The integral over [x[a], x[b]] (adjacent) of the parabola through a, b and c.
-        let piece = |a: usize, b: usize, c: usize| {
-            let (x21, x32) = ((x[b] - x[a]).abs(), (x[c] - x[b]).abs());
-            let x31 = x21 + x32;
-            let (q, r) = (x21 / x31, x21 / x32);
-            (y[a] * (3.0 - q) + y[b] * (3.0 + q * r + q) + y[c] * (-q * r)) * (x21 / 6.0)
-        };
-        let mut out = vec![y[0] * 0.0];
-        let mut sum = y[0] * 0.0;
-        for k in 0..n - 1 {
-            let part = if k % 2 == 0 && k + 2 < n {
-                piece(k, k + 1, k + 2)
+        let (v, n) = (values, values.len());
+        assert!(n >= 4, "the cubic rule needs four samples");
+        let piece = |i: usize| {
+            let four = if i == 0 {
+                v[0] * 9.0 + v[1] * 19.0 + v[2] * -5.0 + v[3]
+            } else if i == n - 2 {
+                v[n - 4] + v[n - 3] * -5.0 + v[n - 2] * 19.0 + v[n - 1] * 9.0
             } else {
-                piece(k + 1, k, k - 1)
+                v[i - 1] * -1.0 + v[i] * 13.0 + v[i + 1] * 13.0 + v[i + 2] * -1.0
             };
-            sum = sum + part;
-            out.push(sum);
+            four * (step / 24.0)
+        };
+        let mut out = vec![v[0] * 0.0];
+        for i in 0..n - 1 {
+            out.push(out[i] + piece(i));
         }
         out
     }
@@ -255,8 +257,9 @@ mod curvature {
         out
     }
 
-    /// Integrate each bead's acceleration twice along time, starting at rest.
+    /// Integrate each bead's acceleration twice along the evenly sampled time, starting at rest.
     pub fn integrate(time: &[f64], acceleration: &[Vec<Vec<Vector>>]) -> Vec<Vec<Vec<Vector>>> {
+        let step = time[1] - time[0];
         acceleration
             .iter()
             .map(|per_time| {
@@ -264,7 +267,7 @@ mod curvature {
                 let columns: Vec<Vec<Vector>> = (0..beads)
                     .map(|b| {
                         let a: Vec<Vector> = per_time.iter().map(|row| row[b]).collect();
-                        cumulative_simpson(&cumulative_simpson(&a, time), time)
+                        cumulative_integral(step, &cumulative_integral(step, &a))
                     })
                     .collect();
                 (0..time.len())
@@ -809,6 +812,10 @@ mod tests {
             .collect()
     }
 
+    /// The ring integrated at two resolutions against half the strain applied to the rest
+    /// separations: fourth-order convergence, within the 2e-9 of `35797de` (numga's head asks
+    /// 1e-8). The rest before and after the packet and the unreset final frame are the port's
+    /// own, kept from `35797de`.
     #[test]
     fn integrated_detector_response_converges_to_weak_wave_displacements() {
         let reference = detector_ring(12);
@@ -850,7 +857,9 @@ mod tests {
             }
         }
         // Stopping the calculation halfway through the pulse keeps the nonzero displacement:
-        // the integrator does not reset its final frame.
+        // the integrator does not reset its final frame. The port's own check (numga dropped
+        // it at `6e6dbaa4`); the shorter run's last interval is the rule's one-sided cubic, so
+        // the two agree to that interval's error, 1.5e-12 of a displacement of 4e-5.
         let middle = time.len() / 2;
         let prefix_accel: Vec<Vec<Vec<Vector>>> = acceleration
             .iter()
@@ -861,8 +870,8 @@ mod tests {
         for p in 0..3 {
             for b in 0..reference.len() {
                 let (a, d) = (prefix[p][middle][b], displacement[p][middle][b]);
-                assert!(near(a, d, 1e-15));
-                biggest = biggest.max(largest(a));
+                assert!(near(a, d, 1e-11));
+                biggest = larger(biggest, largest(a));
             }
         }
         assert!(biggest > 4e-5);
