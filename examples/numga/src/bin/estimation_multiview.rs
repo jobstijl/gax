@@ -1619,7 +1619,8 @@ mod tests {
     /// field, from the anchored camera's cones and the free ones' (numga's
     /// `test_3d_coupled_newton_step_over_a_field_of_free_cameras`): each landmark's cones fused in
     /// the world, the pole of the plane at infinity under them, and its value there over its
-    /// squared weight, summed. Generic over the coefficients, so jets carry its derivatives.
+    /// squared weight, summed. Generic over the coefficients, so jets and the tape carry its
+    /// derivatives.
     fn field_misfit<T: gax::Real>(
         anchor: Motor<(), T>,
         free: [Motor<(), T>; 2],
@@ -1645,118 +1646,129 @@ mod tests {
     /// The port's own since numga dropped the test at `6e6dbaa4`.
     /// Derivatives with respect to the field of the free cameras' twists, `Sites<Twist, 2>`: the
     /// Hessian couples every camera with the other through the landmarks they share, and its
-    /// Newton step is the one the Hessian of the twelve coefficients at once gives (nested duals
-    /// on loose parameters, another route through the jets).
+    /// Newton step is the one the Hessian of the twelve coefficients at once gives.
+    ///
+    /// The Hessian over the field is twelve Hessian-vector products on the tape
+    /// (`gax::tape::hvp`, forward over reverse: the misfit with its 4x4 solve per landmark is
+    /// recorded once per direction and swept back once, which gives the gradient too), put
+    /// together as a form over the field and solved there. The reference is forward over
+    /// forward on loose parameters: the gradient's jets of twelve directions, differentiated
+    /// once more along one coefficient at a time (26 numbers a coefficient). Until Phase 16
+    /// both were jets of jets of twelve directions, 169 numbers a coefficient, on a thread with
+    /// a 256 MiB stack.
     #[test]
     fn the_coupled_newton_step_over_a_field_of_free_cameras() {
-        use gax::jet::{Dual, gradient_array, hessian, jacobian_array};
-        use gax::pga3d::Line;
-        use gax::sites::SiteField;
-        // Nested jets of twelve directions are large: a deep stack, as the solvers' tests use.
-        let run = std::thread::Builder::new().stack_size(256 << 20).spawn(|| {
-            let (truth, cones) = rig_3d();
-            let twist = |c: [f64; 6]| {
-                Line::new(c[0], c[1], c[2], c[3], c[4], c[5])
-                    .exp()
-                    .into_inner()
-            };
-            // numga's perturbation, by blade name as in `the_rigs_are_numgas`.
-            let perturb = twist([0.0, 0.0, 0.0, -0.025, 0.015, -0.02])
-                * twist([0.02, -0.015, 0.025, 0.0, 0.0, 0.0]);
-            let anchor = truth[0].into_inner();
-            let free = [
-                perturb * truth[1].into_inner(),
-                perturb.reverse() * truth[2].into_inner(),
-            ];
-            let zero = SiteField::<Line, 2>::zero();
-            let (_, gradient, curvature) = hessian(
+        use gax::jet::{Dual, gradient_array};
+        use gax::pga3d::{Line, Scalar};
+        use gax::sites::{SiteArr, SiteField, Sites};
+        type Twists<T = f64> = SiteField<Line, 2, (), T>;
+        type Slope = Scalar<(Sites<Line, 2>,)>;
+        type Curvature = Scalar<(Sites<Line, 2>, Sites<Line, 2>)>;
+        let (truth, cones) = rig_3d();
+        let twist = |c: [f64; 6]| {
+            Line::new(c[0], c[1], c[2], c[3], c[4], c[5])
+                .exp()
+                .into_inner()
+        };
+        // numga's perturbation, by blade name as in `the_rigs_are_numgas`.
+        let perturb = twist([0.0, 0.0, 0.0, -0.025, 0.015, -0.02])
+            * twist([0.02, -0.015, 0.025, 0.0, 0.0, 0.0]);
+        let anchor = truth[0].into_inner();
+        let free = [
+            perturb * truth[1].into_inner(),
+            perturb.reverse() * truth[2].into_inner(),
+        ];
+        /// The twelve coefficients as the field of the two cameras' twists.
+        fn flat<T: gax::Real>(c: [T; 12]) -> Twists<T> {
+            SiteField::from_sites([
+                Line::from_coeffs(core::array::from_fn(|k| c[k])),
+                Line::from_coeffs(core::array::from_fn(|k| c[6 + k])),
+            ])
+        }
+        let ones = |i: usize| core::array::from_fn(|k| if k == i { 1.0 } else { 0.0 });
+        let unit = |i: usize| flat(ones(i));
+        // The form that reads coefficient `i` of a field of steps.
+        let reads = |i: usize| {
+            let [a, b] = unit(i).c.0;
+            Slope::from_coeffs([SiteArr([a, b])])
+        };
+        // The field's route: a Hessian-vector product along each unit step. The form that
+        // reads a step's coefficient `i`, times the Hessian applied to that unit step, summed.
+        let mut gradient = Slope::zero();
+        let mut curvature = Curvature::zero();
+        for i in 0..12 {
+            let (_, slope, along) = gax::tape::hvp(
                 |t| {
                     let to = |m: Motor| m.map_coefs(gax::Coef::from_f64);
                     field_misfit(to(anchor), free.map(to), &cones, t)
                 },
-                zero,
+                Twists::zero(),
+                unit(i),
             );
-            let step: SiteField<Line, 2> = -curvature.solve(gradient);
-            let unit = |i: usize| {
-                let mut c = [0.0; 12];
-                c[i] = 1.0;
-                SiteField::<Line, 2>::from_sites([
-                    Line::from_coeffs(core::array::from_fn(|k| c[k])),
-                    Line::from_coeffs(core::array::from_fn(|k| c[6 + k])),
-                ])
-            };
-            let entry = |i: usize, j: usize| curvature.of(unit(i)).of(unit(j)).s();
-            // The flat reference: the gradient and Hessian of the twelve coefficients.
-            type D = Dual<f64, 12>;
-            fn flat<T: gax::Real>(c: [T; 12]) -> SiteField<Line, 2, (), T> {
-                SiteField::from_sites([
-                    Line::from_coeffs(core::array::from_fn(|k| c[k])),
-                    Line::from_coeffs(core::array::from_fn(|k| c[6 + k])),
-                ])
-            }
-            let (_, g) = gradient_array(
-                |c: [D; 12]| {
+            curvature += reads(i) * along;
+            // Every product gives the same gradient.
+            assert!(i == 0 || slope.max_abs_diff(&gradient) == 0.0);
+            gradient = slope;
+        }
+        let step: Twists = -curvature.solve(gradient);
+        let entry = |i: usize, j: usize| curvature.of(unit(i)).of(unit(j)).s();
+        // The flat reference: the gradient of the twelve coefficients on jets, and the
+        // Hessian's column `j` as its derivative along coefficient `j`.
+        type Along = Dual<f64, 1>;
+        let columns: [[Along; 12]; 12] = core::array::from_fn(|j| {
+            let (_, column) = gradient_array(
+                |c: [Dual<Along, 12>; 12]| {
                     let to = |m: Motor| m.map_coefs(gax::Coef::from_f64);
                     field_misfit(to(anchor), free.map(to), &cones, flat(c))
                 },
-                [0.0; 12],
+                ones(j).map(|one| Along::new(0.0, [one])),
             );
-            let (_, h) = jacobian_array(
-                |x: [D; 12]| {
-                    gradient_array(
-                        |c: [Dual<D, 12>; 12]| {
-                            let to = |m: Motor| m.map_coefs(gax::Coef::from_f64);
-                            field_misfit(to(anchor), free.map(to), &cones, flat(c))
-                        },
-                        x,
-                    )
-                    .1
-                },
-                [0.0; 12],
-            );
-            for i in 0..12 {
-                assert!((gradient.of(unit(i)).s() - g[i]).abs() < 1e-12 * (1.0 + g[i].abs()));
-                for (j, hij) in h[i].iter().enumerate() {
-                    assert!((entry(i, j) - hij).abs() < 1e-10 * (1.0 + hij.abs()));
-                }
-            }
-            // The flat Newton step, by elimination with partial pivoting.
-            let mut a = h;
-            let mut b = g.map(|x| -x);
-            for col in 0..12 {
-                let pivot = (col..12)
-                    .max_by(|&p, &q| a[p][col].abs().total_cmp(&a[q][col].abs()))
-                    .unwrap();
-                a.swap(col, pivot);
-                b.swap(col, pivot);
-                let row = a[col];
-                for r in col + 1..12 {
-                    let f = a[r][col] / row[col];
-                    for (x, p) in a[r][col..].iter_mut().zip(&row[col..]) {
-                        *x -= f * p;
-                    }
-                    b[r] -= f * b[col];
-                }
-            }
-            let mut x = [0.0; 12];
-            for r in (0..12).rev() {
-                let s = (r + 1..12).fold(b[r], |s, k| s - a[r][k] * x[k]);
-                x[r] = s / a[r][r];
-            }
-            for (i, xi) in x.iter().enumerate() {
-                let c = step.site(i / 6).c[i % 6];
-                assert!((c - xi).abs() < 1e-10, "{i}: {c} {xi}");
-            }
-            // The cameras are coupled through the points they share.
-            let block = |r: usize, c: usize| {
-                (0..6)
-                    .flat_map(|i| (0..6).map(move |j| (i, j)))
-                    .map(|(i, j)| entry(6 * r + i, 6 * c + j).abs())
-                    .fold(0.0, larger)
-            };
-            assert!(block(0, 1) > 0.1 * block(0, 0));
+            column
         });
-        run.expect("a thread").join().expect("the test passes");
+        let g = columns[0].map(|d| d.re);
+        let h: [[f64; 12]; 12] =
+            core::array::from_fn(|i| core::array::from_fn(|j| columns[j][i].du[0]));
+        for i in 0..12 {
+            assert!((gradient.of(unit(i)).s() - g[i]).abs() < 1e-12 * (1.0 + g[i].abs()));
+            for (j, hij) in h[i].iter().enumerate() {
+                assert!((entry(i, j) - hij).abs() < 1e-10 * (1.0 + hij.abs()));
+            }
+        }
+        // The flat Newton step, by elimination with partial pivoting.
+        let mut a = h;
+        let mut b = g.map(|x| -x);
+        for col in 0..12 {
+            let pivot = (col..12)
+                .max_by(|&p, &q| a[p][col].abs().total_cmp(&a[q][col].abs()))
+                .unwrap();
+            a.swap(col, pivot);
+            b.swap(col, pivot);
+            let row = a[col];
+            for r in col + 1..12 {
+                let f = a[r][col] / row[col];
+                for (x, p) in a[r][col..].iter_mut().zip(&row[col..]) {
+                    *x -= f * p;
+                }
+                b[r] -= f * b[col];
+            }
+        }
+        let mut x = [0.0; 12];
+        for r in (0..12).rev() {
+            let s = (r + 1..12).fold(b[r], |s, k| s - a[r][k] * x[k]);
+            x[r] = s / a[r][r];
+        }
+        for (i, xi) in x.iter().enumerate() {
+            let c = step.site(i / 6).c[i % 6];
+            assert!((c - xi).abs() < 1e-10, "{i}: {c} {xi}");
+        }
+        // The cameras are coupled through the points they share.
+        let block = |r: usize, c: usize| {
+            (0..6)
+                .flat_map(|i| (0..6).map(move |j| (i, j)))
+                .map(|(i, j)| entry(6 * r + i, 6 * c + j).abs())
+                .fold(0.0, larger)
+        };
+        assert!(block(0, 1) > 0.1 * block(0, 0));
     }
 
     #[test]
