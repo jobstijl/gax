@@ -93,7 +93,7 @@
 
 extern crate std;
 
-use crate::coef::{AdjointKernel, Coef, Kept, Real, Rule, Shared};
+use crate::coef::{Coef, Kept, Real, Rule, Shared};
 use crate::field::Field;
 use crate::fp::Fp;
 use crate::jet::{Dual, IntoScalar};
@@ -113,14 +113,11 @@ pub const DEFAULT_CAPACITY: usize = 1 << 28;
 /// derivative `da` may be infinite, applied by `Slot::chain`.
 const GUARDED: u32 = u32::MAX;
 
-/// In place of a third operand: the entry stands for a whole call of a generated kernel
-/// (ADR-070). Its first operand is the call's number and its second the first of the
-/// call's outputs, which are the entries just before it.
-const CALL: u32 = u32::MAX - 1;
-
 /// In place of a third operand: the entry stands for a call of a rule (ADR-079: a direct
 /// solve). Its first operand is the rule call's number and its second the first of its
-/// outputs, which are the entries just before it. The smallest of the three markers.
+/// outputs, which are the entries just before it. The smaller of the two markers: no entry
+/// has a third operand from it on. (`u32::MAX − 1` marked the calls of ADR-070's generated
+/// kernels, deleted with that experiment, and marks nothing.)
 const RULE: u32 = u32::MAX - 2;
 
 /// In place of a block's number: the rule's call shares none.
@@ -152,7 +149,7 @@ mod slot {
         pub db: V,
         pub a: u32,
         pub b: u32,
-        /// The third operand, or `GUARDED`, or `CALL`.
+        /// The third operand, or `GUARDED`, or `RULE`.
         pub c: u32,
     }
 
@@ -177,16 +174,6 @@ mod slot {
                 generation,
             }
         }
-    }
-
-    /// A call of a generated kernel recorded as one entry: how to pull the outputs' adjoints
-    /// back, and where its inputs' values and numbers are in the tape's side lists.
-    #[derive(Clone, Copy)]
-    pub struct Call<V> {
-        /// `pull(values, operands, first output, adjoints)`.
-        pub pull: fn(&[V], &[u32], usize, &mut [V]),
-        pub at: usize,
-        pub inputs: usize,
     }
 
     /// What a rule keeps in the tape's side lists (ADR-079): `kept` numbers from `values` on,
@@ -237,13 +224,12 @@ mod slot {
         /// vector's own length follows only in [`Tape::sync`].
         pub nodes: Vec<Node<V>>,
         pub adjoints: Vec<V>,
-        /// The recorded calls of kernels, with the values and the numbers of their inputs.
-        pub calls: Vec<Call<V>>,
-        pub values: Vec<V>,
-        pub operands: Vec<u32>,
-        /// The recorded calls of rules and the blocks they keep, in the same side lists.
+        /// The recorded calls of rules and the blocks they keep, whose numbers are in
+        /// `values` and whose inputs' entry numbers and integers are in `operands`.
         pub rules: Vec<RuleCall<V>>,
         pub blocks: Vec<Block>,
+        pub values: Vec<V>,
+        pub operands: Vec<u32>,
         /// Where a rule's pullback writes its inputs' adjoints, kept between sweeps.
         pub scratch: Vec<V>,
         /// The bytes of the side lists in the last call.
@@ -260,11 +246,10 @@ mod slot {
             Tape {
                 nodes: Vec::new(),
                 adjoints: Vec::new(),
-                calls: Vec::new(),
-                values: Vec::new(),
-                operands: Vec::new(),
                 rules: Vec::new(),
                 blocks: Vec::new(),
+                values: Vec::new(),
+                operands: Vec::new(),
                 scratch: Vec::new(),
                 last_side: 0,
                 generation: 1,
@@ -280,20 +265,18 @@ mod slot {
 
         /// The bytes of the recorded calls' side lists.
         pub fn side(&self) -> usize {
-            self.calls.len() * size_of::<Call<V>>()
+            self.rules.len() * size_of::<RuleCall<V>>()
+                + self.blocks.len() * size_of::<Block>()
                 + self.values.len() * size_of::<V>()
                 + self.operands.len() * size_of::<u32>()
-                + self.rules.len() * size_of::<RuleCall<V>>()
-                + self.blocks.len() * size_of::<Block>()
         }
 
-        /// Empty the side lists: no call of a kernel or of a rule is recorded.
+        /// Empty the side lists: no call of a rule is recorded.
         pub fn clear_side(&mut self) {
-            self.calls.clear();
-            self.values.clear();
-            self.operands.clear();
             self.rules.clear();
             self.blocks.clear();
+            self.values.clear();
+            self.operands.clear();
         }
 
         /// The most entries the capacity allows, beside the calls recorded so far.
@@ -338,7 +321,7 @@ mod slot {
         fn magnitude(self) -> Self;
     }
 }
-use slot::{Block, Call, Frame, Node, RuleCall, Slot, Tape};
+use slot::{Block, Frame, Node, RuleCall, Slot, Tape};
 
 #[cold]
 #[inline(never)]
@@ -636,19 +619,6 @@ impl<V: Recorded> Coef for Var<V> {
     fn vectorize<R>(f: impl FnOnce() -> R) -> R {
         V::vectorize(f)
     }
-    const RECORDS_CALLS: bool = true;
-    /// The kernel on the plain values, and one entry for the call (ADR-070).
-    #[inline]
-    fn recorded_call<K: AdjointKernel<I, O>, const I: usize, const O: usize>(
-        x: &[Self; I],
-    ) -> [Self; O] {
-        let values: [V; I] = core::array::from_fn(|i| x[i].value);
-        let outputs = K::forward::<V>(&values);
-        if x.iter().all(|v| v.index == 0) {
-            return outputs.map(Self::constant);
-        }
-        record_call::<V, K, I, O>(x, &values, outputs)
-    }
     const RECORDS_RULES: bool = true;
     #[inline(always)]
     fn rules() -> bool {
@@ -846,88 +816,6 @@ fn pull_rule<V: Recorded>(
     }
 }
 
-/// Record a call of the kernel `K` at the inputs `x` (their `values`), with the `outputs`
-/// it gave: a leaf for each output, then the call's entry, and the inputs' values and
-/// numbers in the side lists.
-#[inline(never)]
-fn record_call<V: Recorded, K: AdjointKernel<I, O>, const I: usize, const O: usize>(
-    x: &[Var<V>; I],
-    values: &[V; I],
-    outputs: [V; O],
-) -> [Var<V>; O] {
-    V::with_tape(|t| {
-        if !t.active
-            || x.iter()
-                .any(|v| v.index != 0 && v.generation != t.generation)
-        {
-            stale();
-        }
-        t.sync();
-        let first = t.nodes.len();
-        let side = size_of::<Call<V>>() + I * (size_of::<V>() + size_of::<u32>());
-        let room = t.capacity.saturating_sub(t.side() + side) / Tape::<V>::PER_OPERATION;
-        if t.full || first + O + 1 > room.min(RULE as usize - 1) {
-            // At the capacity: recording stops, the values stay right.
-            t.full = true;
-            return outputs.map(Var::constant);
-        }
-        let number = t.calls.len() as u32;
-        t.calls.push(Call {
-            pull: pull_call::<V, K, I, O>,
-            at: t.values.len(),
-            inputs: I,
-        });
-        t.values.extend_from_slice(values);
-        t.operands.extend(x.iter().map(|v| v.index));
-        let zero = V::zero();
-        for o in 0..O {
-            let own = (first + o) as u32;
-            t.nodes.push(Node {
-                da: zero,
-                db: zero,
-                a: own,
-                b: own,
-                c: own,
-            });
-        }
-        t.nodes.push(Node {
-            da: zero,
-            db: zero,
-            a: number,
-            b: first as u32,
-            c: CALL,
-        });
-        V::set_len(t.nodes.len() as u32);
-        V::set_frame(t.frame());
-        let generation = t.generation;
-        core::array::from_fn(|o| Var {
-            value: outputs[o],
-            index: (first + o) as u32,
-            generation,
-            here: PhantomData,
-        })
-    })
-}
-
-/// A recorded call swept back: the adjoints of the outputs `first..first + O` through `K`'s
-/// adjoint, added to the adjoints of the inputs (`operands`; 0 is a constant).
-fn pull_call<V: Recorded, K: AdjointKernel<I, O>, const I: usize, const O: usize>(
-    values: &[V],
-    operands: &[u32],
-    first: usize,
-    adjoints: &mut [V],
-) {
-    let x: [V; I] = core::array::from_fn(|i| values[i]);
-    let w: [V; O] = core::array::from_fn(|o| adjoints[first + o]);
-    let back = K::adjoint::<V>(&x, &w);
-    for (i, &operand) in operands[..I].iter().enumerate() {
-        if operand != 0 {
-            let at = &mut adjoints[operand as usize];
-            *at = *at + back[i];
-        }
-    }
-}
-
 impl<V: Recorded + Real> Real for Var<V> {
     const SCALAR: bool = V::SCALAR;
 
@@ -1068,11 +956,10 @@ pub fn release<V: Recorded>() {
         assert!(!t.active, "gax::tape::release inside a tape derivative");
         t.nodes = Vec::new();
         t.adjoints = Vec::new();
-        t.calls = Vec::new();
-        t.values = Vec::new();
-        t.operands = Vec::new();
         t.rules = Vec::new();
         t.blocks = Vec::new();
+        t.values = Vec::new();
+        t.operands = Vec::new();
         t.scratch = Vec::new();
     });
 }
@@ -1198,10 +1085,6 @@ impl<V: Recorded> Session<V> {
                 if node.c >= RULE {
                     if node.c == GUARDED {
                         adjoints[a] = adjoints[a] + V::chain(w, node.da);
-                    } else if node.c == CALL {
-                        // A kernel's call (ADR-070): its adjoint, on the plain numbers.
-                        let call = t.calls[a];
-                        (call.pull)(&t.values[call.at..], &t.operands[call.at..], b, adjoints);
                     } else {
                         // A rule's call (ADR-079): its pullback, on the plain numbers.
                         let (values, operands) = (&t.values, &t.operands);
@@ -1229,16 +1112,6 @@ impl<V: Recorded> Session<V> {
             let mut depth = std::vec![0usize; t.nodes.len()];
             for i in 1 + self.inputs..t.nodes.len() {
                 let node = t.nodes[i];
-                if node.c == CALL {
-                    // A kernel's call counts as one operation on each of its outputs.
-                    let call = t.calls[node.a as usize];
-                    let operands = &t.operands[call.at..call.at + call.inputs];
-                    let deepest = operands.iter().map(|&k| depth[k as usize]).max();
-                    for d in &mut depth[node.b as usize..i] {
-                        *d = 1 + deepest.unwrap_or(0);
-                    }
-                    continue;
-                }
                 if node.c == RULE {
                     // A rule's call counts as one operation on each of its outputs.
                     let rule = t.rules[node.a as usize];
@@ -1832,6 +1705,7 @@ mod tests {
     #[test]
     fn rules_under_second_derivatives_and_exactly() {
         use exact::{Exact, Uniform, first, second};
+        type D = Dual<f64, 1>;
         let mut uniform = Uniform(0x5ca1e);
         let x: Vec<Exact> = (0..5).map(|_| uniform.next()).collect();
         let v: Vec<Exact> = (0..5).map(|_| uniform.next()).collect();
@@ -1842,6 +1716,20 @@ mod tests {
             second(|x| scalings(x[0], &x[1..], true), &x, &v),
             by_operations
         );
+        // Forward over reverse in floats: the pullback on dual numbers (every part exact).
+        let x = [1.5f64, -0.5, 2.0, 0.25];
+        let bent = |rule: bool| {
+            let session = Session::<D>::open(4);
+            let lifted: [Var<D>; 4] =
+                core::array::from_fn(|k| session.input(k, D::new(x[k], [1.0 + k as f64])));
+            let y = scalings(lifted[0], &lifted[1..], rule);
+            session.pull([(y, D::one())], <[D]>::to_vec).expect("room")
+        };
+        assert_eq!(bent(true), bent(false));
+        // And on the prime field's own tape.
+        let x = [3, 5, 7, 11].map(Fp::from_i64);
+        let f = |rule: bool| move |[c, x @ ..]: [Var<Fp>; 4]| scalings(c, &x, rule);
+        assert_eq!(gradient_array(f(true), x), gradient_array(f(false), x));
     }
 
     #[test]
@@ -1942,101 +1830,6 @@ mod tests {
         // Two inputs, a product, a root and a sum.
         assert_eq!(usage::<f64>().operations, 5);
         assert_eq!(usage::<f64>().bytes, 5 * 40);
-    }
-
-    /// The product of two complex numbers as a kernel with its adjoint (ADR-070): what a
-    /// generated kernel hands to the tape under `adjoint kernels;`.
-    struct ComplexProduct;
-
-    impl AdjointKernel<4, 2> for ComplexProduct {
-        fn forward<T: Coef>(&[a, b, c, d]: &[T; 4]) -> [T; 2] {
-            [a * c - b * d, a * d + b * c]
-        }
-        fn adjoint<T: Coef>(&[a, b, c, d]: &[T; 4], &[p, q]: &[T; 2]) -> [T; 4] {
-            [p * c + q * d, q * c - p * d, p * a + q * b, q * a - p * b]
-        }
-    }
-
-    /// `|z w z|²` of two complex numbers, the products as calls or operation by operation.
-    fn squares<T: Coef>(x: [T; 4], calls: bool) -> T {
-        let product = |x: &[T; 4]| {
-            if calls {
-                T::recorded_call::<ComplexProduct, 4, 2>(x)
-            } else {
-                ComplexProduct::forward(x)
-            }
-        };
-        let [z0, z1, w0, w1] = x;
-        let [u0, u1] = product(&[z0, z1, w0, w1]);
-        // The second call reads an input twice, an output of the first and a constant.
-        let [v0, v1] = product(&[u0, u1, z0, T::from_i64(2)]);
-        v0 * v0 + v1 * v1 + z1
-    }
-
-    #[test]
-    fn a_call_is_one_entry_and_the_same_gradient() {
-        let x = [1.5f64, -0.5, 2.0, 0.25];
-        let (plain, by_operations) = gradient_array(|x| squares(x, false), x);
-        // Four inputs; two products of 4 multiplications and 2 sums; 2 squares and 2 sums.
-        assert_eq!(usage::<f64>().operations, 4 + 12 + 4);
-        let (value, by_calls) = gradient_array(|x| squares(x, true), x);
-        assert_eq!(value, plain);
-        assert_eq!(by_calls, by_operations);
-        // Four inputs; two calls of 2 outputs and an entry each; 2 squares and 2 sums.
-        let used = usage::<f64>();
-        assert_eq!(used.operations, 4 + 6 + 4);
-        // Beside the entries: per call a pointer, two numbers, and 4 values and 4 indices.
-        assert_eq!(used.bytes, 14 * 40 + 2 * (size_of::<Call<f64>>() + 4 * 12));
-        // The depth counts a call as one operation: two calls, a square and two sums.
-        let session = Session::<f64>::open(4);
-        let y = squares(core::array::from_fn(|k| session.input(k, x[k])), true);
-        assert_eq!(session.depth(y), 5);
-        drop(session);
-        // Constants in, constants out, and nothing recorded.
-        let (_, zero) = gradient_array(
-            |[a]| {
-                let [p, _] = Var::recorded_call::<ComplexProduct, 4, 2>(&[Var::from(3.0); 4]);
-                assert_eq!(p.value(), 0.0);
-                a + p
-            },
-            [1.0f64],
-        );
-        assert_eq!(zero, [1.0]);
-        assert_eq!(usage::<f64>().operations, 2);
-    }
-
-    #[test]
-    fn calls_under_second_derivatives_and_exactly() {
-        // Forward over reverse: the kernel and its adjoint on dual numbers.
-        type D = Dual<f64, 1>;
-        let x = [1.5f64, -0.5, 2.0, 0.25];
-        let second = |calls: bool| {
-            let session = Session::<D>::open(4);
-            let lifted = core::array::from_fn(|k| session.input(k, D::new(x[k], [1.0 + k as f64])));
-            let y = squares(lifted, calls);
-            session.pull([(y, D::one())], <[D]>::to_vec).expect("room")
-        };
-        assert_eq!(second(true), second(false));
-        // Exactly, over a prime field.
-        let x = [3, 5, 7, 11].map(Fp::from_i64);
-        let (_, by_operations) = gradient_array(|x| squares(x, false), x);
-        let (_, by_calls) = gradient_array(|x| squares(x, true), x);
-        assert_eq!(by_calls, by_operations);
-    }
-
-    #[test]
-    fn a_call_that_does_not_fit_fills_the_tape() {
-        let x = [1.5f64, -0.5, 2.0, 0.25];
-        // Room for the inputs and the first call, not for the second.
-        set_capacity::<f64>(8 * 40 + size_of::<Call<f64>>() + 4 * 12);
-        let session = Session::<f64>::open(4);
-        let y = squares(core::array::from_fn(|k| session.input(k, x[k])), true);
-        assert_eq!(y.value(), squares(x, false));
-        assert!(session.pull([(y, 1.0)], |_| ()).is_err());
-        drop(session);
-        set_capacity::<f64>(DEFAULT_CAPACITY);
-        let (_, g) = gradient_array(|x| squares(x, true), x);
-        assert_eq!(g, gradient_array(|x| squares(x, false), x).1);
     }
 
     #[test]

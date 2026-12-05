@@ -110,7 +110,6 @@ pub use unit::{Unit, Widen};
 /// functions of Study numbers. Not part of the API; they may change in any release.
 #[doc(hidden)]
 pub mod __private {
-    pub use crate::coef::AdjointKernel;
     pub use crate::fill::{Bit, False, FillList, FillStep, KindEq, SplitLast, True};
     pub use crate::ops::HodgeNeedsMetric;
     pub use crate::orientation::{Reorient, reflect};
