@@ -143,7 +143,7 @@ fn sheet_of(mesh: &gax_numga_examples::mesh::Mesh<Point>, flat: &[Point]) -> She
 fn scenes() -> Scenes {
     let (mesh, flat, initial) =
         four_arch_dome(DISK_RADIUS, DISK_DIVISIONS, ARCH_HEIGHT, DOME_HEIGHT);
-    let states = relax_plateau(&mesh, &initial, RELAXATION_STEP, RELAXATION_STEPS);
+    let states = plateau_states(&mesh, &initial, RELAXATION_STEP, RELAXATION_STEPS);
     let mut sizes: Vec<f64> = states[0].curvature.iter().map(|c| c.abs()).collect();
     sizes.sort_by(f64::total_cmp);
     let curvature_scale = sizes[(sizes.len() - 1) * 95 / 100].max(1e-6);

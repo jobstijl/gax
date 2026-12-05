@@ -135,7 +135,7 @@ pub fn interior_and_wire<V: gax::Extensor<Slots = (), Coef = f64>>(
 /// The surface at each damped harmonic step towards least area, the wire held: each step moves
 /// part of the way to the harmonic surface of its own triangles, keeping the triangles, and with
 /// them the Laplacian, from changing too fast.
-pub fn relax_plateau<V: gax::Extensor<Slots = (), Coef = f64>>(
+pub fn plateau_states<V: gax::Extensor<Slots = (), Coef = f64>>(
     mesh: &Mesh<V>,
     initial: &[Point],
     step_size: f64,

@@ -29,7 +29,8 @@ fn interior_of<V: gax::Extensor<Slots = (), Coef = f64>>(
 }
 
 /// The quarter-turned sides are twice the area-weighted corner gradients, and summed at the
-/// vertices they are the area gradient and the cotangent Laplacian's pull alike.
+/// vertices they are the area gradient and the cotangent Laplacian's pull alike. (numga's
+/// three tests below left its test file at `6e6dbaa4`; they are the port's own now.)
 fn check_area_gradient(faces: &[[usize; 3]], vertices: &[Point]) -> Vec<Gradient> {
     let n = vertices.len();
     let triangles = triangles(faces, vertices);
@@ -72,7 +73,7 @@ fn turned_sides_area_gradient_and_plateau_relaxation() {
     assert!(((total(1.0) - total(-1.0)) / 2.0 - derivative).abs() <= 1e-12);
 
     // The damped relaxation keeps the wire and strictly decreases the area.
-    let states = relax_plateau(&mesh, &initial, 0.25, 16);
+    let states = plateau_states(&mesh, &initial, 0.25, 16);
     assert!(states.windows(2).all(|w| w[1].area < w[0].area));
     let (_, wire) = interior_and_wire(&mesh);
     for s in &states {
@@ -134,13 +135,20 @@ fn the_lifting_reproduces_the_flat_disk() {
 
 /// numga's scenario checks: the relaxation's area falls at every step; the sums of the sides
 /// facing each vertex cancel inside, on all three surfaces; and the recovered conjugates match
-/// the exact ones up to a translation.
+/// the exact ones up to a translation. Since `6e6dbaa4`: the film's mean curvature is below a
+/// tenth of the dome's largest at every vertex, and Bonnet's family from the catenoid to the
+/// recovered helicoid is an isometry, every edge keeping its length to 1e-2 of it and every
+/// vertex its normal to 5e-2. (The area gradient's three identities left numga's `main()` then
+/// and are the port's own.)
 #[test]
 fn the_scenes_relax_and_recover_their_conjugates() {
     let (mesh, _, initial) = four_arch_dome(DISK_RADIUS, DISK_DIVISIONS, ARCH_HEIGHT, DOME_HEIGHT);
     check_area_gradient(&mesh.faces, &initial);
-    let states = relax_plateau(&mesh, &initial, RELAXATION_STEP, RELAXATION_STEPS);
+    let states = plateau_states(&mesh, &initial, RELAXATION_STEP, RELAXATION_STEPS);
     assert!(states.windows(2).all(|w| w[1].area < w[0].area));
+    let sharpest = |s: &State| s.curvature.iter().map(|c| c.abs()).fold(0.0, larger);
+    let (dome, relaxed) = (sharpest(&states[0]), sharpest(&states[states.len() - 1]));
+    assert!(relaxed < 0.1 * dome, "{relaxed} {dome}");
     let film = &states[states.len() - 1].vertices;
     let (_, film_flux) = conjugate_minimal_surface(&mesh.faces, film);
     assert!(largest(interior_of(&mesh, &film_flux)) <= 1e-14);
@@ -159,6 +167,19 @@ fn the_scenes_relax_and_recover_their_conjugates() {
     let (helicoid, flux) = conjugate_minimal_surface(&c.mesh.faces, &c.catenoid);
     assert!(largest(interior_of(&c.mesh, &flux)) <= 1e-14);
     assert!(apart(&centred(&helicoid), &centred(&c.helicoid)) <= 2e-2);
+
+    let quarter = core::f64::consts::FRAC_PI_2;
+    let (catenoid_frame, catenoid_normals) = bonnet(&c.mesh.faces, &c.catenoid, &helicoid, 0.0);
+    let (helicoid_frame, helicoid_normals) = bonnet(&c.mesh.faces, &c.catenoid, &helicoid, quarter);
+    let stretch = c.mesh.edges.iter().map(|&[tail, head]| {
+        let length = |frame: &[Point]| (frame[head] - frame[tail]).norm();
+        (length(&helicoid_frame) - length(&catenoid_frame)).abs() / length(&catenoid_frame)
+    });
+    let stretch = stretch.fold(0.0, larger);
+    assert!(stretch < 1e-2, "{stretch}");
+    let turned = helicoid_normals.iter().zip(&catenoid_normals);
+    let turned = turned.map(|(h, c)| (*h - *c).norm()).fold(0.0, larger);
+    assert!(turned < 5e-2, "{turned}");
 }
 
 #[test]
