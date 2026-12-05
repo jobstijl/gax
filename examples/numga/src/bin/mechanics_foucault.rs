@@ -360,29 +360,46 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::foucault::*;
-    use super::turned;
     use gax_numga_examples::signal::wave;
 
-    /// After a day each swing has turned clockwise from north by the sine of the latitude times
-    /// a full turn, and a direction carried once around the latitude circle comes back turned
-    /// the same way; early in the day every swing off the equator has turned clockwise. These
-    /// are also numga's scenario checks (its `main`).
+    /// numga's `test_daily_swing_precession_and_parallel_holonomy_agree` (6e6dbaa4: the
+    /// directions themselves are compared, where 35797de compared the sines of their angles,
+    /// which a swing turned half a turn too far also passed). After a day each swing has turned
+    /// clockwise from north by the sine of the latitude times a full turn (1e-10); early in
+    /// the day every swing off the equator has turned towards the east; a direction carried
+    /// once around the latitude circle comes back turned the same way (1e-4), and the angle of
+    /// that holonomy's own rotor, twice its logarithm's part in the floor, has the same sine
+    /// (1e-4). With numga's scenario checks: after the day the earth has brought Paris's north
+    /// back (1e-10).
     #[test]
-    fn a_day_turns_each_swing_by_the_sine_of_its_latitude_clockwise_and_the_holonomy_agrees() {
+    fn daily_swing_precession_and_parallel_holonomy_agree() {
         let tau = core::f64::consts::TAU;
         for (k, latitude) in latitudes().into_iter().enumerate() {
             let site = compass(latitude);
-            let expected = tau * wave(latitude);
-            let end = turned(swing(latitude, tau), &site);
-            assert!(wave(end - expected).abs() < 1e-10, "{end} {expected}");
-            let early = turned(swing(latitude, 1e-3), &site);
-            assert!(k == 0 || early > 0.0, "{early}");
-            let carried = turned(carried(latitude, STEPS) >> site.north, &site);
+            // The floor, north towards east: clockwise seen from above.
+            let floor = site.north ^ site.east;
+            let angle = tau * wave(latitude);
+            let expected = turn(floor, angle) >> site.north;
+            let end = swing(latitude, tau);
+            assert!((end - expected).norm() < 1e-10, "{end:?} {expected:?}");
+            let early = swing(latitude, 1e-3);
+            assert!(k == 0 || (early | site.east).s() > 0.0, "{early:?}");
+            let holonomy = carried(latitude, STEPS);
+            let carried = holonomy >> site.north;
             assert!(
-                wave(carried - expected).abs() < 1e-4,
-                "{carried} {expected}"
+                (carried - expected).norm() < 1e-4,
+                "{carried:?} {expected:?}"
+            );
+            // A turn by `angle` in the floor is `exp(-floor angle / 2)`, and the floor squares
+            // to -1 under `|`.
+            let turn_angle = 2.0 * (holonomy.log() | floor).s();
+            assert!(
+                (wave(turn_angle) - wave(angle)).abs() < 1e-4,
+                "{turn_angle} {angle}"
             );
         }
+        let north = compass(latitudes()[PARIS]).north;
+        assert!(((turn(equator(), tau) >> north) - north).norm() < 1e-10);
     }
 
     #[test]
