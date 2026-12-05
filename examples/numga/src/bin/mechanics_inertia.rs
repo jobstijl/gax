@@ -491,7 +491,9 @@ mod tests {
     use gax_numga_examples::testing::larger;
 
     /// numga's check in `main`: both aligned energy forms are diagonal, and the round trip
-    /// recovers the diagonal it started from, up to a permutation of the axes.
+    /// recovers the diagonal it started from, up to a permutation of the axes. (The bounds are
+    /// numga 35797de's: the head loosened the off-diagonal one from 1e-12 to 1e-10 of the
+    /// largest entry, and this passes with the tighter.)
     fn check(energies: &[Vec<Vec<f64>>; 3]) {
         for energy in &energies[..2] {
             let largest = energy
@@ -516,19 +518,32 @@ mod tests {
         }
     }
 
+    /// numga 6e6dbaa4's test: both diagonalizing motors are unit motors (1e-10).
+    fn unit(norms: [f64; 2]) {
+        for norm in norms {
+            assert!((norm - 1.0).abs() < 1e-10, "{norm}");
+        }
+    }
+
     #[test]
     fn principal_frames_diagonalize_inertia_in_pga3d() {
-        check(&e3::principal_frames(0).2);
+        let (cloud_motor, motor, energies) = e3::principal_frames(0);
+        check(&energies);
+        unit([cloud_motor, motor].map(|m| m.into_inner().norm()));
     }
 
     #[test]
     fn principal_frames_diagonalize_inertia_in_spherical_space() {
-        check(&s3::principal_frames(0).2);
+        let (cloud_motor, motor, energies) = s3::principal_frames(0);
+        check(&energies);
+        unit([cloud_motor, motor].map(|m| m.into_inner().norm()));
     }
 
     #[test]
     fn principal_frames_diagonalize_inertia_in_pga4d() {
-        check(&e4::principal_frames(0).2);
+        let (cloud_motor, motor, energies) = e4::principal_frames(0);
+        check(&energies);
+        unit([cloud_motor, motor].map(|m| m.into_inner().norm()));
     }
 
     /// The second moment recovered from the inertia is the cloud's own: `b & S(a)` is
