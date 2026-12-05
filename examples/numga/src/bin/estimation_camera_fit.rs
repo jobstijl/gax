@@ -1,20 +1,23 @@
 //! numga's `estimation/camera_fit`: a camera pose recovered by gradient descent, in PGA3D. The
 //! camera is a join then a meet with the point left open, `(O & X) ^ screen`, a central
-//! projection onto the plane `z = 1`; the rig moves it by conjugation, `rig >> camera(rig << X)`,
-//! and the rig is the exponential of a bivector. The image misfit is differentiated with respect
-//! to that bivector through `exp`, the sandwiches, the bind and the unitization. numga uses
-//! JAX's reverse mode; here `gax::jet::gradient` runs it on forward-mode jets over the bivector
-//! (`Jet<f64, Line>`, one derivative per coefficient), so the same generic code returns the
-//! misfit and its gradient, a linear form on bivectors, in one pass. Nothing is linearized by
-//! hand. gax has reverse mode too (`gax::tape::gradient`, the same call on the same generic
-//! code, and a test holds the two gradients equal), and at six inputs it loses: the misfit
-//! takes 0.27 µs, its gradient 2.8 µs on jets and 19 µs on the tape (3,166 operations
-//! recorded), so the port keeps the jets. The animation replays the descent: the estimated
-//! camera (red) flies onto the true one (blue), its images onto the observed ones, and the
-//! misfit falls.
+//! projection onto the plane `z = 1`; the world's points are pulled into the rig's frame,
+//! `camera(rig << X)`, and the rig is the exponential of a bivector. The image misfit is
+//! differentiated with respect to that bivector through `exp`, the sandwich, the bind and the
+//! unitization. numga takes the slope by its `derivative` on JAX's reverse mode; here
+//! `gax::jet::gradient` runs the same generic code on forward-mode jets over the bivector
+//! (`Jet<f64, Line>`, one derivative per coefficient) and returns the misfit and its slope, a
+//! linear form on bivectors, in one pass. Nothing is linearized by hand. The slope is read back
+//! as numga reads it, `slope.adjugate()(unit antiscalar).dual()`: the adjugate carries the unit
+//! of the pairing to the line the slope pairs with, and the dual of that line is the bivector
+//! of steepest descent. gax has reverse mode too (`gax::tape::gradient`, the same call on the
+//! same generic code, and a test holds the two gradients equal), and at six inputs it loses:
+//! the misfit takes 0.27 µs, its gradient 2.8 µs on jets and 19 µs on the tape (3,166
+//! operations recorded), so the port keeps the jets. The animation replays the descent: the
+//! estimated camera (red) flies onto the true one (blue), its images onto the observed ones,
+//! and the misfit falls.
 
 use gax::jet::gradient;
-use gax::pga3d::{Line, Plane, Point};
+use gax::pga3d::{Line, Plane, Point, Scalar, intrinsic};
 use gax::{Real, Unit};
 
 use gax_numga_examples::rng::{Draw, rng};
@@ -27,38 +30,56 @@ use gax_numga_examples::{
 mod camera_fit {
     use super::*;
 
-    /// The world: thirty points about the origin.
-    pub fn world() -> Vec<Point> {
-        let mut rng = rng(0xca3e_0001);
-        (0..30)
+    /// `count` world points about the origin, each coordinate a normal draw.
+    pub fn world_points(count: usize, seed: u64) -> Vec<Point> {
+        let mut rng = rng(seed);
+        (0..count)
             .map(|_| Point::xyz(rng.normal(), rng.normal(), rng.normal()))
             .collect()
     }
 
-    /// The images of the world points seen from the rig, as points on its screen `z = 1`, in the
-    /// rig's frame. Generic over the coefficients, so that dual numbers carry the gradient.
-    pub fn image<T: Real>(generator: Line<(), T>, world: &[Point]) -> Vec<Point<(), T>> {
+    /// The scenario's world: thirty points.
+    pub fn world() -> Vec<Point> {
+        world_points(30, 0xca3e_0001)
+    }
+
+    /// The images of the world points seen from the rig at `generator.exp()`, as points of unit
+    /// weight on its screen `z = 1`, in the rig's frame. Generic over the coefficients, so that
+    /// dual numbers carry the gradient.
+    pub fn screen_images<T: Real>(
+        world_points: &[Point],
+        generator: Line<(), T>,
+    ) -> Vec<Point<(), T>> {
         let c = T::from_f64;
         let origin = Point::xyz(c(0.0), c(0.0), c(0.0));
         let screen = Plane::new(c(0.0), c(0.0), c(1.0), c(-1.0));
         // The camera: the join with the centre, met with the screen; a map on points.
         let camera = (origin & Point::slot()) ^ screen;
         let rig = generator.exp();
-        // The camera moved by the rig: the map conjugated.
-        let moved = rig >> camera.of(rig << Point::slot());
-        world
+        // The world pulled into the rig's frame, then projected. (Until numga `6e6dbaa4` the
+        // camera map was conjugated by the rig and its images pulled back, the same points.)
+        world_points
             .iter()
-            .map(|w| (rig << moved.of(w.map_coefs(T::from_f64))).unitized())
+            .map(|w| camera.of(rig << w.map_coefs(T::from_f64)).unitized())
             .collect()
     }
 
-    /// The mean squared distance between two sets of images: two images of unit weight differ
-    /// by a direction, the displacement on the screen.
-    pub fn misfit<T: Real>(images: &[Point<(), T>], observed: &[Point]) -> T {
+    /// The mean squared distance on the screen between the images from the rig at `generator`
+    /// and the target images: two images of unit weight differ by a direction, the
+    /// displacement between them.
+    pub fn reprojection_misfit<T: Real>(
+        world_points: &[Point],
+        target_images: &[Point],
+        generator: Line<(), T>,
+    ) -> T {
         let c = T::from_f64;
-        let sum = images.iter().zip(observed).fold(c(0.0), |sum, (a, o)| {
-            sum + (*a - o.map_coefs(c)).ideal_norm_squared()
-        });
+        let images = screen_images(world_points, generator);
+        let sum = images
+            .iter()
+            .zip(target_images)
+            .fold(c(0.0), |sum, (a, o)| {
+                sum + (*a - o.map_coefs(c)).ideal_norm_squared()
+            });
         sum / c(images.len() as f64)
     }
 
@@ -71,30 +92,53 @@ mod camera_fit {
         truth() + Line::new(0.3, 0.3, 0.3, -0.3, -0.3, -0.3)
     }
 
-    /// The misfit and its steepest-descent direction with respect to the generator.
-    pub fn misfit_and_gradient(
-        generator: Line,
-        world: &[Point],
-        observed: &[Point],
-    ) -> (f64, Line) {
-        // The slope is a form on bivectors, `Scalar <- Line`; steepest descent in the
-        // coefficient metric reads its coefficients as a bivector.
-        let (value, slope) = gradient(|g| misfit(&image(g, world), observed), generator);
-        (value, Line::from_coeffs(slope.c[0]))
+    /// The bivector a slope on bivectors rises fastest along: the adjugate of the form
+    /// `Scalar <- Line` carries the unit pseudoscalar to the line the slope pairs with, and
+    /// that line's dual is the bivector (numga's `slope.adjugate()(unit_antiscalar).dual()`).
+    pub fn steepest(slope: Scalar<(Line,)>) -> Line {
+        slope
+            .adjugate()
+            .of(intrinsic::Pseudoscalar::new(1.0))
+            .dual()
     }
 
-    /// Plain gradient descent with step 0.25: the generator after each step, with its misfit.
-    pub fn descend(steps: usize) -> Vec<(Line, f64)> {
-        let world = world();
-        let observed = image(truth(), &world);
-        let mut g = start();
+    /// The misfit and its gradient with respect to the generator.
+    pub fn misfit_and_gradient(
+        world_points: &[Point],
+        target_images: &[Point],
+        generator: Line,
+    ) -> (f64, Line) {
+        let (value, slope) = gradient(
+            |g| reprojection_misfit(world_points, target_images, g),
+            generator,
+        );
+        (value, steepest(slope))
+    }
+
+    /// Plain gradient descent on the misfit: the generator before each of `steps` steps of
+    /// size `step_size` and after the last, each with its misfit.
+    pub fn descent_path(
+        world_points: &[Point],
+        target_images: &[Point],
+        initial_generator: Line,
+        steps: usize,
+        step_size: f64,
+    ) -> Vec<(Line, f64)> {
+        let mut g = initial_generator;
         let mut path = Vec::with_capacity(steps + 1);
         for _ in 0..=steps {
-            let (value, grad) = misfit_and_gradient(g, &world, &observed);
+            let (value, grad) = misfit_and_gradient(world_points, target_images, g);
             path.push((g, value));
-            g -= grad.gp(0.25);
+            g -= grad.gp(step_size);
         }
         path
+    }
+
+    /// The scenario's descent: from `start()` towards `truth()`, by steps of `STEP_SIZE`.
+    pub fn descend(steps: usize) -> Vec<(Line, f64)> {
+        let world = world();
+        let observed = screen_images(&world, truth());
+        descent_path(&world, &observed, start(), steps, STEP_SIZE)
     }
 
     /// The pose error between two generators: the log of the relative motor, whose Euclidean
@@ -105,6 +149,7 @@ mod camera_fit {
     }
 
     pub const STEPS: usize = 600;
+    pub const STEP_SIZE: f64 = 0.25;
 }
 
 use camera_fit::*;
@@ -141,8 +186,8 @@ fn draw(c: &mut Canvas, path: &[(Line, f64)], t: f32) {
     let k = (((STEPS + 1) as f32).powf(s) - 1.0).round() as usize;
     let (g, value) = path[k.min(STEPS)];
     let world = world();
-    let observed = image(truth(), &world);
-    let images = image(g, &world);
+    let observed = screen_images(&world, truth());
+    let images = screen_images(&world, g);
     // The scene on the left, its view turning slowly.
     let mut left = c.sub(Rect::new(0.0, 0.0, (w * 0.55).floor(), h));
     backdrop(&mut left);
@@ -241,31 +286,67 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::camera_fit::*;
+    use gax::pga3d::Line;
     use gax_numga_examples::testing::larger;
 
-    /// numga's checks: descent on the image misfit alone recovers the pose.
+    /// numga's checks: descent on the image misfit alone recovers the pose, and the misfit
+    /// falls ten thousandfold (numga's bound since `6e6dbaa4`).
     #[test]
     fn descent_recovers_the_pose() {
         let path = descend(STEPS);
         let (g, last) = path[STEPS];
         let (turn, shift) = pose_error(truth(), g);
         assert!(turn < 0.02 && shift < 0.02, "{turn} {shift}");
-        assert!(last < 1e-3 * path[0].1, "{} -> {last}", path[0].1);
+        assert!(last < 1e-4 * path[0].1, "{} -> {last}", path[0].1);
+    }
+
+    /// numga's test since `6e6dbaa4`: on a scene of four points, from a generator off by 0.2
+    /// along `yz`, `xw` and `zw`, one descent step of 0.25 lowers the misfit. numga's four
+    /// points come from numpy's stream; here it holds for each of sixteen draws.
+    #[test]
+    fn one_descent_step_reduces_reprojection_misfit() {
+        // numga's `0.1 yz - 0.2 zx + 2.5 zw`, and `0.2 (yz + xw + zw)` (gax's `Line`
+        // coefficients are `yz zx xy wx wy wz`).
+        let true_generator = Line::new(0.1, -0.2, 0.0, 0.0, 0.0, -2.5);
+        let initial_generator = true_generator + Line::new(0.2, 0.0, 0.0, -0.2, 0.0, -0.2);
+        for seed in 0..16 {
+            let world = world_points(4, seed);
+            let targets = screen_images(&world, true_generator);
+            let path = descent_path(&world, &targets, initial_generator, 1, STEP_SIZE);
+            assert!(
+                path[1].1 < path[0].1,
+                "{seed}: {} -> {}",
+                path[0].1,
+                path[1].1
+            );
+        }
+    }
+
+    /// The gradient read back through the adjugate and the dual, as numga reads it, has the
+    /// slope's own coefficients: the bivector's coefficient along a blade is the slope of the
+    /// misfit along that blade.
+    #[test]
+    fn the_gradient_has_the_slopes_coefficients() {
+        let world = world();
+        let observed = screen_images(&world, truth());
+        let (_, slope) = gax::jet::gradient(|g| reprojection_misfit(&world, &observed, g), start());
+        assert_eq!(steepest(slope), Line::from_coeffs(slope.c[0]));
     }
 
     /// The dual-number gradient agrees with central differences.
     #[test]
     fn the_gradient_matches_finite_differences() {
         let world = world();
-        let observed = image(truth(), &world);
+        let observed = screen_images(&world, truth());
         let g = start();
-        let (_, grad) = misfit_and_gradient(g, &world, &observed);
+        let (_, grad) = misfit_and_gradient(&world, &observed, g);
         let h = 1e-6;
         for i in 0..6 {
             let (mut a, mut b) = (g, g);
             a.c[i] += h;
             b.c[i] -= h;
-            let fd = (misfit(&image(a, &world), &observed) - misfit(&image(b, &world), &observed))
+            let fd = (reprojection_misfit(&world, &observed, a)
+                - reprojection_misfit(&world, &observed, b))
                 / (2.0 * h);
             assert!(
                 (fd - grad.c[i]).abs() < 1e-6 * (1.0 + fd.abs()),
@@ -280,10 +361,12 @@ mod tests {
     #[test]
     fn the_tape_gives_the_jets_gradient() {
         let world = world();
-        let observed = image(truth(), &world);
+        let observed = screen_images(&world, truth());
         for (g, _) in descend(40).into_iter().step_by(8) {
-            let (value, forward) = gax::jet::gradient(|g| misfit(&image(g, &world), &observed), g);
-            let (taped, reverse) = gax::tape::gradient(|g| misfit(&image(g, &world), &observed), g);
+            let (value, forward) =
+                gax::jet::gradient(|g| reprojection_misfit(&world, &observed, g), g);
+            let (taped, reverse) =
+                gax::tape::gradient(|g| reprojection_misfit(&world, &observed, g), g);
             assert!((value - taped).abs() <= 1e-14 * value);
             let scale = forward.c[0].iter().fold(0.0f64, |m, x| larger(m, x.abs()));
             for (a, b) in forward.c[0].iter().zip(&reverse.c[0]) {
@@ -298,10 +381,11 @@ mod tests {
         let world = world();
         let screen =
             gax::pga3d::Plane::with_normal(gax::pga3d::Point::direction(0.0, 0.0, 1.0), 1.0);
-        for p in image(truth(), &world) {
-            assert!((screen & p).s().abs() < 1e-12);
+        let images = screen_images(&world, truth());
+        for p in &images {
+            assert!((screen & *p).s().abs() < 1e-12);
         }
-        assert!(misfit(&image(truth(), &world), &image(truth(), &world)) < 1e-30);
+        assert!(reprojection_misfit(&world, &images, truth()) < 1e-30);
     }
 
     #[test]
