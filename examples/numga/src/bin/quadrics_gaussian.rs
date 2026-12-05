@@ -240,6 +240,29 @@ mod tests {
         }
     }
 
+    /// numga `6e6dbaa4`'s additions: the fit of the mirrored cloud reads the mirrored queries as
+    /// the cloud's fit reads the queries; at the mean the level is minus one, and over the
+    /// samples its mean is one (the squared Mahalanobis distances average to the dimension).
+    #[test]
+    fn the_fit_mirrors_with_its_points_and_levels_at_the_mean() {
+        let points = placed(&cloud(4, 400, [1.5, 0.5]), 0.7);
+        // The line `x = 0`.
+        let mirror = Point::xy(0.0, 0.0) & Point::xy(0.0, 1.0);
+        let image: Vec<Point> = points.iter().map(|p| mirror >> *p).collect();
+        let (fit, mirrored) = (fit(&points), fit(&image));
+        for q in [[0.0, 0.0], [2.0, 1.0], [-1.0, -3.0]] {
+            let p = Point::xy(q[0], q[1]);
+            assert!((fit.density(p) - mirrored.density(mirror >> p)).abs() < 1e-12);
+            assert!((fit.level(p) - mirrored.level(mirror >> p)).abs() < 1e-10);
+        }
+        let n = points.len() as f64;
+        let mean = points.iter().copied().sum::<Point>().gp(1.0 / n);
+        assert!((fit.density(mean) - 1.0).abs() < 1e-12);
+        assert!((fit.level(mean) + 1.0).abs() < 1e-12);
+        let level = points.iter().map(|p| fit.level(*p)).sum::<f64>() / n;
+        assert!((level - 1.0).abs() < 1e-11, "{level}");
+    }
+
     #[test]
     fn a_frame_draws() {
         gax_numga_examples::app::assert_draws(super::draw, 0.5);
