@@ -134,9 +134,13 @@ jobs:
           workspaces: examples/numga
       - name: clippy
         working-directory: examples/numga
-        # The binaries' plain builds too: an item only a port's tests use is dead code in the
-        # build that renders its frame, which this step meets an hour before that one does.
-        run: cargo clippy --bins --tests -- -D warnings
+        run: cargo clippy --tests -- -D warnings
+      # An item only a port's tests use is dead code in the build that renders its frame: this
+      # step meets it an hour before that one does. Its own step with two jobs: both builds in
+      # one invocation ran the runner out of memory (exit 143).
+      - name: clippy (the binaries' plain builds)
+        working-directory: examples/numga
+        run: cargo clippy --bins -j 2 -- -D warnings
       - name: tests
         working-directory: examples/numga
         run: cargo test --release
