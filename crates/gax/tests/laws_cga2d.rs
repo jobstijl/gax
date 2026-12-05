@@ -1850,4 +1850,15 @@ law_suite::law_suite! {
         (Trivector, Vector, Pseudoscalar, 1),
         (Pseudoscalar, Scalar, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, hodge),
+        (Vector, norm, hodge),
+        (Twist, norm, hodge),
+        (Bivector, norm, hodge),
+        (Trivector, norm, hodge),
+        (Pseudoscalar, norm, hodge),
+        (Motor, norm, hodge),
+        (Even, norm, hodge),
+        (Odd, norm, hodge),
+    ],
 }

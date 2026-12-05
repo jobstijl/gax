@@ -505,4 +505,10 @@ law_suite::law_suite! {
         (Quintvector, Vector, Pseudoscalar, 1),
         (Pseudoscalar, Scalar, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, hodge),
+        (Vector, norm, hodge),
+        (Quintvector, norm, hodge),
+        (Pseudoscalar, norm, hodge),
+    ],
 }

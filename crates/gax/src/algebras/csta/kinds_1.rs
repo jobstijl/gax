@@ -924,6 +924,17 @@ impl<T: gx::Coef, O: gx::Orientation> Scalar<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
@@ -931,6 +942,15 @@ impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (4 mul, 0 add, 1 div).
@@ -1976,6 +1996,17 @@ impl<T: gx::Coef, O: gx::Orientation> Vector<(), T, O> {
         let t9 = (-t4).mul_add(T::from_i64(2), t7);
         t9
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
@@ -1983,6 +2014,15 @@ impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (34 mul, 18 add, 1 div).
@@ -3088,6 +3128,17 @@ impl<T: gx::Coef, O: gx::Orientation> Twist<(), T, O> {
         let t10 = t7 - t9;
         t10
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Twist<(), T, O> {
@@ -3095,6 +3146,15 @@ impl<T: gx::Real, O: gx::Orientation> Twist<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (118 mul, 72 add, 1 div).
@@ -4667,6 +4727,17 @@ impl<T: gx::Coef, O: gx::Orientation> Bivector<(), T, O> {
         let t21 = t19.mul_add(T::from_i64(2), t16);
         t21
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
@@ -4674,6 +4745,15 @@ impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// `Ï(x)`: the coefficients of a `Bivector`, a part of `Even`, as the matrices of the representation (ADR-061), exactly: 32
@@ -6329,6 +6409,17 @@ impl<T: gx::Coef, O: gx::Orientation> Trivector<(), T, O> {
         let t27 = t25.mul_add(T::from_i64(2), t20);
         t27
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Trivector<(), T, O> {
@@ -6336,6 +6427,15 @@ impl<T: gx::Real, O: gx::Orientation> Trivector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// `Ï(x)`: the coefficients of a `Trivector`, a part of `Multivector`, as the matrices of the representation (ADR-061), exactly: 84
@@ -7755,6 +7855,17 @@ impl<T: gx::Coef, O: gx::Orientation> Quadvector<(), T, O> {
         let t21 = t19.mul_add(T::from_i64(2), t16);
         t21
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Quadvector<(), T, O> {
@@ -7762,6 +7873,15 @@ impl<T: gx::Real, O: gx::Orientation> Quadvector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// `Ï(x)`: the coefficients of a `Quadvector`, a part of `Even`, as the matrices of the representation (ADR-061), exactly: 32
@@ -8900,6 +9020,17 @@ impl<T: gx::Coef, O: gx::Orientation> Quintvector<(), T, O> {
         let t9 = t4.mul_add(T::from_i64(2), t7);
         t9
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Quintvector<(), T, O> {
@@ -8907,6 +9038,15 @@ impl<T: gx::Real, O: gx::Orientation> Quintvector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (34 mul, 18 add, 1 div).
@@ -9976,6 +10116,17 @@ impl<T: gx::Coef, O: gx::Orientation> Pseudoscalar<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
@@ -9983,6 +10134,15 @@ impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (4 mul, 0 add, 1 div).
@@ -10730,330 +10890,5 @@ impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Motor<(A, B), T,
         Self: gx::OfBoth<P, Q>,
     {
         gx::OfBoth::of_both(self, p, q)
-    }
-}
-
-impl<A: gx::Kind, T: gx::Real, O: gx::Orientation> Motor<(A,), T, O> {
-    /// The inverse map, `A <- Motor`.
-    #[inline]
-    pub fn inverse(self) -> <A as gx::Kind>::Mv<(Motor<(), f64, O>,), T>
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A, Inverse = <A as gx::Kind>::Mv<(Motor<(), f64, O>,), T>>,
-    {
-        gx::SquareMap::inverse(self)
-    }
-
-    /// [`inverse`](Self::inverse), or `None` where the map is singular or the inverse is not
-    /// finite (see [`gx::SquareMap::try_inverse`]).
-    #[inline]
-    pub fn try_inverse(self) -> Option<<A as gx::Kind>::Mv<(Motor<(), f64, O>,), T>>
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A, Inverse = <A as gx::Kind>::Mv<(Motor<(), f64, O>,), T>>,
-    {
-        gx::SquareMap::try_inverse(self)
-    }
-
-    /// The determinant of the map's coefficient matrix.
-    #[inline]
-    pub fn det(self) -> T
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A>,
-    {
-        gx::SquareMap::det(self)
-    }
-
-    /// The singular values, descending, of a map of any shape (see [`gx::SingularValues`]).
-    #[inline]
-    pub fn svdvals(self) -> <A as gx::Kind>::Arr<T>
-    where
-        Self: gx::SingularValues<Coef = T, Input = A>,
-    {
-        gx::SingularValues::svdvals(self)
-    }
-
-    /// The singular value decomposition of a map of any shape: values, right and left singular
-    /// vectors, `self.of(inputs[i]) == values[i] * outputs[i]` (see [`gx::Svd`]).
-    #[inline]
-    pub fn svd(self) -> gx::Svd<A, Motor<(), f64, O>, T>
-    where
-        Self: gx::SingularValues<Coef = T, Input = A, Kind = Motor<(), f64, O>>,
-    {
-        gx::SingularValues::svd(self)
-    }
-
-    /// The eigenvalues (ascending) and eigenvectors of the coefficient matrix taken as
-    /// symmetric (see [`gx::SquareMap::eigh`]).
-    #[inline]
-    #[allow(clippy::type_complexity)]
-    pub fn eigh(self) -> (<Motor<(), f64, O> as gx::Kind>::Arr<T>, <Motor<(), f64, O> as gx::Kind>::Arr<<A as gx::Kind>::Mv<(), T>>)
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A>,
-    {
-        gx::SquareMap::eigh(self)
-    }
-
-    /// For a correlation, a map of a kind to its complement: the eigenproblem
-    /// `self(x) = Î» metric(x)` against a definite correlation, through the regressive product
-    /// (see [`gx::Correlation::eigh_in`]).
-    #[inline]
-    #[allow(clippy::type_complexity)]
-    pub fn eigh_in(self, metric: Self) -> (<A as gx::Kind>::Arr<T>, <A as gx::Kind>::Arr<<A as gx::Kind>::Mv<(), T>>)
-    where
-        Self: gx::Correlation<Coef = T, Input = A>,
-    {
-        gx::Correlation::eigh_in(self, metric)
-    }
-
-    /// The eigenvalues, complex in general, sorted (see [`gx::SquareMap::eigvals`]).
-    #[inline]
-    pub fn eigvals(self) -> <Motor<(), f64, O> as gx::Kind>::Arr<gx::Complex<T>>
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A>,
-    {
-        gx::SquareMap::eigvals(self)
-    }
-
-    /// The eigenvalues and an eigenvector of each, a complex `A` (see [`gx::SquareMap::eig`]).
-    #[inline]
-    #[allow(clippy::type_complexity)]
-    pub fn eig(self) -> (<Motor<(), f64, O> as gx::Kind>::Arr<gx::Complex<T>>, <Motor<(), f64, O> as gx::Kind>::Arr<<A as gx::Kind>::Mv<(), gx::Complex<T>>>)
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A>,
-    {
-        gx::SquareMap::eig(self)
-    }
-
-    /// Solve `self.of(x) == rhs` for `x`; a right-hand side with slots keeps them (a two-slot
-    /// pairing's `solve` solves against its second slot instead).
-    #[inline]
-    pub fn solve<X>(self, rhs: X) -> <A as gx::Kind>::Mv<X::Slots, T>
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A>,
-        X: gx::Extensor<Kind = Motor<(), f64, O>, Coef = T>,
-    {
-        gx::SquareMap::solve(self, rhs)
-    }
-
-    /// [`solve`](Self::solve), or `None` where the map is singular or the solution is not
-    /// finite (see [`gx::SquareMap::try_solve`]).
-    #[inline]
-    pub fn try_solve<X>(self, rhs: X) -> Option<<A as gx::Kind>::Mv<X::Slots, T>>
-    where
-        Self: gx::SquareMap<Coef = T, Kind = Motor<(), f64, O>, Input = A>,
-        X: gx::Extensor<Kind = Motor<(), f64, O>, Coef = T>,
-    {
-        gx::SquareMap::try_solve(self, rhs)
-    }
-
-    /// The MooreâPenrose pseudo-inverse, `A <- Motor`, of a map of any shape: it sends `b` to
-    /// the least-norm least-squares solution of `self.of(x) â b`.
-    #[inline]
-    pub fn pinv(self) -> A::Mv<(Motor<(), f64, O>,), T>
-    where
-        Self: gx::PseudoInverse<Coef = T, Output = A::Mv<(Motor<(), f64, O>,), T>>,
-    {
-        gx::PseudoInverse::pinv(self)
-    }
-
-    /// [`Self::pinv`] with singular values below `rcond` times the largest treated as zero.
-    #[inline]
-    pub fn pinv_with(self, rcond: T) -> A::Mv<(Motor<(), f64, O>,), T>
-    where
-        Self: gx::PseudoInverse<Coef = T, Output = A::Mv<(Motor<(), f64, O>,), T>>,
-    {
-        gx::PseudoInverse::pinv_with(self, rcond)
-    }
-
-    /// The trace of a map from `Motor` to itself.
-    #[inline]
-    pub fn trace(self) -> T
-    where
-        Self: gx::Endomorphism<Coef = T, Kind = Motor<(), f64, O>, Input = Motor<(), f64, O>>,
-    {
-        gx::Endomorphism::trace(self)
-    }
-}
-
-impl<A: gx::Kind, B: gx::Kind, T: gx::Coef, O: gx::Orientation> Motor<(A, B), T, O> {
-    /// Exchange the two slots.
-    #[inline]
-    pub fn swap(self) -> Motor<(B, A), T, O> {
-        self.at::<1>()
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> core::ops::Add for Motor<S, T, O> {
-    type Output = Self;
-    #[inline(always)]
-    fn add(self, rhs: Self) -> Self {
-        Motor { o: core::marker::PhantomData, c: core::array::from_fn(|i| (gx::__private::SlotArr::<S, T>(self.c[i]) + gx::__private::SlotArr::<S, T>(rhs.c[i])).0) }
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> core::ops::Sub for Motor<S, T, O> {
-    type Output = Self;
-    #[inline(always)]
-    fn sub(self, rhs: Self) -> Self {
-        Motor { o: core::marker::PhantomData, c: core::array::from_fn(|i| (gx::__private::SlotArr::<S, T>(self.c[i]) - gx::__private::SlotArr::<S, T>(rhs.c[i])).0) }
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> core::iter::Sum for Motor<S, T, O> {
-    /// The sum of values or of maps; zero for none.
-    #[inline]
-    fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-        iter.fold(Self::zero(), |a, b| a + b)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> core::ops::AddAssign for Motor<S, T, O> {
-    #[inline(always)]
-    fn add_assign(&mut self, rhs: Self) {
-        *self = *self + rhs;
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> core::ops::SubAssign for Motor<S, T, O> {
-    #[inline(always)]
-    fn sub_assign(&mut self, rhs: Self) {
-        *self = *self - rhs;
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> core::ops::Neg for Motor<S, T, O> {
-    type Output = Self;
-    #[inline(always)]
-    fn neg(self) -> Self {
-        Motor { o: core::marker::PhantomData, c: self.c.map(|x| (-gx::__private::SlotArr::<S, T>(x)).0) }
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation> gx::Gp<T> for Motor<S, T, O> {
-    type Output = Self;
-    #[inline(always)]
-    fn gp(self, rhs: T) -> Self {
-        Motor { o: core::marker::PhantomData, c: self.c.map(|x| gx::__private::SlotArr::<S, T>(x).scale(rhs).0) }
-    }
-}
-
-impl<S: gx::Slots, T: gx::Real, O: gx::Orientation> gx::DivBy<T> for Motor<S, T, O> {
-    type Output = Self;
-    #[inline(always)]
-    fn div_by(self, rhs: T) -> Self {
-        let r = rhs.recip();
-        Motor { o: core::marker::PhantomData, c: self.c.map(|x| gx::__private::SlotArr::<S, T>(x).scale(r).0) }
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::Div<R> for Motor<S, T, O>
-where
-    Self: gx::DivBy<R>,
-{
-    type Output = <Self as gx::DivBy<R>>::Output;
-    #[inline(always)]
-    fn div(self, rhs: R) -> Self::Output {
-        gx::DivBy::div_by(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, O: gx::Orientation> core::ops::Mul<Motor<S, f32, O>> for f32 {
-    type Output = Motor<S, f32, O>;
-    #[inline(always)]
-    fn mul(self, rhs: Motor<S, f32, O>) -> Motor<S, f32, O> {
-        rhs.gp(self)
-    }
-}
-
-impl<S: gx::Slots, O: gx::Orientation> core::ops::Mul<Motor<S, f64, O>> for f64 {
-    type Output = Motor<S, f64, O>;
-    #[inline(always)]
-    fn mul(self, rhs: Motor<S, f64, O>) -> Motor<S, f64, O> {
-        rhs.gp(self)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::Mul<R> for Motor<S, T, O>
-where
-    Self: gx::Gp<R>,
-{
-    type Output = <Self as gx::Gp<R>>::Output;
-    #[inline(always)]
-    fn mul(self, rhs: R) -> Self::Output {
-        gx::Gp::gp(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::BitXor<R> for Motor<S, T, O>
-where
-    Self: gx::Wedge<R>,
-{
-    type Output = <Self as gx::Wedge<R>>::Output;
-    #[inline(always)]
-    fn bitxor(self, rhs: R) -> Self::Output {
-        gx::Wedge::wedge(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::BitAnd<R> for Motor<S, T, O>
-where
-    Self: gx::Vee<R>,
-{
-    type Output = <Self as gx::Vee<R>>::Output;
-    #[inline(always)]
-    fn bitand(self, rhs: R) -> Self::Output {
-        gx::Vee::vee(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::BitOr<R> for Motor<S, T, O>
-where
-    Self: gx::Dot<R>,
-{
-    type Output = <Self as gx::Dot<R>>::Output;
-    #[inline(always)]
-    fn bitor(self, rhs: R) -> Self::Output {
-        gx::Dot::dot(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::Shr<R> for Motor<S, T, O>
-where
-    Self: gx::Transform<R>,
-{
-    type Output = <Self as gx::Transform<R>>::Output;
-    #[inline(always)]
-    fn shr(self, rhs: R) -> Self::Output {
-        gx::Transform::transform(self, rhs)
-    }
-}
-
-impl<S: gx::Slots, T: gx::Coef, O: gx::Orientation, R> core::ops::Shl<R> for Motor<S, T, O>
-where
-    Self: gx::TransformInv<R>,
-{
-    type Output = <Self as gx::TransformInv<R>>::Output;
-    #[inline(always)]
-    fn shl(self, rhs: R) -> Self::Output {
-        gx::TransformInv::transform_inv(self, rhs)
-    }
-}
-
-impl<T: gx::Coef, O: gx::Orientation> Motor<(), T, O> {
-    /// The squared norm: the scalar part of `x ~x`.
-    #[inline(always)]
-    pub fn norm_squared(self) -> T {
-        let x = self.c;
-        let t1 = x[1] * x[1];
-        let t3 = x[3] * x[3];
-        let t5 = x[5] * x[5];
-        let t7 = x[15] * x[15];
-        let t8 = x[0].mul_add(x[0], t1);
-        let t9 = x[2].mul_add(x[2], t3);
-        let t10 = t8 + t9;
-        let t11 = x[4].mul_add(x[4], t5);
-        let t12 = x[6].mul_add(x[6], t7);
-        let t13 = t11 + t12;
-        let t14 = t10 - t13;
-        t14
     }
 }

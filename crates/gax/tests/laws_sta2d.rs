@@ -1530,4 +1530,15 @@ law_suite::law_suite! {
         (Temporal, Vector, Pseudoscalar, 1),
         (Temporal, Spatial, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, hodge),
+        (Vector, norm, hodge),
+        (Bivector, norm, hodge),
+        (Pseudoscalar, norm, hodge),
+        (Even, norm, hodge),
+        (Odd, norm, hodge),
+        (Multivector, norm, hodge),
+        (Spatial, norm, hodge),
+        (Temporal, norm, hodge),
+    ],
 }

@@ -612,4 +612,11 @@ law_suite::law_suite! {
         (Vector, Vector, Pseudoscalar, 1),
         (Pseudoscalar, Scalar, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, hodge),
+        (Vector, norm, hodge),
+        (Pseudoscalar, norm, hodge),
+        (Rotor, norm, hodge),
+        (Multivector, norm, hodge),
+    ],
 }

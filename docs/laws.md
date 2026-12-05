@@ -645,6 +645,27 @@ For a function of a field that is a sum of local terms (ADR-067):
   equals the sum taken at once, bit for bit in `ℤ/p` (the caller may spread the bands over
   threads; in floating point the order of addition is then the bands').
 
+### V. The antinorm (`antinorms`, `tests/antinorm.rs`)
+
+Generated per algebra for every law kind with value methods whose dual is a law kind (ADR-009).
+The antinorm is numga's: the size of an extrinsic value itself, and of an intrinsic value's dual.
+
+* [sym] Of an extrinsic value, `x.antinorm_squared() == x.norm_squared()` (zero on a kind whose
+  `x ~x` has no scalar part).
+* [sym] Of an intrinsic value in a non-degenerate algebra, `x.antinorm_squared() ==
+  x.hodge().norm_squared()`, which is `(I ~I)` times `x.norm_squared()`: the same in a Euclidean
+  algebra, the negative in STA and in CGA. The law is stated with `hodge` and holds as it stands
+  in CGA's null basis, where the complement `dual` is another map.
+* [sym] Of an intrinsic value in a degenerate algebra, `x.antinorm_squared() ==
+  x.dual().norm_squared()`, the squared norm of the complement: the Hodge dual vanishes on the
+  null blades, and the complement carries them to the blades the metric sees.
+* [sym] On the points and `Direction`s of PGA2D and PGA3D the intrinsic antinorm is the ideal
+  norm, `p.antinorm_squared() == p.ideal_norm_squared() == p.ideal_dot(p)`, the bulk; a point of
+  either orientation has that ideal norm, which is defined by it (`tests/antinorm.rs`).
+* [prop] Each unit blade of each kind of PGA2D, PGA3D and STA, in both orientations, has numga's
+  `x.dot(x)` at `6e6dbaa4`, and `antinorm` is the root of its absolute value, where numga's is
+  NaN for a negative one (`every_blade_has_numgas_antinorm`).
+
 ## 4. Licensed rewrites
 
 Each law licenses a transformation:

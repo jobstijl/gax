@@ -924,6 +924,17 @@ impl<T: gx::Coef, O: gx::Orientation> Scalar<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
@@ -931,6 +942,15 @@ impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (4 mul, 0 add, 1 div).
@@ -1954,6 +1974,17 @@ impl<T: gx::Coef, O: gx::Orientation> Vector<(), T, O> {
         let t4 = x[2].mul_add(x[2], t3);
         t4
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
@@ -1961,6 +1992,15 @@ impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (16 mul, 7 add, 1 div).
@@ -2993,6 +3033,17 @@ impl<T: gx::Coef, O: gx::Orientation> Bivector<(), T, O> {
         let t4 = x[2].mul_add(x[2], t3);
         t4
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
@@ -3000,6 +3051,15 @@ impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (16 mul, 7 add, 1 div).
@@ -4004,6 +4064,17 @@ impl<T: gx::Coef, O: gx::Orientation> Pseudoscalar<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
@@ -4011,6 +4082,15 @@ impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (4 mul, 0 add, 1 div).
@@ -4991,6 +5071,17 @@ impl<T: gx::Coef, O: gx::Orientation> Paravector<(), T, O> {
         let t6 = t4 + t5;
         t6
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Paravector<(), T, O> {
@@ -4998,6 +5089,15 @@ impl<T: gx::Real, O: gx::Orientation> Paravector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, by Shirokov's method in `Multivector` (no closed form
@@ -6013,6 +6113,17 @@ impl<T: gx::Coef, O: gx::Orientation> Rotor<(), T, O> {
         let t6 = t4 + t5;
         t6
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Rotor<(), T, O> {
@@ -6020,6 +6131,15 @@ impl<T: gx::Real, O: gx::Orientation> Rotor<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (23 mul, 12 add, 1 div).
@@ -7150,6 +7270,17 @@ impl<T: gx::Coef, O: gx::Orientation> Odd<(), T, O> {
         let t6 = t4 + t5;
         t6
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Odd<(), T, O> {
@@ -7157,6 +7288,15 @@ impl<T: gx::Real, O: gx::Orientation> Odd<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (23 mul, 12 add, 1 div).
@@ -8241,6 +8381,17 @@ impl<T: gx::Coef, O: gx::Orientation> Multivector<(), T, O> {
         let t14 = t10 + t13;
         t14
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
@@ -8248,6 +8399,15 @@ impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, by Shirokov's method in `Multivector` (no closed form
@@ -9245,6 +9405,17 @@ impl<T: gx::Coef, O: gx::Orientation> Horizontal<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Horizontal<(), T, O> {
@@ -9252,6 +9423,15 @@ impl<T: gx::Real, O: gx::Orientation> Horizontal<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (10 mul, 3 add, 1 div).
@@ -10245,6 +10425,17 @@ impl<T: gx::Coef, O: gx::Orientation> Tilt<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `norm_squared` again (`I ~I = 1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        self.norm_squared()
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Tilt<(), T, O> {
@@ -10252,6 +10443,15 @@ impl<T: gx::Real, O: gx::Orientation> Tilt<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (10 mul, 3 add, 1 div).
@@ -11008,203 +11208,3 @@ impl<O: gx::Orientation> gx::Reciprocal for Rotor<(), f64, O> {
     const FRAME: &'static [&'static [(usize, i64, i64)]] = &[&[(0, 1, 1)], &[(1, -1, 1)], &[(2, -1, 1)], &[(3, -1, 1)]];
     const GRAM: &'static [&'static [(usize, i64)]] = &[&[(0, 1)], &[(1, -1)], &[(2, -1)], &[(3, -1)]];
 }
-
-impl<O: gx::Orientation> gx::Complement for Rotor<(), f64, O> {
-    type Out = Odd<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(3, false), (0, false), (1, false), (2, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Scalar<(), f64, O>> for Rotor<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Bivector<(), f64, O>> for Rotor<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(1, 0, false), (2, 1, false), (3, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Paravector<(), f64, O>> for Rotor<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Rotor<(), f64, O>> for Rotor<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false), (2, 2, false), (3, 3, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Rotor<(), f64, O>> for Rotor<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Multivector<(), f64, O>> for Rotor<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 4, false), (2, 5, false), (3, 6, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Multivector<(), f64, O>> for Rotor<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Tilt<(), f64, O>> for Rotor<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(1, 0, false), (2, 1, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<0> for Rotor<(), f64, O> {
-    type Out = Scalar<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<2> for Rotor<(), f64, O> {
-    type Out = Bivector<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(1, 0, false), (2, 1, false), (3, 2, false)];
-}
-
-#[diagnostic::do_not_recommend]
-impl<O: gx::Orientation> gx::Reciprocal for Odd<(), f64, O> {
-    const FRAME: &'static [&'static [(usize, i64, i64)]] = &[&[(0, 1, 1)], &[(1, 1, 1)], &[(2, 1, 1)], &[(3, -1, 1)]];
-    const GRAM: &'static [&'static [(usize, i64)]] = &[&[(0, 1)], &[(1, 1)], &[(2, 1)], &[(3, -1)]];
-}
-
-impl<O: gx::Orientation> gx::Complement for Odd<(), f64, O> {
-    type Out = Rotor<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(1, false), (2, false), (3, false), (0, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Odd<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false), (2, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Pseudoscalar<(), f64, O>> for Odd<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(3, 0, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Paravector<(), f64, O>> for Odd<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 1, false), (1, 2, false), (2, 3, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Odd<(), f64, O>> for Odd<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false), (2, 2, false), (3, 3, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Odd<(), f64, O>> for Odd<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Multivector<(), f64, O>> for Odd<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 1, false), (1, 2, false), (2, 3, false), (3, 7, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Multivector<(), f64, O>> for Odd<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Horizontal<(), f64, O>> for Odd<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<1> for Odd<(), f64, O> {
-    type Out = Vector<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false), (2, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<3> for Odd<(), f64, O> {
-    type Out = Pseudoscalar<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(3, 0, false)];
-}
-
-#[diagnostic::do_not_recommend]
-impl<O: gx::Orientation> gx::Reciprocal for Multivector<(), f64, O> {
-    const FRAME: &'static [&'static [(usize, i64, i64)]] = &[&[(0, 1, 1)], &[(1, 1, 1)], &[(2, 1, 1)], &[(3, 1, 1)], &[(4, -1, 1)], &[(5, -1, 1)], &[(6, -1, 1)], &[(7, -1, 1)]];
-    const GRAM: &'static [&'static [(usize, i64)]] = &[&[(0, 1)], &[(1, 1)], &[(2, 1)], &[(3, 1)], &[(4, -1)], &[(5, -1)], &[(6, -1)], &[(7, -1)]];
-}
-
-impl<O: gx::Orientation> gx::Complement for Multivector<(), f64, O> {
-    type Out = Multivector<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(7, false), (4, false), (5, false), (6, false), (1, false), (2, false), (3, false), (0, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Scalar<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(1, 0, false), (2, 1, false), (3, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Bivector<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(4, 0, false), (5, 1, false), (6, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Pseudoscalar<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(7, 0, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Paravector<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false), (2, 2, false), (3, 3, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Rotor<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (4, 1, false), (5, 2, false), (6, 3, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Odd<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(1, 0, false), (2, 1, false), (3, 2, false), (7, 3, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Multivector<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false), (2, 2, false), (3, 3, false), (4, 4, false), (5, 5, false), (6, 6, false), (7, 7, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Multivector<(), f64, O>> for Multivector<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Horizontal<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(1, 0, false), (2, 1, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Tilt<(), f64, O>> for Multivector<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(4, 0, false), (5, 1, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<0> for Multivector<(), f64, O> {
-    type Out = Scalar<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<1> for Multivector<(), f64, O> {
-    type Out = Vector<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(1, 0, false), (2, 1, false), (3, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<2> for Multivector<(), f64, O> {
-    type Out = Bivector<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(4, 0, false), (5, 1, false), (6, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::GradePart<3> for Multivector<(), f64, O> {
-    type Out = Pseudoscalar<(), f64, O>;
-    const SHARED: &'static [(usize, usize, bool)] = &[(7, 0, false)];
-}
-
-#[diagnostic::do_not_recommend]
-impl<O: gx::Orientation> gx::Reciprocal for Horizontal<(), f64, O> {
-    const FRAME: &'static [&'static [(usize, i64, i64)]] = &[&[(0, 1, 1)], &[(1, 1, 1)]];
-    const GRAM: &'static [&'static [(usize, i64)]] = &[&[(0, 1)], &[(1, 1)]];
-}
-
-impl<O: gx::Orientation> gx::Complement for Horizontal<(), f64, O> {
-    type Out = Tilt<(), f64, gx::orientation::Flip<O>>;
-    const PAIRS: &'static [(usize, bool)] = &[(0, false), (1, false)];
-}
-
-impl<O: gx::Orientation> gx::Cast<Vector<(), f64, O>> for Horizontal<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Vector<(), f64, O>> for Horizontal<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Paravector<(), f64, O>> for Horizontal<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 1, false), (1, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Paravector<(), f64, O>> for Horizontal<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Odd<(), f64, O>> for Horizontal<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 0, false), (1, 1, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Odd<(), f64, O>> for Horizontal<(), f64, O> {}
-
-impl<O: gx::Orientation> gx::Cast<Multivector<(), f64, O>> for Horizontal<(), f64, O> {
-    const SHARED: &'static [(usize, usize, bool)] = &[(0, 1, false), (1, 2, false)];
-}
-
-impl<O: gx::Orientation> gx::SubKind<Multivector<(), f64, O>> for Horizontal<(), f64, O> {}

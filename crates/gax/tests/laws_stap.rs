@@ -810,4 +810,12 @@ law_suite::law_suite! {
         (OriginHyperplane, Quadvector, Pseudoscalar, 1),
         (OriginHyperplane, Direction, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, zero),
+        (Vector, norm, dual),
+        (Quadvector, norm, dual),
+        (Pseudoscalar, zero, dual),
+        (Direction, zero, dual),
+        (OriginHyperplane, norm, zero),
+    ],
 }

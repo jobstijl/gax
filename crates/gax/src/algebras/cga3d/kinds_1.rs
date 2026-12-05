@@ -924,6 +924,21 @@ impl<T: gx::Coef, O: gx::Orientation> Scalar<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
@@ -931,6 +946,15 @@ impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (4 mul, 0 add, 1 div).
@@ -1968,6 +1992,21 @@ impl<T: gx::Coef, O: gx::Orientation> Vector<(), T, O> {
         let t7 = (-t3).mul_add(T::from_i64(2), t5);
         t7
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
@@ -1975,6 +2014,15 @@ impl<T: gx::Real, O: gx::Orientation> Vector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (26 mul, 12 add, 1 div).
@@ -3022,6 +3070,21 @@ impl<T: gx::Coef, O: gx::Orientation> Twist<(), T, O> {
         let t4 = x[2].mul_add(x[2], t3);
         t4
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Twist<(), T, O> {
@@ -3029,6 +3092,15 @@ impl<T: gx::Real, O: gx::Orientation> Twist<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (41 mul, 18 add, 1 div).
@@ -4191,6 +4263,21 @@ impl<T: gx::Coef, O: gx::Orientation> Bivector<(), T, O> {
         let t13 = (-t11).mul_add(T::from_i64(2), t9);
         t13
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
@@ -4198,6 +4285,15 @@ impl<T: gx::Real, O: gx::Orientation> Bivector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (161 mul, 98 add, 1 div).
@@ -6005,6 +6101,21 @@ impl<T: gx::Coef, O: gx::Orientation> Trivector<(), T, O> {
         let t13 = (-t11).mul_add(T::from_i64(2), t9);
         t13
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Trivector<(), T, O> {
@@ -6012,6 +6123,15 @@ impl<T: gx::Real, O: gx::Orientation> Trivector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (161 mul, 98 add, 1 div).
@@ -7584,6 +7704,21 @@ impl<T: gx::Coef, O: gx::Orientation> Quadvector<(), T, O> {
         let t8 = -t7;
         t8
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Quadvector<(), T, O> {
@@ -7591,6 +7726,15 @@ impl<T: gx::Real, O: gx::Orientation> Quadvector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (26 mul, 12 add, 1 div).
@@ -8630,6 +8774,21 @@ impl<T: gx::Coef, O: gx::Orientation> Pseudoscalar<(), T, O> {
         let t1 = -t0;
         t1
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
@@ -8637,6 +8796,15 @@ impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (4 mul, 0 add, 1 div).
@@ -9658,6 +9826,21 @@ impl<T: gx::Coef, O: gx::Orientation> Motor<(), T, O> {
         let t6 = t4 + t5;
         t6
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here
+    /// is `-norm_squared` (`I ~I = â1`).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            -self.norm_squared()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Motor<(), T, O> {
@@ -9665,6 +9848,15 @@ impl<T: gx::Real, O: gx::Orientation> Motor<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (55 mul, 28 add, 1 div).
@@ -10971,31 +11163,5 @@ where
     #[inline(always)]
     fn shl(self, rhs: R) -> Self::Output {
         gx::TransformInv::transform_inv(self, rhs)
-    }
-}
-
-impl<T: gx::Coef, O: gx::Orientation> Even<(), T, O> {
-    /// The squared norm: the scalar part of `x ~x`.
-    #[inline(always)]
-    pub fn norm_squared(self) -> T {
-        let x = self.c;
-        let t1 = x[1] * x[1];
-        let t3 = x[3] * x[3];
-        let t5 = x[5] * x[8];
-        let t8 = x[11] * x[11];
-        let t10 = x[13] * x[13];
-        let t11 = x[14] * x[15];
-        let t12 = x[0].mul_add(x[0], t1);
-        let t13 = x[2].mul_add(x[2], t3);
-        let t14 = t12 + t13;
-        let t15 = x[10].mul_add(x[10], t8);
-        let t16 = x[12].mul_add(x[12], t10);
-        let t17 = t15 + t16;
-        let t18 = t14 - t17;
-        let t19 = x[4].mul_add(x[7], t5);
-        let t20 = x[6].mul_add(x[9], t11);
-        let t21 = t19 + t20;
-        let t23 = (-t21).mul_add(T::from_i64(2), t18);
-        t23
     }
 }

@@ -925,6 +925,20 @@ impl<T: gx::Coef, O: gx::Orientation> Scalar<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is zero: the dual has no norm on this kind.
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            T::zero()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
@@ -932,6 +946,15 @@ impl<T: gx::Real, O: gx::Orientation> Scalar<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (4 mul, 0 add, 1 div).
@@ -1945,6 +1968,25 @@ impl<T: gx::Coef, O: gx::Orientation> Line<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            let x = self.c;
+            let t0 = x[2] * x[2];
+            t0
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Line<(), T, O> {
@@ -1952,6 +1994,15 @@ impl<T: gx::Real, O: gx::Orientation> Line<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (11 mul, 3 add, 1 div).
@@ -2989,6 +3040,26 @@ impl<T: gx::Coef, O: gx::Orientation> Point<(), T, O> {
         let t0 = x[2] * x[2];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            let x = self.c;
+            let t1 = x[1] * x[1];
+            let t2 = x[0].mul_add(x[0], t1);
+            t2
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Point<(), T, O> {
@@ -2996,6 +3067,15 @@ impl<T: gx::Real, O: gx::Orientation> Point<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (7 mul, 0 add, 1 div).
@@ -3930,6 +4010,40 @@ where
     }
 }
 
+impl<T: gx::Coef, O: gx::Orientation> Direction<(), T, O> {
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is zero: `x ~x` has no scalar part on this kind.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            T::zero()
+        } else {
+            let x = self.c;
+            let t1 = x[1] * x[1];
+            let t2 = x[0].mul_add(x[0], t1);
+            t2
+        }
+    }
+}
+
+impl<T: gx::Real, O: gx::Orientation> Direction<(), T, O> {
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
+    }
+
+}
+
 impl<T: gx::Real> Direction<(), T, gx::Extrinsic> {
     /// The exponential, a unit versor: `exp(B) = C(BÂ²) + S(BÂ²) B` with `BÂ²` a Study number.
     #[inline]
@@ -4729,6 +4843,39 @@ where
     fn shl(self, rhs: R) -> Self::Output {
         gx::TransformInv::transform_inv(self, rhs)
     }
+}
+
+impl<T: gx::Coef, O: gx::Orientation> Pseudoscalar<(), T, O> {
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is zero: `x ~x` has no scalar part on this kind.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            T::zero()
+        } else {
+            let x = self.c;
+            let t0 = x[0] * x[0];
+            t0
+        }
+    }
+}
+
+impl<T: gx::Real, O: gx::Orientation> Pseudoscalar<(), T, O> {
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
+    }
+
 }
 
 impl<T: gx::Real> Pseudoscalar<(), T, gx::Extrinsic> {
@@ -5621,6 +5768,20 @@ impl<T: gx::Coef, O: gx::Orientation> Rotor<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is zero: the dual has no norm on this kind.
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            T::zero()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Rotor<(), T, O> {
@@ -5628,6 +5789,15 @@ impl<T: gx::Real, O: gx::Orientation> Rotor<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (10 mul, 3 add, 1 div).
@@ -6669,6 +6839,26 @@ impl<T: gx::Coef, O: gx::Orientation> Translator<(), T, O> {
         let t0 = x[0] * x[0];
         t0
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            let x = self.c;
+            let t1 = x[2] * x[2];
+            let t2 = x[1].mul_add(x[1], t1);
+            t2
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Translator<(), T, O> {
@@ -6676,6 +6866,15 @@ impl<T: gx::Real, O: gx::Orientation> Translator<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (7 mul, 0 add, 1 div).
@@ -7740,6 +7939,26 @@ impl<T: gx::Coef, O: gx::Orientation> Motor<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            let x = self.c;
+            let t1 = x[3] * x[3];
+            let t2 = x[2].mul_add(x[2], t1);
+            t2
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Motor<(), T, O> {
@@ -7747,6 +7966,15 @@ impl<T: gx::Real, O: gx::Orientation> Motor<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (12 mul, 3 add, 1 div).
@@ -8831,6 +9059,26 @@ impl<T: gx::Coef, O: gx::Orientation> Flector<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            let x = self.c;
+            let t1 = x[3] * x[3];
+            let t2 = x[2].mul_add(x[2], t1);
+            t2
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Flector<(), T, O> {
@@ -8838,6 +9086,15 @@ impl<T: gx::Real, O: gx::Orientation> Flector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (12 mul, 3 add, 1 div).
@@ -9875,6 +10132,29 @@ impl<T: gx::Coef, O: gx::Orientation> Multivector<(), T, O> {
         let t6 = t4 + t5;
         t6
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual
+    /// being zero on the null blades of this algebra: it reads the coefficients on the blades
+    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined
+    /// line's moment).
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            let x = self.c;
+            let t1 = x[4] * x[4];
+            let t3 = x[7] * x[7];
+            let t4 = x[1].mul_add(x[1], t1);
+            let t5 = x[5].mul_add(x[5], t3);
+            let t6 = t4 + t5;
+            t6
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
@@ -9882,6 +10162,15 @@ impl<T: gx::Real, O: gx::Orientation> Multivector<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, by Shirokov's method in `Multivector` (no closed form
@@ -10885,6 +11174,20 @@ impl<T: gx::Coef, O: gx::Orientation> OriginLine<(), T, O> {
         let t2 = x[0].mul_add(x[0], t1);
         t2
     }
+
+    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where
+    /// it is extrinsic, and of its dual where it is intrinsic.
+    /// gx::Of an extrinsic value it is `norm_squared`.
+    /// gx::Of an intrinsic value it is zero: the dual has no norm on this kind.
+    /// Signed, as the squared norm is.
+    #[inline(always)]
+    pub fn antinorm_squared(self) -> T {
+        if <O as gx::Orientation>::SIGN > 0 {
+            self.norm_squared()
+        } else {
+            T::zero()
+        }
+    }
 }
 
 impl<T: gx::Real, O: gx::Orientation> OriginLine<(), T, O> {
@@ -10892,6 +11195,15 @@ impl<T: gx::Real, O: gx::Orientation> OriginLine<(), T, O> {
     #[inline(always)]
     pub fn norm(self) -> T {
         self.norm_squared().abs().sqrt()
+    }
+
+    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its
+    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,
+    /// which is NaN where the square is negative; here the absolute value is taken, as the
+    /// norm takes it.
+    #[inline(always)]
+    pub fn antinorm(self) -> T {
+        self.antinorm_squared().abs().sqrt()
     }
 
     /// The inverse under the geometric product, `~x (x ~x)â»Â¹` (10 mul, 3 add, 1 div).
@@ -11107,337 +11419,5 @@ impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f
 }
 
 impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Line<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Line<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Line<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::orientation::Same<OA, OB>;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Pseudoscalar<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Rotor<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Translator<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Point<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::orientation::Same<OA, OB>;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Pseudoscalar<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Rotor<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Translator<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Direction<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Pseudoscalar<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::orientation::Same<OA, OB>;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Rotor<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Translator<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Pseudoscalar<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Pseudoscalar<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Rotor<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::orientation::Same<OA, OB>;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Translator<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Rotor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Pseudoscalar<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Rotor<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Translator<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::orientation::Same<OA, OB>;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Translator<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Pseudoscalar<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Rotor<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Translator<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::orientation::Same<OA, OB>;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Motor<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Pseudoscalar<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Rotor<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Translator<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Motor<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Flector<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::orientation::Same<OA, OB>;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Multivector<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<OriginLine<(), f64, OB>> for Flector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Scalar<(), f64, OB>> for Multivector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Line<(), f64, OB>> for Multivector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Point<(), f64, OB>> for Multivector<(), f64, OA> {
-    type Out = gx::__private::False;
-}
-
-impl<OA: gx::Orientation, OB: gx::Orientation> gx::__private::KindEq<Direction<(), f64, OB>> for Multivector<(), f64, OA> {
     type Out = gx::__private::False;
 }

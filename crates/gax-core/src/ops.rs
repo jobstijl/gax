@@ -239,7 +239,9 @@ pub trait Norm: crate::kind::Extensor {
 /// weight, 0 for a direction. Implemented by gax for the points and the `Direction`s of PGA2D
 /// and PGA3D, of either orientation, so that code on directions is written once for both
 /// dimensions. (For a finite point it reads the same coefficients: its weight times its
-/// distance from the origin.)
+/// distance from the origin.) It is the `antinorm` of the value read as an intrinsic one, the
+/// norm of its complement; `antinorm` itself follows the orientation, and of an extrinsic point
+/// (a meet) is the weight.
 ///
 /// The helpers scale by a coefficient, so they run on SIMD lanes and trace as they are: no
 /// branch, and a zero direction stays zero.

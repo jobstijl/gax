@@ -110,7 +110,8 @@ mod shared {
 }
 
 /// [`IdealNorm`](crate::IdealNorm) for the points (the inherent `ideal_norm_squared`) and the
-/// `Direction`s of a PGA, of either orientation.
+/// `Direction`s of a PGA, of either orientation: the antinorm of the coefficients read as an
+/// intrinsic value, whose complement the metric measures.
 #[cfg(any(feature = "pga2d", feature = "pga3d"))]
 macro_rules! ideal_norm {
     ($alg:ident: $($c:ident),+; $dot_doc:literal) => {
@@ -121,7 +122,9 @@ macro_rules! ideal_norm {
             }
         }
 
-        impl<T: crate::Real, O: crate::Orientation> crate::IdealNorm for crate::$alg::oriented::Direction<(), T, O> {
+        impl<T: crate::Real, O: crate::Orientation> crate::IdealNorm
+            for crate::$alg::oriented::Direction<(), T, O>
+        {
             #[inline]
             fn ideal_norm_squared(self) -> T {
                 crate::$alg::oriented::Direction::ideal_norm_squared(self)
@@ -366,14 +369,19 @@ mod pga3d_extras {
 
     impl<T: crate::Coef, O: crate::Orientation> oriented::Point<(), T, O> {
         /// The squared ideal norm `x² + y² + z²`: a squared length, without the square root.
+        /// It is the squared antinorm of an intrinsic point (a point by its coordinates), which
+        /// measures the point's complement; a point of either orientation has this one.
         ///
         /// ```
         /// use gax::pga3d::Point;
-        /// assert_eq!(Point::direction(2.0, 3.0, 6.0).ideal_norm_squared(), 49.0);
+        /// let d = Point::<(), f64>::direction(2.0, 3.0, 6.0);
+        /// assert_eq!(d.ideal_norm_squared(), 49.0);
+        /// assert_eq!(d.ideal_norm_squared(), d.antinorm_squared());
         /// ```
         #[inline]
         pub fn ideal_norm_squared(self) -> T {
-            self.ideal_dot(self)
+            self.with_orientation::<crate::Intrinsic>()
+                .antinorm_squared()
         }
 
         /// The ideal inner product `x x' + y y' + z z'`: the dot product of two directions,
@@ -1252,11 +1260,14 @@ mod pga2d_extras {
         ///
         /// ```
         /// use gax::pga2d::Point;
-        /// assert_eq!(Point::direction(3.0, 4.0).ideal_norm_squared(), 25.0);
+        /// let d = Point::<(), f64>::direction(3.0, 4.0);
+        /// assert_eq!(d.ideal_norm_squared(), 25.0);
+        /// assert_eq!(d.ideal_norm_squared(), d.antinorm_squared());
         /// ```
         #[inline]
         pub fn ideal_norm_squared(self) -> T {
-            self.ideal_dot(self)
+            self.with_orientation::<crate::Intrinsic>()
+                .antinorm_squared()
         }
 
         /// The ideal inner product `x x' + y y'`: the dot product of two directions, which the

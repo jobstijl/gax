@@ -250,4 +250,9 @@ law_suite::law_suite! {
     ],
     complements: [
     ],
+    antinorms: [
+        (Scalar, norm, zero),
+        (Hyperplane, norm, dual),
+        (Point, norm, dual),
+    ],
 }

@@ -572,6 +572,26 @@ macro_rules! sample_versor_field {
 
 pub(crate) use sample_versor_field;
 
+/// The squared norm that a value's `antinorm_squared` is, as the generated list names it: the
+/// value's own (`norm`), its Hodge dual's (`hodge`), its complement's (`dual`), or zero where
+/// the kind has none.
+macro_rules! squared_norm_through {
+    (norm, $x:expr) => {
+        $x.norm_squared()
+    };
+    (hodge, $x:expr) => {
+        $x.hodge().norm_squared()
+    };
+    (dual, $x:expr) => {
+        $x.dual().norm_squared()
+    };
+    (zero, $x:expr) => {
+        <law_suite::T as gax::Coef>::zero()
+    };
+}
+
+pub(crate) use squared_norm_through;
+
 /// The law suite of an algebra. The lists are generated from what the generator emitted.
 macro_rules! law_suite {
     (
@@ -607,7 +627,8 @@ macro_rules! law_suite {
         inverses: [$(($ik:ident, $io:ident)),* $(,)?],
         hodges: [$(($ha:ident, $hb:ident, $hj:ident)),* $(,)?],
         hodge_inverses: [$(($hk:ident)),* $(,)?],
-        complements: [$(($ca2:ident, $cb2:ident, $cp2:ident, $csign:literal)),* $(,)?] $(,)?
+        complements: [$(($ca2:ident, $cb2:ident, $cp2:ident, $csign:literal)),* $(,)?],
+        antinorms: [$(($ank:ident, $anext:ident, $anint:ident)),* $(,)?] $(,)?
     ) => {
         /// S: the Hodge dual against the regressive product. On blades of one grade the join
         /// with a Hodge dual is the metric, `a & b.hodge() == a.metric(b)` (`⟨a ~b⟩₀`, numga's
@@ -655,6 +676,28 @@ macro_rules! law_suite {
                 // `I` as the intrinsic volume form, as `hodge` takes it (ADR-051).
                 let i = oriented::$cp2::<(), T, gax::Intrinsic>::from_coeffs([<T as gax::Coef>::from_i64($csign)]);
                 law((a ^ b).cast::<$cp2>() == (a & b).cast::<$scalar>() * i, name);
+            })();)*
+        }
+
+        /// V: the antinorm (numga's): the squared norm of an extrinsic value itself, and of an
+        /// intrinsic value's dual, the Hodge dual in a non-degenerate algebra (exact in a null
+        /// basis, where the complement is another map) and the complement in a degenerate one
+        /// (where the Hodge dual vanishes on the null blades).
+        #[test]
+        #[allow(clippy::redundant_closure_call)] // each block is a closure call, to bound the stack frame
+        fn antinorms() {
+            $((|| {
+                reset();
+                let x: oriented::$ank<(), T, gax::Extrinsic> = fresh();
+                law(
+                    x.antinorm_squared() == law_suite::squared_norm_through!($anext, x),
+                    concat!("antinorm of an extrinsic ", stringify!($ank)),
+                );
+                let y: oriented::$ank<(), T, gax::Intrinsic> = fresh();
+                law(
+                    y.antinorm_squared() == law_suite::squared_norm_through!($anint, y),
+                    concat!("antinorm of an intrinsic ", stringify!($ank)),
+                );
             })();)*
         }
 

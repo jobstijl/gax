@@ -579,7 +579,7 @@ Values have closed-form methods where their type allows them:
 
 * `inverse`;
 * `normalized`;
-* `norm`;
+* `norm`, and `antinorm`, which measures an intrinsic value through its dual (§17);
 * `exp` for bivectors, returning `Unit` versors;
 * `log` on `Unit` versors;
 * `sqrt`: on versors the principal root `normalize(1 + R)`, returning a `Unit`; on a scalar
@@ -1520,12 +1520,44 @@ themselves (`crates/gax-bench/tests/interop.rs`).
   `dual_inverse` is `hodge_inverse()`, `~(x I⁻¹)` (in STA `-x.hodge()` on the even grades and
   `x.hodge()` on the odd ones); in a degenerate algebra it does not exist, as the Hodge dual
   drops the null blades.
-* **numga's `dot` is `metric`.** numga's `a.dot(b)` is `⟨a ~b⟩₀`, the metric on every grade
-  (positive on every blade of a Euclidean signature, zero between grades, `x.metric(x) ==
-  x.norm_squared()`): gax's `a.metric(b)`. gax's `a.dot(b)` is `a | b`, numga's `inner`, the
-  grade `|r − s|` part of the product, negative on Euclidean bivectors (`e12 | e12 = −1`). On
-  blades of one grade the metric is also `a & b.hodge()`, and on complementary grades
-  `a ^ b == (a & b) I` (laws.md, law S).
+* **numga's `dot` is `metric`, and its `antinorm` is `antinorm`.** numga's `a.dot(b)` of
+  extrinsic operands is `⟨a ~b⟩₀`, the metric on every grade (positive on every blade of a
+  Euclidean signature, zero between grades, `x.metric(x) == x.norm_squared()`): gax's
+  `a.metric(b)`. gax's `a.dot(b)` is `a | b`, numga's `inner`, the grade `|r − s|` part of the
+  product, negative on Euclidean bivectors (`e12 | e12 = −1`). On blades of one grade the metric
+  is also `a & b.hodge()`, and on complementary grades `a ^ b == (a & b) I` (laws.md, law S).
+
+  Of intrinsic operands numga's `dot` is the metric of their duals. In a non-degenerate algebra
+  that is `(I ~I)` times `a.metric(b)`: the same number in a Euclidean algebra, the negative in
+  STA. In PGA, where the Hodge dual drops the null blades, the dual is the complement, and
+  the `dot` of two points is their `ideal_dot`. gax keeps the one `metric`, of the coefficients
+  as they stand in either orientation, and has the other reading where numga's examples use it,
+  for a size: `x.antinorm_squared()` is numga's `x.dot(x)`, the squared norm of `x` itself when
+  it is extrinsic and of its dual when it is intrinsic, and `x.antinorm()` is numga's
+  `antinorm`, with the root of the absolute value where numga's is NaN (a negative square). On
+  PGA's points and directions it is `ideal_norm()` (§13), and it is defined on every kind
+  (laws.md, law V):
+
+  ```rust
+  use gax::pga3d::{Plane, Point};
+
+  // A point of weight 2 at (2, 3, 6): the norm is its weight, the antinorm its bulk.
+  let p = Point::<(), f64>::new(4.0, 6.0, 12.0, 2.0);
+  assert_eq!((p.norm(), p.antinorm(), p.ideal_norm()), (2.0, 14.0, 14.0));
+  // A direction has no weight; its antinorm is its length.
+  let d = Point::<(), f64>::direction(2.0, 3.0, 6.0);
+  assert_eq!((d.norm(), d.antinorm()), (0.0, 7.0));
+  // A plane is extrinsic, measured as it stands: its antinorm is its norm.
+  let plane = Plane::<(), f64>::new(3.0, 0.0, 4.0, 9.0);
+  assert_eq!((plane.norm(), plane.antinorm()), (5.0, 5.0));
+  // The line through (0, 2, 0) along 3 x, a join: the norm is the length of its direction,
+  // the antinorm the size of its moment about the origin.
+  let line = Point::<(), f64>::xyz(0.0, 2.0, 0.0) & Point::xyz(3.0, 2.0, 0.0);
+  assert_eq!((line.norm(), line.antinorm()), (3.0, 6.0));
+  // The same line as a meet of planes is extrinsic, and its antinorm is its norm.
+  let meet = Plane::<(), f64>::new(0.0, 1.0, 0.0, -2.0) ^ Plane::new(0.0, 0.0, 3.0, 0.0);
+  assert_eq!((meet.norm(), meet.antinorm()), (3.0, 3.0));
+  ```
 * **Coming from numga.** Since numga 93c2ae3 (October 2026), its PGA3D has gax's basis: `w`
   first, the blades `wx wy wz wzy wxz wyx xyz wxyz` (gax's `e01 e02 e03 e032 e013 e021 e123
   e0123`). Joins, meets and `dual` agree in sign: the origin joined with a point on `+x` is

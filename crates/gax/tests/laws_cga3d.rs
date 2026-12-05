@@ -799,4 +799,10 @@ law_suite::law_suite! {
         (Quadvector, Vector, Pseudoscalar, 1),
         (Pseudoscalar, Scalar, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, hodge),
+        (Vector, norm, hodge),
+        (Quadvector, norm, hodge),
+        (Pseudoscalar, norm, hodge),
+    ],
 }

@@ -1713,4 +1713,16 @@ law_suite::law_suite! {
         (Tilt, Vector, Pseudoscalar, 1),
         (Tilt, Horizontal, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, hodge),
+        (Vector, norm, hodge),
+        (Bivector, norm, hodge),
+        (Pseudoscalar, norm, hodge),
+        (Paravector, norm, hodge),
+        (Rotor, norm, hodge),
+        (Odd, norm, hodge),
+        (Multivector, norm, hodge),
+        (Horizontal, norm, hodge),
+        (Tilt, norm, hodge),
+    ],
 }

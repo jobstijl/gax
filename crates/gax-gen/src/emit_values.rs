@@ -228,6 +228,10 @@ pub struct ValueMethods {
     pub kind: String,
     /// `norm_squared` and `norm`.
     pub norm: bool,
+    /// `antinorm_squared` and `antinorm`, and what the first is of an intrinsic value (of an
+    /// extrinsic one it is `norm_squared`, or zero without one). `None` for a kind over the
+    /// budget, which has no value methods.
+    pub antinorm: Option<DualNorm>,
     /// `inverse`, with its output kind.
     pub inverse: Option<String>,
     /// Whether `inverse` is the general one (Shirokov's, ADR-037) rather than a closed form.
@@ -244,6 +248,114 @@ pub struct ValueMethods {
     pub sqrt_scalar: bool,
     /// The methods that have a WGSL form, in language-neutral form (see [`crate::kernel`]).
     pub kernels: Vec<Kernel>,
+}
+
+/// The squared norm of an intrinsic value's dual, which its `antinorm_squared` is: of which
+/// dual, or zero where that norm vanishes on the kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DualNorm {
+    /// Identically zero.
+    Zero,
+    /// Of the Hodge dual `~x I`, in a non-degenerate algebra: `(I ~I)` times `norm_squared`.
+    Hodge,
+    /// Of the complement `dual()`, in a degenerate algebra, where the Hodge dual vanishes on
+    /// the null blades.
+    Complement,
+}
+
+/// The scalar part of `d ~d` for the dual `d` of `x` that numga's `dot` of intrinsic operands
+/// takes: the Hodge dual `~x I` in a non-degenerate algebra, the complement in a degenerate
+/// one. `rev` is `~x`.
+fn dual_norm_squared(alg: &Algebra, x: &SymMv, rev: &SymMv) -> (Poly, DualNorm) {
+    let pseudoscalar = blade_mv(alg.pseudoscalar(), Poly::constant(Rational::ONE));
+    let squared = symbolic::binop(alg, BinOp::Gp, &pseudoscalar, &pseudoscalar);
+    let (dual, which) = if coef(&squared, 0).is_zero() {
+        (symbolic::unop(alg, UnOp::Dual, x), DualNorm::Complement)
+    } else {
+        (
+            symbolic::binop(alg, BinOp::Gp, rev, &pseudoscalar),
+            DualNorm::Hodge,
+        )
+    };
+    let reversed = symbolic::unop(alg, UnOp::Reverse, &dual);
+    let norm = coef(&symbolic::binop(alg, BinOp::Gp, &dual, &reversed), 0);
+    let which = if norm.is_zero() {
+        DualNorm::Zero
+    } else {
+        which
+    };
+    (norm, which)
+}
+
+/// `antinorm_squared` and `antinorm` (numga's `antinorm`, ADR-009): the squared norm of the
+/// value itself where it is extrinsic, of its dual where it is intrinsic. One expression where
+/// the two agree (a Euclidean algebra), a choice by the orientation's constant otherwise; the
+/// dual's norm is `±norm_squared` in a non-degenerate algebra and a straight-line sum of its
+/// own in a degenerate one.
+fn emit_antinorm(
+    n0: &Poly,
+    dual_norm: &Poly,
+    which: DualNorm,
+    has_norm: bool,
+    body_coef: &mut String,
+    body: &mut String,
+) {
+    let extrinsic = if has_norm {
+        "self.norm_squared()"
+    } else {
+        "T::zero()"
+    };
+    let intrinsic = if dual_norm.is_zero() {
+        "T::zero()".to_string()
+    } else if has_norm && dual_norm == n0 {
+        "self.norm_squared()".to_string()
+    } else if has_norm && *dual_norm == -n0 {
+        "-self.norm_squared()".to_string()
+    } else {
+        let prog = cse::compile_plain(std::slice::from_ref(dual_norm));
+        let (lets, outs) = prog.lets_and_outputs(&x_var, "t");
+        // The lines come indented for a method's body; here they stand one block deeper.
+        let lets = lets.replace('\n', "\n    ");
+        format!("let x = self.c;\n    {lets}        {}", outs[0])
+    };
+    let of_itself = if has_norm {
+        "Of an extrinsic value it is `norm_squared`."
+    } else {
+        "Of an extrinsic value it is zero: `x ~x` has no scalar part on this kind."
+    };
+    let of_dual = match which {
+        DualNorm::Zero => "Of an intrinsic value it is zero: the dual has no norm on this kind.",
+        DualNorm::Hodge if has_norm && dual_norm == n0 => {
+            "Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here\n    /// is `norm_squared` again (`I ~I = 1`)."
+        }
+        DualNorm::Hodge if has_norm && *dual_norm == -n0 => {
+            "Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`, which here\n    /// is `-norm_squared` (`I ~I = −1`)."
+        }
+        DualNorm::Hodge => {
+            "Of an intrinsic value it is the squared norm of the Hodge dual `hodge()`."
+        }
+        DualNorm::Complement => {
+            "Of an intrinsic value it is the squared norm of the complement `dual()`, the Hodge dual\n    /// being zero on the null blades of this algebra: it reads the coefficients on the blades\n    /// that hold the null basis vector (in PGA a point's bulk, a direction's length, a joined\n    /// line's moment)."
+        }
+    };
+    let value = if extrinsic == intrinsic {
+        format!("        {extrinsic}\n")
+    } else {
+        format!(
+            "        if <O as gx::Orientation>::SIGN > 0 {{\n            {extrinsic}\n        }} else {{\n            {intrinsic}\n        }}\n"
+        )
+    };
+    // A polynomial, so it asks `Coef` only, as `norm_squared` does.
+    if !body_coef.is_empty() {
+        body_coef.push('\n');
+    }
+    let _ = write!(
+        body_coef,
+        "    /// The squared antinorm, numga's `x.dot(x)`: the squared norm of the value itself where\n    /// it is extrinsic, and of its dual where it is intrinsic.\n    /// {of_itself}\n    /// {of_dual}\n    /// Signed, as the squared norm is.\n    #[inline(always)]\n    pub fn antinorm_squared(self) -> T {{\n{value}    }}\n"
+    );
+    body.push_str(
+        "    /// The antinorm, `sqrt(|antinorm_squared|)`: the size of an intrinsic value through its\n    /// dual, where the norm is its size through the metric as it stands. numga's `antinorm`,\n    /// which is NaN where the square is negative; here the absolute value is taken, as the\n    /// norm takes it.\n    #[inline(always)]\n    pub fn antinorm(self) -> T {\n        self.antinorm_squared().abs().sqrt()\n    }\n\n",
+    );
 }
 
 /// Input variable `v` of a value method: coefficient `v` of `let x = self.c;`.
@@ -467,6 +579,10 @@ pub fn value_methods(spec: &AlgebraSpec, k: &KindSpec) -> (String, ValueMethods)
             "    /// The norm, `sqrt(|norm_squared|)`.\n    #[inline(always)]\n    pub fn norm(self) -> T {\n        self.norm_squared().abs().sqrt()\n    }\n\n",
         );
     }
+
+    let (dual_norm, which) = dual_norm_squared(alg, &x, &rev);
+    meta.antinorm = Some(which);
+    emit_antinorm(&n0, &dual_norm, which, meta.norm, &mut body_coef, &mut body);
 
     if let Some(study) = study_structure(alg, &norm)
         && meta.norm

@@ -2953,4 +2953,17 @@ law_suite::law_suite! {
         (OriginLine, Point, Pseudoscalar, 1),
         (OriginLine, Direction, Pseudoscalar, 1),
     ],
+    antinorms: [
+        (Scalar, norm, zero),
+        (Line, norm, dual),
+        (Point, norm, dual),
+        (Direction, zero, dual),
+        (Pseudoscalar, zero, dual),
+        (Rotor, norm, zero),
+        (Translator, norm, dual),
+        (Motor, norm, dual),
+        (Flector, norm, dual),
+        (Multivector, norm, dual),
+        (OriginLine, norm, zero),
+    ],
 }

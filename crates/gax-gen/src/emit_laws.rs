@@ -565,6 +565,7 @@ pub fn laws(spec: &AlgebraSpec, stats: &Stats) -> Laws {
     list(&mut s, "hodges", hodges);
     list(&mut s, "hodge_inverses", hodge_inverses);
     list(&mut s, "complements", complements);
+    list(&mut s, "antinorms", antinorm_laws(&cx));
     Laws {
         invocation: s,
         equivariance,
@@ -684,6 +685,54 @@ fn conjugation(
             find_factor(&lhs, &rhs, n, basis),
         )
     })
+}
+
+/// Law V, the antinorm: `(K, extrinsic, intrinsic)` for every law kind, naming the squared norm
+/// its `antinorm_squared` is of an extrinsic value (`norm`, its own, or `zero` where the kind has
+/// none) and of an intrinsic one (`hodge` or `dual`, that dual's, or `zero`). A kind whose dual
+/// no law kind holds is left out.
+fn antinorm_laws(cx: &Cx) -> Vec<String> {
+    use crate::emit_values::DualNorm;
+    // The dual has to be a law kind with a squared norm of its own to state the law by.
+    let measured = |name: &str| {
+        cx.is_law(name)
+            && cx
+                .spec
+                .kinds
+                .iter()
+                .zip(&cx.stats.values)
+                .any(|(k, m)| k.name == name && m.norm)
+    };
+    let mut laws = Vec::new();
+    for (k, meta) in cx.spec.kinds.iter().zip(&cx.stats.values) {
+        if !cx.is_law(&k.name) {
+            continue;
+        }
+        let extrinsic = if meta.norm { "norm" } else { "zero" };
+        let Some(dual) = meta.antinorm else {
+            continue;
+        };
+        let intrinsic = match dual {
+            DualNorm::Zero => "zero",
+            DualNorm::Hodge => match crate::emit::hodge_map(cx.spec, k, false) {
+                Some((h, _)) if measured(&h) => "hodge",
+                _ => continue,
+            },
+            DualNorm::Complement => {
+                let dual = cx
+                    .stats
+                    .unary
+                    .iter()
+                    .find(|(op, a, _)| *op == UnOp::Dual && *a == k.name);
+                match dual {
+                    Some((_, _, d)) if measured(d) => "dual",
+                    _ => continue,
+                }
+            }
+        };
+        laws.push(format!("({}, {extrinsic}, {intrinsic})", k.name));
+    }
+    laws
 }
 
 /// Law S, the Hodge dual: `(A, B, J)` for single-grade law kinds of one grade with
