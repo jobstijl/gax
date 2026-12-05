@@ -229,6 +229,32 @@ fn skew_adjoint_dirac_kahler_wave_operators_and_boundary_mode_conversion() {
     );
 }
 
+/// The operators' signs are numga's at `6e6dbaa4`, where the adjugate reads every pairing with
+/// its extrinsic factor first (ADR-075): the two Laplacians are positive forms, and the
+/// divergence is minus the gradient's adjugate through the medium. The numbers are numga's on
+/// its disk of 2 divisions, for an affine even field `φ + ψ e12` and a constant face field `F`
+/// (so that they do not depend on how the disk is cut into triangles): with the disk's area 3,
+/// `3 |∇φ + rot ψ|²`, `3 |∇ψ|²` and `−3 (∇φ + rot ψ)·F`.
+#[test]
+fn the_laplacians_are_positive_and_the_divergence_is_minus_the_adjugate() {
+    let (mesh, vertices) = disk(1.0, 2);
+    let ops = Operators::new(&mesh, &vertices);
+    let stream = on_vertices(&vertices, |x, y| Scalar::new(0.5 * x + 0.9 * y));
+    let even = on_vertices(&vertices, |x, y| {
+        Even::new(0.3 + 0.7 * x - 0.2 * y, 0.5 * x + 0.9 * y)
+    });
+    let even_energy = even.zip_with(&ops.even_laplacian.of(&even), |e, a| (e & a).grade::<0>());
+    assert!((even_energy.sum().s() - 0.39).abs() < 1e-12);
+    let stream_energy = stream.zip_with(&ops.stream_laplacian.of(&stream), |s, a| s & a);
+    assert!((stream_energy.sum().s() - 3.18).abs() < 1e-12);
+    let face = Field::from_fn(mesh.len(2), |_| Plane::new(1.1, -0.4));
+    let pairing = even.zip_with(&ops.even_divergence.of(&face), |e, d| {
+        e.reverse().scalar_product(d)
+    });
+    let pairing = ops.vertex_areas.zip_with(&pairing, |a, p| a * p).sum();
+    assert!((pairing.s() - 1.02).abs() < 1e-12);
+}
+
 /// numga's scenario checks on its own sizes.
 #[test]
 fn the_scenes_pass_numgas_checks() {
