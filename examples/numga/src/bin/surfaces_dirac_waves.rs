@@ -165,6 +165,13 @@ mod scenes {
         spread(sphere, planar(&bump(sphere, north), xy), INTERVAL, STEPS)
     }
 
+    /// The field the standing waves are drawn by: a bump on the equator, at `x`, in all three
+    /// planes.
+    pub fn probe(sphere: &Mesh) -> Field<Quaternion> {
+        let all_planes = Quaternion::new(0.0, 1.0, 1.0, 1.0);
+        planar(&bump(sphere, Vector3::new(1.0, 0.0, 0.0)), all_planes)
+    }
+
     /// The number of waves of frequency below each level: the constant fields, then eight
     /// times each frequency.
     pub fn sizes() -> Vec<usize> {
@@ -181,8 +188,7 @@ mod scenes {
         let sizes = sizes();
         let (squared, waves) = standing(sphere, sizes[LEVELS], BLOCK);
         let areas = sphere.vertex_areas();
-        let all_planes = Quaternion::new(0.0, 1.0, 1.0, 1.0);
-        let probe = planar(&bump(sphere, Vector3::new(1.0, 0.0, 0.0)), all_planes);
+        let probe = probe(sphere);
         // The probe's part along a wave: its area-weighted pairing with the wave.
         let along = |wave: &Field<Quaternion>| {
             let paired = wave.zip_with(&probe, |w, p| w.reverse().scalar_product(p));
@@ -408,9 +414,15 @@ mod tests {
         (at_vertices.sum() + at_faces.sum()).s()
     }
 
-    /// numga's `pulse` checks.
+    /// numga's `pulse` checks; and its test since `6e6dbaa4`: the vertices' areas add up to the
+    /// faces' (1e-12), on the bare icosahedron as numga's test and on the scene's sphere.
     #[test]
     fn the_pulse_keeps_its_energy_and_gathers_at_the_south_pole() {
+        for levels in [0, SUBDIVISIONS] {
+            let sphere = icosphere(levels);
+            let (faces, vertices) = (sphere.triangle_areas().sum(), sphere.vertex_areas().sum());
+            assert!((faces - vertices).s().abs() < 1e-12, "{levels}");
+        }
         let sphere = icosphere(SUBDIVISIONS);
         let states = pulse(&sphere);
         let operator = dirac(&sphere);
@@ -444,12 +456,33 @@ mod tests {
     }
 
     /// numga's `modes` checks: the frequencies are the whole numbers, each held eight times its
-    /// own, after the constant fields, up to the mesh's resolution.
+    /// own, after the constant fields, up to the mesh's resolution. And numga's check since
+    /// `6e6dbaa4` (1e-12, relative): through the face areas the operator's reverse is its
+    /// adjoint, `⟨A f, D p⟩ = ⟨~D A f, p⟩`, for the first standing wave's face field and the
+    /// probe.
     #[test]
     fn the_standing_waves_have_whole_frequencies() {
         let sphere = icosphere(SUBDIVISIONS);
         let (squared, chosen) = modes(&sphere);
         assert_eq!(chosen.len(), LEVELS);
+        let Dirac {
+            operator,
+            face_areas,
+            ..
+        } = dirac(&sphere);
+        let (face_field, probe) = (&operator * &chosen[0], probe(&sphere));
+        let forward = (&face_areas
+            * &face_field.zip_with(&(&operator * &probe), |f, g| f.reverse().scalar_product(g)))
+            .sum();
+        let back = &(&operator.reverse() * &face_areas) * &face_field;
+        let reverse = back
+            .zip_with(&probe, |q, p| q.reverse().scalar_product(p))
+            .sum();
+        assert!(
+            forward.s().abs() > 1e-3,
+            "the two fields do pair: {forward:?}"
+        );
+        assert!((forward - reverse).s().abs() < 1e-12 * forward.s().abs());
         assert!(
             squared[..CONSTANT].iter().all(|s| s.abs() < 1e-9),
             "{squared:?}"
