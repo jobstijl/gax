@@ -56,7 +56,7 @@ mod quadrics {
     }
 
     /// The ellipsoid with semi-axes 3, 2 and 1 along x, y and z, centred at the origin.
-    pub fn body() -> DualQuadric {
+    pub fn rest_ellipsoid() -> DualQuadric {
         ellipsoid(
             &[
                 Point::direction(3.0, 0.0, 0.0),
@@ -69,7 +69,7 @@ mod quadrics {
 
     /// numga's motor `exp(0.5 xw + yw + 1.5 zw) exp(-π/12 xy)`: the translation by `(1, 2, 3)`
     /// after a turn of `π/6` about z.
-    pub fn motor() -> M {
+    pub fn transport_motor() -> M {
         Motor::translation(Point::direction(1.0, 2.0, 3.0))
             * Motor::rotation_about(
                 Point::direction(0.0, 0.0, 1.0),
@@ -94,7 +94,7 @@ mod quadrics {
     /// The body moved by `m`: the world map, the world tangent and contact from it, and the
     /// moved body contact.
     pub fn transport(m: M, normal: Plane) -> (DualQuadric, Plane, Point, Point) {
-        let local = body();
+        let local = rest_ellipsoid();
         let tangent = support_plane(local, normal);
         let contact = local.of(tangent);
         // Pull the input plane into the body frame; push the output point into the world.
@@ -200,15 +200,23 @@ fn draw(c: &mut Canvas, t: f32) {
         0.4,
         Lens::Perspective(0.6),
     );
-    let (tangent, contact, _) = reciprocity(body(), normal);
-    panel(&mut left, cam, body(), tangent, contact, None, None);
+    let (tangent, contact, _) = reciprocity(rest_ellipsoid(), normal);
+    panel(
+        &mut left,
+        cam,
+        rest_ellipsoid(),
+        tangent,
+        contact,
+        None,
+        None,
+    );
     c.blit(&left, screen.lo);
 
     // The world frame, on the right: the screw from the identity to numga's motor and back.
     let s = haversine(phase);
     let m = Motor::interpolate(
         Motor::translation(Point::direction(0.0, 0.0, 0.0)),
-        motor(),
+        transport_motor(),
         s,
     );
     let (world, world_tangent, world_contact, moved) = transport(m, normal);
@@ -228,7 +236,7 @@ fn draw(c: &mut Canvas, t: f32) {
         world,
         world_tangent,
         world_contact,
-        Some(body()),
+        Some(rest_ellipsoid()),
         Some(moved),
     );
     c.blit(&right, Point2::xy(half, 0.0));
@@ -287,17 +295,21 @@ mod tests {
     /// The motor is numga's product of exponentials (`xw = e1 e0 = -e01`; numga's `xy` is
     /// gax's `e12`).
     #[test]
-    fn the_motor_is_numga_s() {
+    fn the_transport_motor_is_numga_s() {
         let numga = Line::from_coeffs([0.0, 0.0, 0.0, -0.5, -1.0, -1.5]).exp()
             * Line::from_coeffs([0.0, 0.0, -core::f64::consts::PI / 12.0, 0.0, 0.0, 0.0]).exp();
-        assert!(motor().into_inner().approx_eq(&numga.into_inner(), 1e-12));
+        assert!(
+            transport_motor()
+                .into_inner()
+                .approx_eq(&numga.into_inner(), 1e-12)
+        );
     }
 
     /// Every support plane contains its own contact point and keeps the requested
     /// orientation: its Euclidean part is the unit normal.
     #[test]
     fn support_planes_are_tangent_and_face_their_normal() {
-        let dual = body();
+        let dual = rest_ellipsoid();
         let normals = [
             Plane::new(1.0, 0.0, 0.0, 0.0),
             Plane::new(0.0, 1.0, 0.0, 0.0),
@@ -309,6 +321,9 @@ mod tests {
             assert!((tangent & dual.of(tangent)).s().abs() < 1e-12);
             let unit = n.normalized();
             assert!(((tangent | unit).s() - (unit | unit).s()).abs() < 1e-12);
+            // The inverse map recovers the support plane from its contact, scale and all
+            // (numga `6e6dbaa4`'s addition).
+            assert!(dual.solve(dual.of(tangent)).max_abs_diff(&tangent) < 1e-12);
         }
     }
 
@@ -316,12 +331,16 @@ mod tests {
     /// from the contact point, and it is the tangent plane again (their meet vanishes).
     #[test]
     fn polar_reciprocity() {
-        let (tangent, contact, recovered) = reciprocity(body(), Plane::new(1.0, 2.0, 3.0, 0.0));
+        let (tangent, contact, recovered) =
+            reciprocity(rest_ellipsoid(), Plane::new(1.0, 2.0, 3.0, 0.0));
         assert!((tangent & contact).s().abs() < 1e-12);
         assert!((recovered & contact).s().abs() < 1e-12);
         assert!((recovered ^ tangent).c.iter().all(|x| x.abs() < 1e-12));
+        // Not only the same plane: the same tangent, coefficient by coefficient (numga
+        // `6e6dbaa4`).
+        assert!(recovered.max_abs_diff(&tangent) < 1e-12);
         for k in 0..12 {
-            let (_, contact, recovered) = reciprocity(body(), normal(0.5 * k as f64));
+            let (_, contact, recovered) = reciprocity(rest_ellipsoid(), normal(0.5 * k as f64));
             assert!((recovered & contact).s().abs() < 1e-12);
         }
     }
@@ -331,16 +350,21 @@ mod tests {
     /// along the whole screw.
     #[test]
     fn motor_transport() {
-        let (_, world_tangent, world_contact, moved) =
-            transport(motor(), Plane::new(1.0, 2.0, 3.0, 0.0));
+        let (world, world_tangent, world_contact, moved) =
+            transport(transport_motor(), Plane::new(1.0, 2.0, 3.0, 0.0));
         assert!((world_contact & world_tangent).s().abs() < 1e-12);
+        // numga `6e6dbaa4`: the two contacts are equal with their weights, and the moved
+        // body's centre, the pole of the plane at infinity, sits at the displacement.
+        assert!(world_contact.max_abs_diff(&moved) < 1e-11);
+        let centre = world.of(Plane::infinity()).unitized();
+        assert!(centre.max_abs_diff(&Point::xyz(1.0, 2.0, 3.0)) < 1e-12);
         let joined = world_contact & moved;
         assert!(joined.c.iter().all(|x| x.abs() < 1e-11), "{joined:?}");
         assert!((joined | joined).s().abs() < 1e-20);
         for k in 0..=8 {
             let m = Motor::interpolate(
                 Motor::translation(Point::direction(0.0, 0.0, 0.0)),
-                motor(),
+                transport_motor(),
                 k as f64 / 8.0,
             );
             let (_, _, world_contact, moved) = transport(m, normal(0.7 * k as f64));
