@@ -138,6 +138,29 @@ fn parts<const N: usize>(topology: &Topology<N>, b0: usize) {
     assert_eq!(pieces.len(), all.len());
     if N >= 2 {
         assert!(count as i64 >= b0 as i64 - idle(topology));
+        // Each side of a facet between two top simplices: the simplex holds the facet and
+        // the vertex across, and induces `+1` on it (the first) or `−1` (the second). In an
+        // oriented complex every facet off the boundary has its two sides (but a vertex in no
+        // edge of a path, which is off the boundary too).
+        let sides = topology.sides();
+        for side in &sides {
+            for (i, sign) in [(0, 1), (1, -1)] {
+                let s = side.simplices[i];
+                let at = topology
+                    .faces(N - 1, s)
+                    .iter()
+                    .position(|&f| f == (side.facet, sign));
+                let at = at.expect("the facet, with this sign, of the simplex beside it");
+                assert_eq!(topology.simplex(N - 1, s)[at], side.across[i]);
+            }
+        }
+        assert!(sides.windows(2).all(|w| w[0].facet < w[1].facet));
+        if topology.is_oriented() {
+            let facets: Vec<usize> = sides.iter().map(|s| s.facet).collect();
+            let (mut inside, used) = (topology.interior(N - 2), topology.coface_counts(N - 2));
+            inside.retain(|&f| used[f] > 0);
+            assert_eq!(facets, inside);
+        }
     }
     // The corners on and off each sub-simplex of a top simplex are its corners.
     for m in 0..N - 1 {

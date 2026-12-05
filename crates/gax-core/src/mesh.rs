@@ -1514,6 +1514,60 @@ impl<const N: usize> Topology<N> {
     pub fn components(&self) -> Vec<usize> {
         self.windings().1
     }
+
+    /// The facets between two top simplices that run them opposite ways, in increasing order,
+    /// each with the two simplices and the vertex of each off the facet (numga's
+    /// `facet_opposites`; on a surface, the two triangles at each interior edge and the corners
+    /// that face it, a hinge). In an oriented complex these are all the facets off the
+    /// boundary. A facet of three top simplices or more, or of two that run it the same way,
+    /// is left out.
+    ///
+    /// ```
+    /// use gax::mesh::{Sides, Topology};
+    /// let square = Topology::new(4, &[[0, 1, 2], [0, 2, 3]]).unwrap();
+    /// // The diagonal (0 2), edge 1: the second triangle runs along it, the first against.
+    /// assert_eq!(square.sides(), [Sides { facet: 1, simplices: [1, 0], across: [3, 1] }]);
+    /// ```
+    #[must_use]
+    pub fn sides(&self) -> Vec<Sides> {
+        if N < 2 {
+            return Vec::new();
+        }
+        let top = N - 1;
+        let counts = self.coface_counts(top - 1);
+        let mut beside: Vec<[Option<(usize, usize)>; 2]> = std::vec![[None, None]; counts.len()];
+        for s in 0..self.len(top) {
+            let simplex = self.simplex(top, s);
+            for (k, &(facet, sign)) in self.faces(top, s).iter().enumerate() {
+                beside[facet][usize::from(sign < 0)] = Some((s, simplex[k]));
+            }
+        }
+        let pairs = beside.into_iter().enumerate();
+        pairs
+            .filter(|&(facet, _)| counts[facet] == 2)
+            .filter_map(|(facet, [along, against])| {
+                let ((first, a), (second, b)) = (along?, against?);
+                Some(Sides {
+                    facet,
+                    simplices: [first, second],
+                    across: [a, b],
+                })
+            })
+            .collect()
+    }
+}
+
+/// A facet between two top simplices that run it opposite ways, with what is on its two sides
+/// ([`Topology::sides`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sides {
+    /// The facet, an `(N−2)`-simplex.
+    pub facet: usize,
+    /// The top simplex that induces `+1` on the facet (it runs the facet as the facet's
+    /// increasing vertices run), then the one that induces `−1`.
+    pub simplices: [usize; 2],
+    /// The vertex of each of the two off the facet.
+    pub across: [usize; 2],
 }
 
 /// The operators of numga's `Simplicial` between complexes of `$n`-vertex simplices and of

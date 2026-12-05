@@ -471,6 +471,13 @@ impl Numga {
             self.indices(case, "components")[..],
             "{case}: pieces"
         );
+        if self.get(case, "interior").is_some() {
+            let sides = t.sides();
+            let facets: Vec<usize> = sides.iter().map(|s| s.facet).collect();
+            assert_eq!(facets, self.indices(case, "interior"), "{case}: sides");
+            let across: Vec<usize> = sides.iter().flat_map(|s| s.across).collect();
+            assert_eq!(across, self.indices(case, "opposites"), "{case}: across");
+        }
         let mut used = vec![false; t.len(0)];
         for &v in t.simplices(N - 1).flatten() {
             used[v] = true;

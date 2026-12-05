@@ -307,6 +307,9 @@ entry:
   `mesh::complements(n, m)`), beside `incidence(n, m)` for the simplices on it: `off(2, 0)` reads
   the two ends of the edge facing each corner of a triangle.
 * `components()`: the connected piece of each top simplex, across shared facets.
+* `sides()`: each facet between two top simplices that run it opposite ways, with the two
+  simplices and the vertex of each across the facet (numga's `facet_opposites`): the hinges of a
+  surface, the pairs of cells a flux crosses between.
 
 `Mesh::from_topology(topology, vertices)` gives a topology its positions.
 

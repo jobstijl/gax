@@ -6,7 +6,10 @@ Each line is `<case> <key> <integers…>`. Per case: `vertices` (the count), `el
 `k`-simplices, `k + 1` vertices each, row after row), `facets<k>` and `signs<k>` (numga's
 `boundary_indices[k - 1]` and `orientation[k - 1]`: the facets of each `k`-simplex and their
 signs), `components` (numga's `n_components`), `euler` (its Euler characteristic, which leaves
-out the vertices in no simplex) and `oriented` (0 or 1). The local tables are the cases
+out the vertices in no simplex), `oriented` (0 or 1) and, for an oriented pseudomanifold,
+`interior` (the facets of two top simplices) with `opposites` (numga's `facet_opposites`: per
+such facet the corner off it in the simplex that induces `+1` on it, then in the other). The
+local tables are the cases
 `complements_<n>_<m>` (key `table`: the corners off each `m`-simplex of an `n`-simplex, sub-simplex
 after sub-simplex), and `off<n>_<m>` on a case reads `elements[n][:, complements]` simplex after
 simplex, sub-simplex after sub-simplex.
@@ -35,6 +38,13 @@ def export(case, topology, offs=()):
     line(case, "components", [topology.n_components if topology.n_elements[-1] else 0])
     line(case, "euler", [topology.euler_characteristic if topology.n_elements[-1] else 0])
     line(case, "oriented", [topology.is_oriented])
+    # The facets between two top simplices that run them opposite ways, and the corner of each
+    # off the facet (numga leaves the others unset). In a path a vertex in no edge is "interior".
+    counts = np.bincount(topology.boundary_indices[-1].ravel(), minlength=topology.n_elements[-2])
+    idle = topology.n_dim == 1 and counts.min(initial=1) == 0
+    if topology.is_oriented and counts.max(initial=0) <= 2 and not idle:
+        line(case, "interior", topology.interior[-2])
+        line(case, "opposites", topology.facet_opposites)
     for n, m in offs:
         # [N[n], width, n - m]: simplex, sub-simplex, corner off it.
         line(case, f"off{n}_{m}", topology.elements[n][:, local_complements(n, m).T])
