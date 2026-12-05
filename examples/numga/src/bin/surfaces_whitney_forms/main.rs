@@ -1,6 +1,6 @@
 //! numga's `surfaces/whitney_forms`: Whitney forms, which interpolate values on the vertices,
 //! edges and faces of a mesh into fields across it, on triangles of the plane (VGA2D) and on a
-//! tetrahedron of space (VGA3D).
+//! tetrahedron of projective space (PGA3D).
 //!
 //! A triangle's patch, the join of two of its sides, holds everything: each side over twice the
 //! patch is the gradient of the hat of the corner it faces, which falls from one at that corner
@@ -17,14 +17,19 @@
 //! it is the conductance of the vertices; through the Whitney forms at the three side
 //! midpoints, which integrate quadratics over a triangle exactly, it is the conductance of the
 //! edges, positive definite even where circumcentric DEC's diagonal weight goes negative on an
-//! obtuse pair. One dimension up, a tetrahedron's volume, the join of three edges, does the same
-//! for its corner gradients, edge forms and face forms, and pairing each edge's form with each
-//! edge's curl through the volume links only opposite edges, by a sixth.
+//! obtuse pair. One dimension up, in projective space (numga since `6e6dbaa4`; in VGA3D with
+//! hats and gradients before), the joins do it all: a tetrahedron's form of a vertex, an edge or
+//! a face is the join of the corners off it, over that join's join with the simplex, so the
+//! plane of the face across, the line of the edge across, the corner across; a point reads a
+//! form by the join, an edge's form is the meet of its ends' planes, and pairing each edge's
+//! form with each edge's curl through the volume links only opposite edges, by a sixth.
 //!
 //! The animation shows numga's four figures in turn: the three hats of a triangle and the
 //! pyramid of a vertex of a disk, with their gradients; the three edge forms and the two faces'
-//! forms of a shared edge; the forms of a tetrahedron, turning; and the steady potential and
-//! current between two electrodes on a disk of isotropic and of fibred material. gax's own
+//! forms of a shared edge; the forms of a tetrahedron, turning (the pages of an edge's form, its
+//! level surfaces about the edge across, and the field lines of a face's form from the corner
+//! across); and the steady potential and current between two electrodes on a disk of isotropic
+//! and of fibred material. gax's own
 //! Whitney maps (`Topology::whitney`, `whitney_d`, `Geometry::whitney_1`, `form_inner` and the
 //! Galerkin star) give the same forms, as the tests check.
 
@@ -88,14 +93,13 @@ struct Edges {
     apexes: [Point; 2],
 }
 
-/// The third figure: the tetrahedron about its centroid, its samples spread from it, and the
-/// fields of its first edge and first face there.
+/// The third figure: the tetrahedron about its centroid, the pages of its first edge's form and
+/// the field lines of the form of the face across its first corner.
 struct Tet {
     corners: [Point3; 4],
-    samples: Vec<Point3>,
-    edge_field: Vec<[f64; 3]>,
-    face_field: Vec<[f64; 3]>,
-    /// The first edge, the edge across it (each from tail to head), and the corner the first
+    pages: Vec<[Point3; 3]>,
+    lines: Vec<[Point3; 2]>,
+    /// The first edge, the edge across it (each from tail to head), and the corner the drawn
     /// face form radiates from.
     edge: [usize; 2],
     across: [usize; 2],
@@ -178,43 +182,27 @@ fn edges() -> Edges {
     }
 }
 
-/// A point of space as drawn.
-fn drawn(p: SpacePoint) -> Point3 {
-    let [x, y, z] = p.c.map(|c| c as f32);
-    Point3::xyz(x, y, z)
-}
-
 fn tet() -> Tet {
-    let (mesh, vertices, points) = single_tetrahedron(TET_SUBDIVISIONS);
+    let (mesh, vertices, _) = single_tetrahedron(TET_SUBDIVISIONS);
     let tet = tetrahedron(&mesh, &vertices, 0);
-    let centroid = tet
-        .corners
-        .iter()
-        .copied()
-        .reduce(|a, b| a + b)
-        .expect("corners")
-        * 0.25;
-    let corners = tet.corners.map(|c| drawn(c - centroid));
-    let samples = points
-        .iter()
-        .map(|&p| drawn((p - centroid) * 1.22))
-        .collect();
-    // A face form times the volume's sense is the direction its flux crosses.
-    let sense = tet.volume.s().signum();
-    let edge_field = points.iter().map(|&p| tet.edge_forms(p)[0].c).collect();
-    let face_field = points
-        .iter()
-        .map(|&p| (tet.face_forms(p)[0] * sense).c)
-        .collect();
+    let centroid = SpacePoint::centroid(tet.corners);
+    // A point of space as drawn: about the centroid.
+    let drawn = |p: SpacePoint| reach3(p - centroid);
+    let apex = 0;
     let (first, across) = (&local_corners(3, 1)[0], &complements(3, 1)[0]);
     Tet {
-        corners,
-        samples,
-        edge_field,
-        face_field,
+        corners: tet.corners.map(drawn),
+        pages: tet.edge_pages(PAGES)[0]
+            .iter()
+            .map(|page| page.map(drawn))
+            .collect(),
+        lines: tet.face_lines(&face_part_middles(FACE_CUTS))[apex]
+            .iter()
+            .map(|line| line.map(drawn))
+            .collect(),
         edge: [first[0], first[1]],
         across: [across[0], across[1]],
-        apex: 0,
+        apex,
     }
 }
 
@@ -476,37 +464,29 @@ fn draw_tet(c: &mut Canvas, t: &Tet, phase: f32) {
             l,
         );
     };
-    let glyphs = |s: &mut Scene3, field: &[[f64; 3]], l: Light| {
-        let longest = field
-            .iter()
-            .map(|d| gax::vga3d::Vector::new(d[0], d[1], d[2]).norm())
-            .fold(0.0, f64::max);
-        for (&q, d) in t.samples.iter().zip(field) {
-            let k = (0.30 / longest) as f32;
-            let reach = Point3::direction(d[0] as f32 * k, d[1] as f32 * k, d[2] as f32 * k);
-            s.arrow(q - reach.gp(0.45), reach, 1.4, 6.0, l);
-        }
-    };
     let panels = [0, 1, 2].map(|i| below.column(i, 3).inset(6.0, 6.0, 6.0, 6.0));
     panel3(c, panels[0], cam(panels[0]), |s| {
         shell(s, None);
-        glyphs(s, &t.edge_field, palette::ORANGE);
+        // The pages hinge on the edge across and fan along the edge itself.
+        for &[a, at, b] in &t.pages {
+            let lit = s.lit(a, at, b, palette::ORANGE.faded(0.5));
+            s.tri(a, at, b, lit, 0.3);
+            s.seg(a, at, 1.2, palette::ORANGE);
+            s.seg(at, b, 1.2, palette::ORANGE);
+        }
         rod(s, t.edge, palette::ORANGE);
         s.seg(p[t.across[0]], p[t.across[1]], 2.5, palette::SKY);
     });
-    label_under(
-        c,
-        panels[0],
-        "THE FIRST EDGE'S 1-FORM CIRCULATES",
-        16.0,
-        0.9,
-    );
+    label_under(c, panels[0], "AN EDGE'S 1-FORM: ITS LEVEL PAGES", 16.0, 0.9);
     panel3(c, panels[1], cam(panels[1]), |s| {
         shell(s, Some((t.apex, palette::ORANGE.faded(0.6))));
-        glyphs(s, &t.face_field, palette::SKY);
+        for &[from, to] in &t.lines {
+            s.seg(from, to, 1.4, palette::SKY);
+            s.dot(to, Marker::Dot, 4.0, palette::SKY);
+        }
         s.dot(p[t.apex], Marker::Dot, 10.0, palette::ORANGE);
     });
-    label_under(c, panels[1], "THE FIRST FACE'S 2-FORM RADIATES", 16.0, 0.9);
+    label_under(c, panels[1], "A FACE'S 2-FORM: ITS FIELD LINES", 16.0, 0.9);
     panel3(c, panels[2], cam(panels[2]), |s| {
         shell(s, None);
         rod(s, t.edge, palette::ORANGE);
@@ -651,7 +631,7 @@ fn draw(c: &mut Canvas, s: &Shown, t: f32) {
             caption(
                 c,
                 "WHITNEY FORMS ON A TETRAHEDRON",
-                "THE VOLUME, A JOIN OF THREE EDGES, GIVES THE GRADIENTS, THE EDGE AND FACE FORMS, AND THEIR LINKING (VGA3D)",
+                "A SIMPLEX'S FORM IS THE JOIN OF THE CORNERS OFF IT: A PLANE, A LINE, A POINT, READ BY THE JOIN (PGA3D)",
             );
         }
         _ => {

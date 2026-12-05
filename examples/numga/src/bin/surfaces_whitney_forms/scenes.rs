@@ -10,6 +10,10 @@ use gax::mesh::Topology;
 pub const TRIANGLE_SUBDIVISIONS: usize = 8;
 pub const STAR_DIVISIONS: usize = 2;
 pub const TET_SUBDIVISIONS: usize = 6;
+/// The pages drawn of an edge's form, and the cuts of each side of a face into the equal parts
+/// whose middles a face form's lines are drawn through.
+pub const PAGES: usize = 5;
+pub const FACE_CUTS: usize = 4;
 pub const DISK_DIVISIONS: usize = 9;
 pub const DISK_RADIUS: f64 = 1.0;
 /// The electrodes: the rim vertices farther than this from the `y` axis.
@@ -74,6 +78,26 @@ pub fn tetrahedron_samples(corners: [SpacePoint; 4], n: usize) -> Vec<SpacePoint
                     );
                 }
             }
+        }
+    }
+    out
+}
+
+/// The barycentric weights of the middles of the `cuts²` equal triangles that `cuts` equal
+/// steps along each side divide a triangle into: the upright ones, then the inverted ones.
+pub fn face_part_middles(cuts: usize) -> Vec<[f64; 3]> {
+    let part = |first: usize, second: usize, rest: usize, shift: f64| {
+        [first, second, rest].map(|k| (k as f64 + shift) / cuts as f64)
+    };
+    let mut out = Vec::with_capacity(cuts * cuts);
+    for first in 0..cuts {
+        for second in 0..cuts - first {
+            out.push(part(first, second, cuts - 1 - first - second, 1.0 / 3.0));
+        }
+    }
+    for first in 0..cuts {
+        for second in 0..(cuts - first).saturating_sub(1) {
+            out.push(part(first, second, cuts - 2 - first - second, 2.0 / 3.0));
         }
     }
     out

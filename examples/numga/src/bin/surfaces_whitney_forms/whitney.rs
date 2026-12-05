@@ -1,15 +1,17 @@
 //! The math: barycentric hats and Whitney forms on a triangle of the plane (VGA2D) and on a
-//! tetrahedron of space (VGA3D), the Whitney maps of a triangle mesh, exact midpoint quadrature
-//! of a material's conductance, and steady conduction. No drawing.
+//! tetrahedron of projective space (PGA3D), the Whitney maps of a triangle mesh, exact midpoint
+//! quadrature of a material's conductance, and steady conduction. No drawing.
 //!
-//! Points are antivectors, intrinsic (numga's `Point-`): in the plane the Hodge duals of vectors,
-//! in space intrinsic bivectors, whose coefficients are the coordinates. A triangle's patch is
-//! the join of two of its sides, and a corner's hat gradient is the side facing it over twice
-//! the patch: a vector, extrinsic (numga's `Plane+`), which pairs with a step by the join.
+//! Points are antivectors, intrinsic (numga's `Point-`): in the plane the Hodge duals of
+//! vectors, in space PGA3D's points of weight one. A triangle's patch is the join of two of its
+//! sides, and a corner's hat gradient is the side facing it over twice the patch: a vector,
+//! extrinsic (numga's `Plane+`), which pairs with a step by the join. In space a simplex's form
+//! is the join of the corners off it, over that join's join with the simplex: a plane, a line
+//! or a point, which a point reads by the join.
 
 use gax::field::{Field, SparseMap};
 use gax::mesh::Topology;
-use gax::{vga2d, vga3d};
+use gax::{pga3d, vga2d};
 
 use crate::simplicial::parity;
 use gax::mesh::corners as local_corners;
@@ -101,113 +103,146 @@ pub fn edge_whitney_forms(corners: [Point; 3], points: &[Point]) -> Vec<[Plane; 
         .collect()
 }
 
-/// A point of space: the intrinsic bivector whose coefficients are its coordinates.
-pub type SpacePoint = vga3d::intrinsic::Bivector;
-/// A vector of space (numga's `SpacePlane+`).
-pub type SpacePlane = vga3d::Vector;
-/// A bivector of space (numga's `SpaceBivector+`).
-pub type SpaceBivector = vga3d::Bivector;
-/// A face's patch, the join of two sides: an intrinsic vector (numga's `SpacePatch-`).
-pub type SpacePatch = vga3d::intrinsic::Vector;
-/// A tetrahedron's volume, the join of three edges (numga's `Volume-`).
-pub type Volume = vga3d::intrinsic::Scalar;
+/// A point of space, of weight one (numga's `SpacePoint`, PGA3D's `Point-`).
+pub type SpacePoint = pga3d::Point;
+/// A plane of space: a vertex's 0-form, and an edge's 1-form at a point.
+#[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
+pub type SpacePlane = pga3d::Plane;
+/// A line of space: an edge's 1-form, and a face's 2-form at a point.
+pub type SpaceLine = pga3d::Line;
+/// A face's 2-form: the corner across it, scaled; a point, extrinsic.
+#[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
+pub type SpaceCorner = pga3d::extrinsic::Point;
+/// The join of an edge's two corners.
+pub type EdgeSpan = pga3d::intrinsic::Line;
+/// The join of a face's three corners.
+#[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
+pub type FaceSpan = pga3d::intrinsic::Plane;
 
 /// The point of space at `(x, y, z)`.
 pub fn space_point(x: f64, y: f64, z: f64) -> SpacePoint {
-    SpacePlane::new(x, y, z).hodge()
+    SpacePoint::xyz(x, y, z)
 }
 
-/// The tetrahedron's mesh quantities numga's tetrahedral functions share: its corners, its edges
-/// in its own vertex order, its signed volume.
-#[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
+/// A tetrahedron of a solid mesh: its corners, in its own order. Its Whitney forms are numga's
+/// `tetrahedral_forms`: for a vertex, an edge or a face, the join of the corners off it over
+/// that join's join with the simplex's own corners. So a vertex's 0-form is the plane of the
+/// face across it, an edge's 1-form the line of the edge across it and a face's 2-form the
+/// corner across it, each scaled to read one on its own simplex, and a point reads a form by
+/// the join: its barycentric weight, the plane through it and the edge across, the line
+/// through it and the corner across. (The order the corners off a simplex are joined in turns
+/// numerator and denominator alike.)
 pub struct Tetrahedron {
     pub corners: [SpacePoint; 4],
-    pub volume: Volume,
-    /// The outward patch of the face facing each corner.
-    pub face_patches: [SpacePatch; 4],
-    /// The corner gradients: each face's patch turned inward, over three times the volume.
-    pub gradients: [SpacePlane; 4],
 }
 
 /// The tetrahedron `top` of a solid mesh.
 pub fn tetrahedron(mesh: &Topology<4>, vertices: &Field<SpacePoint>, top: usize) -> Tetrahedron {
-    let corners: [SpacePoint; 4] =
-        core::array::from_fn(|k| mesh.incidence(3, 0).pick(k, vertices).site(top));
-    let edges = &mesh.d::<vga3d::Scalar>(0) * vertices;
-    // The first three edges of its own order run from its first corner.
-    let own = mesh.oriented(3, 1).read_all(&edges);
-    let volume = (own[0].site(top) & own[1].site(top) & own[2].site(top)) * (1.0 / 6.0);
-    // Each face's patch, half the join of two of its sides, read as the face facing each corner,
-    // outward.
-    let sides = mesh.facets(2).read_all(&edges);
-    let patches: Field<SpacePatch> = sides[0].zip_with(&sides[1], |a, b| (a & b) * 0.5);
-    let outward = mesh.facets(3).read_all(&patches);
-    let face_patches: [SpacePatch; 4] = core::array::from_fn(|k| outward[k].site(top));
-    // A step from a corner across to its face reads three times the volume on the outward
-    // patch, and the hat falls by one along it.
-    let thrice = (volume * 3.0).inverse();
-    let gradients = face_patches.map(|p| -(p * thrice));
+    let at_corners = mesh.incidence(3, 0);
     Tetrahedron {
-        corners,
-        volume,
-        face_patches,
-        gradients,
+        corners: core::array::from_fn(|k| at_corners.pick(k, vertices).site(top)),
     }
 }
 
 impl Tetrahedron {
-    /// The barycentric hats at a point.
+    /// The join of each edge's two corners, in the order of `corners(3, 1)`.
+    pub fn edge_spans(&self) -> [EdgeSpan; 6] {
+        let ends = local_corners(3, 1);
+        core::array::from_fn(|e| self.corners[ends[e][0]] & self.corners[ends[e][1]])
+    }
+
+    /// The join of each face's three corners, in the order of `corners(3, 2)`: the face facing
+    /// each corner.
     #[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
-    pub fn hats(&self, p: SpacePoint) -> [vga3d::Scalar; 4] {
+    pub fn face_spans(&self) -> [FaceSpan; 4] {
+        let around = local_corners(3, 2);
+        core::array::from_fn(|f| {
+            let [a, b, c] = [0, 1, 2].map(|i| self.corners[around[f][i]]);
+            a & b & c
+        })
+    }
+
+    /// The four vertex 0-forms: each the plane of the face across its corner, which reads one
+    /// at the corner; at a point, the corner's barycentric weight.
+    #[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
+    pub fn vertex_forms(&self) -> [SpacePlane; 4] {
+        let across = complements(3, 0);
         core::array::from_fn(|k| {
-            vga3d::Scalar::new(1.0) + (self.gradients[k] & (p - self.corners[k]))
+            let [a, b, c] = [0, 1, 2].map(|i| self.corners[across[k][i]]);
+            let off = a & b & c;
+            off * (off & self.corners[k]).inverse()
         })
     }
 
-    /// The six edge Whitney 1-forms at a point, each circulating around the edge across its edge
-    /// (in the order of `corners(3, 1)`): the patch the opposite edge sweeps to the point,
-    /// which vanishes along that edge and reads one along the edge itself over six times the
-    /// volume.
-    pub fn edge_forms(&self, p: SpacePoint) -> [SpacePlane; 6] {
-        let across = complements(3, 1);
-        let six = (self.volume * 6.0).inverse();
+    /// The six edge 1-forms, in the order of `corners(3, 1)`: each the line of the edge across
+    /// its edge, which reads one on the edge's span; at a point, the plane through the point
+    /// and the edge across.
+    pub fn edge_forms(&self) -> [SpaceLine; 6] {
+        let (across, spans) = (complements(3, 1), self.edge_spans());
         core::array::from_fn(|e| {
-            let (tail, head) = (across[e][0], across[e][1]);
-            let opposite = self.corners[head] - self.corners[tail];
-            (opposite & (p - self.corners[tail])) * six
+            let off = self.corners[across[e][0]] & self.corners[across[e][1]];
+            off * (off & spans[e]).inverse()
         })
     }
 
-    /// The edges' constant curls: the opposite edge over three times the volume.
+    /// The four face 2-forms, of the face facing each corner (the order of `corners(3, 2)`):
+    /// each that corner, which reads one on the face's span; at a point, the line through the
+    /// point and the corner.
     #[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
-    pub fn curls(&self) -> [SpaceBivector; 6] {
-        let across = complements(3, 1);
-        let thrice = (self.volume * 3.0).inverse();
-        core::array::from_fn(|e| (self.corners[across[e][1]] - self.corners[across[e][0]]) * thrice)
-    }
-
-    /// The four face Whitney 2-forms at a point, each radiating from the corner its face faces:
-    /// the step from the corner over three times the volume.
-    pub fn face_forms(&self, p: SpacePoint) -> [SpaceBivector; 4] {
-        let thrice = (self.volume * 3.0).inverse();
-        self.corners.map(|c| (p - c) * thrice)
+    pub fn face_forms(&self) -> [SpaceCorner; 4] {
+        let spans = self.face_spans();
+        core::array::from_fn(|k| self.corners[k] * (self.corners[k] & spans[k]).inverse())
     }
 
     /// The volume pairing of each edge's Whitney 1-form with each edge's curl, made symmetric:
-    /// it links only opposite edges, the same for every tetrahedron of the same sense. At the
-    /// centroid every hat is a quarter, so each edge form is a quarter of the difference of its
-    /// ends' gradients, and a linear form against a constant curl integrates exactly there.
+    /// it links only opposite edges, the same for every tetrahedron of the same sense. An
+    /// edge's form is linear across the tetrahedron and its curl, twice the form, constant, so
+    /// the form at the centroid integrates their wedge over the tetrahedron exactly.
     #[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
-    pub fn helicity(&self) -> [[vga3d::Scalar; 6]; 6] {
-        let ends = local_corners(3, 1);
-        let forms: [SpacePlane; 6] = core::array::from_fn(|e| {
-            (self.gradients[ends[e][1]] - self.gradients[ends[e][0]]) * 0.25
-        });
-        let curls = self.curls();
+    pub fn helicity(&self) -> [[pga3d::Scalar; 6]; 6] {
+        let forms = self.edge_forms();
+        let centroid = SpacePoint::centroid(self.corners);
+        let at_centroid = forms.map(|form| form & centroid);
+        let curls = forms.map(|form| form * 2.0);
+        let [a, b, c] = [1, 2, 3].map(|k| self.corners[k] - self.corners[0]);
+        let volume = (a & b & c) * (1.0 / 6.0);
         core::array::from_fn(|i| {
             core::array::from_fn(|j| {
-                (((forms[i] ^ curls[j]) + (forms[j] ^ curls[i])) * 0.5) & self.volume
+                (((at_centroid[i] ^ curls[j]) + (at_centroid[j] ^ curls[i])) * 0.5) & volume
             })
+        })
+    }
+
+    /// numga's `tetrahedral_edge_pages`: for each edge, the triangles spanned by the edge
+    /// across it and each of `pages` evenly spaced points of the edge (the edge across's tail,
+    /// the point, its head). The edge's form at a point is the plane through the point and the
+    /// edge across, so every page is a level surface of the form.
+    pub fn edge_pages(&self, pages: usize) -> [Vec<[SpacePoint; 3]>; 6] {
+        let (ends, across) = (local_corners(3, 1), complements(3, 1));
+        core::array::from_fn(|e| {
+            let [tail, head] = [0, 1].map(|i| self.corners[ends[e][i]]);
+            let [opposite_tail, opposite_head] = [0, 1].map(|i| self.corners[across[e][i]]);
+            (1..=pages)
+                .map(|k| {
+                    let at = tail.lerp(head, k as f64 / (pages + 1) as f64);
+                    [opposite_tail, at, opposite_head]
+                })
+                .collect()
+        })
+    }
+
+    /// numga's `tetrahedral_face_lines`: from each corner, the segments to the points of the
+    /// face across it at the given barycentric weights. A face's form at a point is the line
+    /// through the point and the corner across, so the segments are its field lines, and
+    /// through the middles of equal parts of the face they carry equal shares of its flux.
+    pub fn face_lines(&self, weights: &[[f64; 3]]) -> [Vec<[SpacePoint; 2]>; 4] {
+        let across = complements(3, 0);
+        core::array::from_fn(|k| {
+            let [a, b, c] = [0, 1, 2].map(|i| self.corners[across[k][i]]);
+            weights
+                .iter()
+                .map(|w| [self.corners[k], a * w[0] + b * w[1] + c * w[2]])
+                .collect()
         })
     }
 }
@@ -348,14 +383,13 @@ impl Operators {
     }
 
     /// Steady conduction with the `electrodes` held at the `prescribed` potential (zero
-    /// elsewhere): the potential, the current on each face, and the streamfunction whose level
-    /// curves follow the current.
+    /// elsewhere), numga's `steady_conduction`: the potential and the current on each face.
     pub fn conduction(
         &self,
         conductivity: Conductivity,
         electrodes: &[usize],
         prescribed: &Field<Scalar>,
-    ) -> (Field<Scalar>, Field<Point>, Field<Scalar>) {
+    ) -> (Field<Scalar>, Field<Point>) {
         let n = self.vertices.len();
         let conductance = self.conductance(conductivity);
         let free_vertices: Vec<usize> = (0..n).filter(|v| !electrodes.contains(v)).collect();
@@ -365,27 +399,13 @@ impl Operators {
         let system = free.adjugate().compose(&conductance.compose(&free));
         let potential = prescribed + &free.of(&system.solve(&rhs));
         let current = self.gradient.of(&potential).map(|g| -conductivity.of(g));
-
-        // The current turned a quarter turn is, through the unit isotropic conductivity, the
-        // gradient of the streamfunction whose level curves follow the current paths.
-        let quarter_turn = (Bivector::new(-core::f64::consts::FRAC_PI_4)).exp();
-        let laplacian = self.conductance(isotropic());
-        let unpinned: Vec<usize> = (1..n).collect();
-        let unpinned = (&SparseMap::<Scalar>::selection(&unpinned, n) * Scalar::slot()).transpose();
-        let turned = self
-            .areas
-            .zip_with(&current, |a, c| (quarter_turn >> c) * a.s());
-        let stream_rhs = unpinned
-            .adjugate()
-            .of(&self.gradient.adjugate().of(&turned));
-        let stream_system = unpinned.adjugate().compose(&laplacian.compose(&unpinned));
-        let streamfunction = unpinned.of(&stream_system.solve(&stream_rhs));
-        (potential, current, streamfunction)
+        (potential, current)
     }
 }
 
 /// The unit isotropic conductivity: a gradient to the current along it (numga's
 /// `Plane.dual()`).
+#[cfg_attr(not(test), allow(dead_code))] // numga's core, checked by the tests
 pub fn isotropic() -> Conductivity {
     Plane::slot().hodge()
 }
