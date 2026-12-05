@@ -278,7 +278,7 @@ Of the 42 jet entries, 18 are in tests (J4 to J11, J13 to J15, J25, J26, J28, J2
 | S17 | Scalar Newton, 6 steps cold and 1 warm | `fluids_floating/hydro.rs:150` `afloat` | H15 | not stated |
 | S18 | 6 contracting steps, then 6 scalar Newton steps | `electromagnetism_moving_charge.rs:200` `retarded` | by hand, inside H17 | not stated |
 | S19 | Log-barrier interior point: Newton steps with a sparse LU and a halving line search, barrier weight shrinking by 0.2 per round; one linear and one quadratic program | `surfaces_weighted_dual/program.rs:93` `Program::solve` (`newton` at :53) | H36 | scipy's `linprog`, and `minimize` with SLSQP |
-| S20 | Damped harmonic relaxation (Pinkall and Polthier): one sparse Laplacian solve per step, 40 steps | `surfaces_minimal_surfaces/minimal.rs:138` `relax_plateau` | H35 (reported; the step itself solves the Laplacian) | not stated |
+| S20 | Damped harmonic relaxation (Pinkall and Polthier): one sparse Laplacian solve per step, 40 steps | `surfaces_minimal_surfaces/minimal.rs:138` `plateau_states` | H35 (reported; the step itself solves the Laplacian) | not stated |
 | S21 | Damped explicit relaxation under the forces, 2,000 steps | `mechanics_shells.rs:193` `relax` | H18 | not stated |
 | S22 | XPBD projections: per joint, and one sparse LU per step for the modal chain | `mechanics_xpbd.rs:81`, `mechanics_modal_xpbd/xpbd.rs:306` `step` | H33, H32 (or J18, J19) | numga's `derived.py` for the differentiated couplings |
 
