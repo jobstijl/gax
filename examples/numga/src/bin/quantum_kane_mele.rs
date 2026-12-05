@@ -6,7 +6,11 @@
 //! for each hop to a second neighbour, and a mass signed by sublattice on each atom. The plane is
 //! the commutator of the path's two steps through the site between, a unit bivector `±xy`: the
 //! sense of the turn is the sense of the plane, so the coupling's handedness is the geometry's,
-//! with no sign assigned to a hop. The atoms' positions, and the steps between them, are points
+//! with no sign assigned to a hop. The bonds and the second-neighbour pairs are two topologies
+//! of edges, each pair once, and the map is assembled from their ends as numga does at
+//! `6e6dbaa4`: a hop along every bond from its second end to its first, `first~ cells second`,
+//! plus its reverse, which runs each hop back and reverses its cell (minus the plane, for the
+//! turn the other way). At `35797de` it was a list of directed pairs, both ways: the same map. The atoms' positions, and the steps between them, are points
 //! and directions of space, intrinsic bivectors (numga's antivectors, ADR-051), and a spin read
 //! out in its own space is intrinsic too, an intrinsic vector, like every angular momentum.
 //!
@@ -35,7 +39,8 @@ use gax_numga_examples::{
 
 mod kane_mele {
     use gax::field::{Field, SparseMap};
-    use gax::vga2d::Rotor as Up;
+    use gax::mesh::Topology;
+    use gax::vga2d::{Rotor as Up, Scalar};
     use gax::vga3d::{Bivector, Rotor, Vector, intrinsic};
     use gax::{Extensor, Kind};
     use gax_numga_examples::par_map;
@@ -74,15 +79,16 @@ mod kane_mele {
     }
 
     /// A hexagonal graphene flake with armchair edges: the atoms' positions, their sublattices
-    /// (plus and minus one), the pairs of neighbours and of second neighbours (each both ways
-    /// round), each pair of second neighbours with the lattice site between its two atoms, which
+    /// (plus and minus one), the bonds between neighbours and the pairs of second neighbours
+    /// (two topologies of edges on the atoms, each pair once, from its lower atom to its
+    /// higher), for each pair of second neighbours the lattice site between its two atoms, which
     /// atoms are on the rim, and the atom in the middle of the edge facing x.
     pub struct Flake {
         pub positions: Field<Point>,
         pub sublattice: Vec<f64>,
-        pub first: Vec<[usize; 2]>,
-        pub second: Vec<[usize; 2]>,
-        pub between: Vec<Point>,
+        pub bonds: Topology<2>,
+        pub next_bonds: Topology<2>,
+        pub between: Field<Point>,
         pub rim: Vec<bool>,
         pub start: usize,
     }
@@ -180,7 +186,7 @@ mod kane_mele {
     /// The atoms of the honeycomb whose projections on the three lattice directions, in half
     /// lattice constants, are at most `size`, less those with fewer than two neighbours; the rim
     /// is their outer share `rim` by that measure.
-    pub fn flake(size: i64, rim: f64) -> Flake {
+    pub fn honeycomb_flake(size: i64, rim: f64) -> Flake {
         let cells = || -size..=size;
         let candidates: Vec<Atom> = cells()
             .flat_map(|i| cells().flat_map(move |j| [0, 1].map(|s| Atom { i, j, s })))
@@ -207,23 +213,24 @@ mod kane_mele {
             let (u, v) = a.uv();
             lattice_u * u + lattice_v * v
         };
+        // Each pair once, from its lower atom.
         let mut first = Vec::new();
         let mut second = Vec::new();
         let mut between = Vec::new();
         for (k, a) in atoms.iter().enumerate() {
-            first.extend(
-                a.neighbours()
-                    .iter()
-                    .filter_map(|n| lookup.get(*n))
-                    .map(|m| [k, m]),
-            );
+            let neighbours = a.neighbours();
+            let neighbours = neighbours.iter().filter_map(|n| lookup.get(*n));
+            first.extend(neighbours.filter(|m| k < *m).map(|m| [k, m]));
             for (n, middle) in a.second_neighbours() {
-                if let Some(m) = lookup.get(n) {
+                if let Some(m) = lookup.get(n).filter(|m| k < *m) {
                     second.push([k, m]);
                     between.push(place(middle));
                 }
             }
         }
+        let edges = |pairs: &[[usize; 2]]| {
+            Topology::new(atoms.len(), pairs).expect("pairs of distinct atoms, each once")
+        };
         let positions = atoms.iter().map(|a| place(*a)).collect();
         let facing = |a: &Atom| {
             let (u, v) = a.uv();
@@ -237,9 +244,9 @@ mod kane_mele {
         Flake {
             positions,
             sublattice: atoms.iter().map(|a| a.sign() as f64).collect(),
-            first,
-            second,
-            between,
+            bonds: edges(&first),
+            next_bonds: edges(&second),
+            between: Field::new(between),
             rim: atoms
                 .iter()
                 .map(|a| a.reach() > (1.0 - rim) * size as f64)
@@ -248,50 +255,43 @@ mod kane_mele {
         }
     }
 
-    /// Couplings between the atoms of the given pairs.
-    fn couplings(pairs: &[[usize; 2]], cells: Vec<Coupling>, atoms: usize) -> SparseMap<Coupling> {
-        let rows = pairs.iter().map(|p| p[0]).collect();
-        let cols = pairs.iter().map(|p| p[1]).collect();
-        SparseMap::new(cells, rows, cols, (atoms, atoms))
+    /// A hop along every edge from its second end to its first, each through its cell: the
+    /// edges' ends, unsigned, run back from the first and forward to the second with the cells
+    /// between (numga's `ends[0].adjugate() * spdiag(cells) * ends[1]`).
+    fn forward(edges: &Topology<2>, cells: &Field<Coupling>) -> SparseMap<Coupling> {
+        let ends = edges.incidence(1, 0);
+        let (first, second) = (ends.map::<Scalar>(0), ends.map::<Scalar>(1));
+        &(&first.reverse() * &SparseMap::from_diagonal(cells)) * &second
     }
 
-    /// The plane each hop to a second neighbour turns in: the hop runs from the second atom,
-    /// through the site between, to the first, and the commutator of its two steps is the plane,
-    /// its sense which way the path turns. A unit bivector, `±xy`.
-    pub fn turns(flake: &Flake) -> Vec<Bivector> {
-        flake
-            .second
-            .iter()
-            .zip(&flake.between)
-            .map(|([near, far], between)| {
-                let (near, far) = (flake.positions.site(*near), flake.positions.site(*far));
-                (near - *between).commutator(*between - far).normalized()
-            })
-            .collect()
+    /// The plane each hop to a second neighbour turns in: the hop runs from the pair's second
+    /// atom, through the site between, to its first, and the commutator of its two steps is the
+    /// plane, its sense which way the path turns. A unit bivector, `±xy`.
+    pub fn turns(flake: &Flake) -> Field<Bivector> {
+        let ends = flake.next_bonds.incidence(1, 0);
+        let (near, far) = (
+            ends.pick(0, &flake.positions),
+            ends.pick(1, &flake.positions),
+        );
+        (&near - &flake.between).zip_with(&(&flake.between - &far), |to, from| {
+            to.commutator(from).normalized()
+        })
     }
 
     /// The flake's Hamiltonian: minus one for each hop between neighbours, the spin-orbit
     /// coupling times the plane its path turns in for each hop to a second neighbour (a coupling
-    /// of the plane `xy`, VGA2D's rotor, from its `xy` part), and the mass signed by sublattice
-    /// on each atom.
+    /// of the plane `xy`, VGA2D's rotor, from its `xy` part), each with its reverse, the hop
+    /// back, and the mass signed by sublattice on each atom.
     pub fn hamiltonian(flake: &Flake, spin_orbit: f64, mass: f64) -> SparseMap<Coupling> {
-        let atoms = flake.sublattice.len();
-        let hop = couplings(
-            &flake.first,
-            vec![Coupling::new(-1.0, 0.0); flake.first.len()],
-            atoms,
-        );
-        let turns = turns(flake)
-            .into_iter()
-            .map(|plane| Coupling::new(0.0, plane.e12() * spin_orbit))
-            .collect();
-        let turn = couplings(&flake.second, turns, atoms);
-        let stagger = flake
-            .sublattice
-            .iter()
-            .map(|s| Coupling::new(s * mass, 0.0))
-            .collect();
-        &(&hop + &turn) + &SparseMap::from_diagonal(&Field::new(stagger))
+        let hops = Field::from_fn(flake.bonds.len(1), |_| Coupling::new(-1.0, 0.0));
+        let forward_hop = forward(&flake.bonds, &hops);
+        let planes = turns(flake).map(|plane| Coupling::new(0.0, plane.e12()));
+        let forward_turn = forward(&flake.next_bonds, &planes);
+        let stagger = flake.sublattice.iter();
+        let stagger = Field::new(stagger.map(|s| Coupling::new(s * mass, 0.0)).collect());
+        let hop = &forward_hop + &forward_hop.reverse();
+        let turn = (&forward_turn + &forward_turn.reverse()).scaled(spin_orbit);
+        &(&hop + &turn) + &SparseMap::from_diagonal(&stagger)
     }
 
     /// Energies and the fields of their states, values of the kind `K`.
@@ -319,7 +319,7 @@ mod kane_mele {
     }
 
     /// The `count` levels nearest zero among all spinors, both spins.
-    pub fn levels(energy: &SparseMap<Coupling>, count: usize) -> (Vec<f64>, Vec<Spinors>) {
+    pub fn sector_levels(energy: &SparseMap<Coupling>, count: usize) -> (Vec<f64>, Vec<Spinors>) {
         let cells = energy.map_cells(|c| Rotor::from(c) * Rotor::slot());
         eigenstates(&cells, Rotor::slot(), count)
     }
@@ -344,7 +344,7 @@ mod kane_mele {
     /// states, after `time`: each state turns on its right at the rate of its energy, and the
     /// spin density on each atom is `psi >> up_spin`, as long as the electron's density there
     /// and pointing along its spin.
-    pub fn spread(
+    pub fn spin_evolution(
         states: &[Spinors],
         energies: &[f64],
         start: usize,
@@ -407,7 +407,7 @@ mod kane_mele {
     /// is one of the `LEVELS` (numga solves for it again, with two levels). Where two levels are
     /// equally near, at `E` and `-E` without a mass, their states have the same density: the
     /// sublattice sign times the reverse takes one to the other.
-    pub fn sweep(flake: &Flake, masses: &[f64]) -> Vec<Spectrum> {
+    pub fn mass_sweep(flake: &Flake, masses: &[f64]) -> Vec<Spectrum> {
         par_map(masses, |m| {
             let (energies, states) = up_levels(&hamiltonian(flake, SPIN_ORBIT, *m), LEVELS);
             let densities: Vec<Vec<f64>> = states.iter().map(density).collect();
@@ -424,7 +424,7 @@ mod kane_mele {
 
     /// The states inside the gap without a mass, both spins: their energies and states.
     pub fn helical(flake: &Flake) -> (Vec<f64>, Vec<Spinors>) {
-        levels(&hamiltonian(flake, SPIN_ORBIT, 0.0), IN_GAP)
+        sector_levels(&hamiltonian(flake, SPIN_ORBIT, 0.0), IN_GAP)
     }
 }
 
@@ -443,9 +443,9 @@ struct Data {
 }
 
 fn data() -> Data {
-    let flake = kane_mele::flake(SIZE, RIM);
+    let flake = kane_mele::honeycomb_flake(SIZE, RIM);
     let masses = masses(DRAWN_MASSES);
-    let spectra = sweep(&flake, &masses);
+    let spectra = mass_sweep(&flake, &masses);
     let in_gap = helical(&flake);
     Data {
         flake,
@@ -473,10 +473,9 @@ fn flake_axes(rect: Rect, f: &Flake) -> Axes {
 /// The flake's bonds, faint.
 fn draw_bonds(c: &mut Canvas, ax: &Axes, f: &Flake) {
     let segs: Vec<[Point2; 2]> = f
-        .first
-        .iter()
-        .filter(|[a, b]| a < b)
-        .map(|[a, b]| [place(f.positions.site(*a)), place(f.positions.site(*b))])
+        .bonds
+        .simplices(1)
+        .map(|bond| [bond[0], bond[1]].map(|atom| place(f.positions.site(atom))))
         .collect();
     ax.stroke(c, &segs, 0.8, palette::GRID.faded(0.6));
 }
@@ -485,7 +484,7 @@ fn draw_bonds(c: &mut Canvas, ax: &Axes, f: &Flake) {
 /// where the spin is up and blue where it is down.
 fn draw_spin(c: &mut Canvas, ax: &Axes, d: &Data, time: f64) {
     let (energies, states) = &d.in_gap;
-    let spins = spread(states, energies, d.flake.start, spinor_along_x(), time);
+    let spins = spin_evolution(states, energies, d.flake.start, spinor_along_x(), time);
     let largest = spins.iter().map(|s| s.norm()).fold(0.0, f64::max);
     for (p, s) in d.flake.positions.iter().zip(spins.iter()) {
         let share = (s.norm() / largest) as f32;
@@ -615,7 +614,7 @@ mod tests {
     /// checks too that those senses are the commutator's planes, `±xy`.
     #[test]
     fn spin_up_levels_are_those_of_the_complex_hamiltonian() {
-        let f = flake(8, RIM);
+        let f = honeycomb_flake(8, RIM);
         let (spin_orbit, mass, count) = (0.1, 0.3, 12);
         let n = f.sublattice.len();
         let s = Scalar::new;
@@ -624,26 +623,30 @@ mod tests {
             for (a, m) in f.sublattice.iter().enumerate() {
                 triples.push((part + a, part + a, s(mass * m)));
             }
-            for [a, b] in &f.first {
-                triples.push((part + a, part + b, s(-1.0)));
+            for bond in f.bonds.simplices(1) {
+                triples.push((part + bond[0], part + bond[1], s(-1.0)));
+                triples.push((part + bond[1], part + bond[0], s(-1.0)));
             }
         }
         let senses: Vec<f64> = f
-            .second
-            .iter()
-            .zip(&f.between)
-            .map(|([near, far], between)| {
-                let (near, far) = (f.positions.site(*near), f.positions.site(*far));
-                (xy() & ((*between - far) & (near - *between))).s().signum()
+            .next_bonds
+            .simplices(1)
+            .zip(f.between.iter())
+            .map(|(pair, between)| {
+                let (near, far) = (f.positions.site(pair[0]), f.positions.site(pair[1]));
+                (xy() & ((between - far) & (near - between))).s().signum()
             })
             .collect();
         for (plane, sense) in turns(&f).iter().zip(&senses) {
             assert!((plane.e12() - sense).abs() < 1e-12 && plane.e23() == 0.0);
         }
-        // `i λ ν` couples the imaginary parts into the real ones and back.
-        for ([a, b], sense) in f.second.iter().zip(&senses) {
-            triples.push((*a, n + b, s(-spin_orbit * sense)));
-            triples.push((n + a, *b, s(spin_orbit * sense)));
+        // `i λ ν` couples the imaginary parts into the real ones and back; the hop the other
+        // way turns the other way.
+        for (pair, sense) in f.next_bonds.simplices(1).zip(&senses) {
+            for (a, b, sense) in [(pair[0], pair[1], *sense), (pair[1], pair[0], -*sense)] {
+                triples.push((a, n + b, s(-spin_orbit * sense)));
+                triples.push((n + a, b, s(spin_orbit * sense)));
+            }
         }
         let (rows, (cols, cells)): (Vec<_>, (Vec<_>, Vec<_>)) =
             triples.into_iter().map(|(r, c, x)| (r, (c, x))).unzip();
@@ -656,22 +659,25 @@ mod tests {
         }
     }
 
-    /// numga's checks of the sweep: the Hamiltonian is its own reverse; every spin-up level holds
-    /// its energy twice; without a mass the levels inside the bulk gap lie on the rim, and with
-    /// the mass well past the transition the gap is empty.
+    /// numga's checks of the sweep: the Hamiltonian is its own reverse (cell for cell, here and
+    /// on the flake of size 6 of the head's one test, which asks it of the map applied to eight
+    /// states, within 1e-20 in the square); every spin-up level holds its energy twice; without
+    /// a mass the levels inside the bulk gap lie on the rim, and with the mass well past the
+    /// transition the gap is empty.
     #[test]
     fn the_sweep_has_rim_states_in_the_gap_until_the_mass_closes_it() {
-        let f = flake(SIZE, RIM);
-        let energy = hamiltonian(&f, SPIN_ORBIT, 0.0);
-        let reversed = energy.reverse();
         let couplings = |m: &SparseMap<Coupling>| {
             let mut c: Vec<_> = m.couplings().map(|(r, k, x)| (r, k, x.c)).collect();
             c.sort_by_key(|(row, column, _)| (*row, *column));
             c
         };
-        assert_eq!(couplings(&reversed), couplings(&energy));
+        let small = hamiltonian(&honeycomb_flake(6, RIM), SPIN_ORBIT, 0.0);
+        assert_eq!(couplings(&small.reverse()), couplings(&small));
+        let f = honeycomb_flake(SIZE, RIM);
+        let energy = hamiltonian(&f, SPIN_ORBIT, 0.0);
+        assert_eq!(couplings(&energy.reverse()), couplings(&energy));
         let masses = masses(MASSES);
-        let spectra = sweep(&f, &masses);
+        let spectra = mass_sweep(&f, &masses);
         for s in &spectra {
             let e = &s.energies;
             assert!(e.chunks(2).all(|p| (p[0] - p[1]).abs() < 1e-8), "{e:?}");
@@ -691,8 +697,8 @@ mod tests {
     /// rim; with a large one it spreads inside.
     #[test]
     fn the_nearest_state_leaves_the_rim_past_the_transition() {
-        let f = flake(SIZE, RIM);
-        let spectra = sweep(&f, &[0.0, 0.8]);
+        let f = honeycomb_flake(SIZE, RIM);
+        let spectra = mass_sweep(&f, &[0.0, 0.8]);
         let shares: Vec<f64> = spectra.iter().map(|s| rim_share(&f, &s.nearest)).collect();
         assert!(shares[0] > 0.9 && shares[1] < 0.6, "{shares:?}");
     }
@@ -707,7 +713,7 @@ mod tests {
     /// half runs counterclockwise, as numga now asserts.)
     #[test]
     fn the_two_spins_run_around_the_rim_in_opposite_senses() {
-        let f = flake(SIZE, RIM);
+        let f = honeycomb_flake(SIZE, RIM);
         let (energies, states) = helical(&f);
         let gap = GAP_PER_COUPLING * SPIN_ORBIT;
         assert!(energies.iter().all(|e| e.abs() < gap));
@@ -718,7 +724,7 @@ mod tests {
         // numga's frames over one lap.
         const FRAMES: usize = 150;
         let at = |frame: usize| {
-            spread(
+            spin_evolution(
                 &states,
                 &energies,
                 f.start,
