@@ -427,6 +427,7 @@ mod tests {
     };
     use gax::sites::SiteField;
     use gax::{ApproxEq, SingularValues};
+    use gax_numga_examples::testing::larger;
 
     const TOLERANCE: f64 = 1e-11;
 
@@ -441,6 +442,25 @@ mod tests {
                 }))
             }));
         images.svdvals().iter().filter(|s| **s > TOLERANCE).count()
+    }
+
+    /// The trace pairing of two lists of actions, `-tr(a b)` for each pair.
+    fn trace_gram(first: &[Action], second: &[Action]) -> Vec<Vec<f64>> {
+        first
+            .iter()
+            .map(|a| second.iter().map(|b| -a.of(*b).trace()).collect())
+            .collect()
+    }
+
+    /// How far a square table is from twice the identity: its largest miss.
+    fn off_twice_identity(gram: &[Vec<f64>]) -> f64 {
+        let entries = gram.iter().enumerate().flat_map(|(i, row)| {
+            let expected = move |j: usize| if i == j { 2.0 } else { 0.0 };
+            row.iter()
+                .enumerate()
+                .map(move |(j, x)| (x - expected(j)).abs())
+        });
+        entries.fold(0.0, larger)
     }
 
     /// The rank of a map from generators to vectors.
@@ -475,6 +495,12 @@ mod tests {
         }
         for side in 0..3 {
             assert_eq!(rank(|g| linked_actions(g, t.left, t.right)[side]), 28);
+            // Since `6e6dbaa4` numga states more than the rank: the family's actions are
+            // orthogonal in the trace pairing, each of square two, `-tr(A B) = 2 δ`.
+            let actions = t
+                .generators
+                .map(|g| linked_actions(g, t.left, t.right)[side]);
+            assert!(off_twice_identity(&trace_gram(&actions, &actions)) < TOLERANCE);
         }
         for g in t.generators {
             let [output, left, right] = linked_actions(g, t.left, t.right);
@@ -500,6 +526,17 @@ mod tests {
             14
         );
         assert_eq!(rank(|g| derivation(g, t.left, t.right)), 14);
+        // Since `6e6dbaa4` numga states the rank by the trace pairing: the first fourteen
+        // derivations are orthogonal, each of square two, and the other fourteen lie in their
+        // span (the squares of a derivation's components along them add up to its own square).
+        let derivations = t.generators.map(|g| derivation(g, t.left, t.right));
+        let (head, tail) = derivations.split_at(14);
+        assert!(off_twice_identity(&trace_gram(head, head)) < TOLERANCE);
+        let (along, own) = (trace_gram(tail, head), trace_gram(tail, tail));
+        for i in 0..14 {
+            let in_span: f64 = (0..14).map(|k| (along[i][k] / 2.0).powi(2)).sum();
+            assert!((in_span - own[i][i] / 2.0).abs() < TOLERANCE);
+        }
         for g in t.generators {
             let d = derivation(g, t.left, t.right);
             assert!(product_rule_defect(d, d, d).approx_eq(&Product::zero(), TOLERANCE));
