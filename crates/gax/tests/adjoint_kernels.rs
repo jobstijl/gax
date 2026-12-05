@@ -269,30 +269,39 @@ fn float_inputs() -> [f64; 26] {
 /// of their sums, and the types that do not record compute what they computed.
 #[test]
 fn in_floats() {
-    let x = float_inputs();
-    let (value, with) = tape::gradient_array(calls::polynomial, x);
-    let (plain_value, without) = tape::gradient_array(plain::polynomial, x);
-    assert_eq!(value, plain_value);
-    assert_eq!(value, calls::polynomial(x));
-    assert_eq!(value, plain::polynomial(x));
-    let size = without.iter().fold(0.0f64, |s, g| s.max(g.abs()));
-    for (a, b) in with.iter().zip(without) {
-        assert!((a - b).abs() <= 1e-13 * size, "{a} against {b}");
-    }
-    // Jets do not record: the same code in both modules.
-    assert_eq!(
-        jet::gradient_array(calls::polynomial::<Dual<f64, 26>>, x),
-        jet::gradient_array(plain::polynomial::<Dual<f64, 26>>, x)
-    );
-    // A jet under the tape: the Hessian on a step, by either module.
-    let lifted: [Dual<f64, 1>; 26] = core::array::from_fn(|k| Dual::new(x[k], [number(k + 40)]));
-    let (v, with) = tape::gradient_array(calls::polynomial, lifted);
-    let (_, without) = tape::gradient_array(plain::polynomial, lifted);
-    assert_eq!(v.re, value);
-    for (a, b) in with.iter().zip(without) {
-        assert!((a.re - b.re).abs() <= 1e-13 * size);
-        assert!((a.du[0] - b.du[0]).abs() <= 1e-11 * size);
-    }
+    // Jets of 26 directions under the kernels' unit checks (the feature `check-units`) are
+    // more than a debug build's 2 MB test thread holds on Windows and macOS.
+    let run = std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(|| {
+            let x = float_inputs();
+            let (value, with) = tape::gradient_array(calls::polynomial, x);
+            let (plain_value, without) = tape::gradient_array(plain::polynomial, x);
+            assert_eq!(value, plain_value);
+            assert_eq!(value, calls::polynomial(x));
+            assert_eq!(value, plain::polynomial(x));
+            let size = without.iter().fold(0.0f64, |s, g| s.max(g.abs()));
+            for (a, b) in with.iter().zip(without) {
+                assert!((a - b).abs() <= 1e-13 * size, "{a} against {b}");
+            }
+            // Jets do not record: the same code in both modules.
+            assert_eq!(
+                jet::gradient_array(calls::polynomial::<Dual<f64, 26>>, x),
+                jet::gradient_array(plain::polynomial::<Dual<f64, 26>>, x)
+            );
+            // A jet under the tape: the Hessian on a step, by either module.
+            let lifted: [Dual<f64, 1>; 26] =
+                core::array::from_fn(|k| Dual::new(x[k], [number(k + 40)]));
+            let (v, with) = tape::gradient_array(calls::polynomial, lifted);
+            let (_, without) = tape::gradient_array(plain::polynomial, lifted);
+            assert_eq!(v.re, value);
+            for (a, b) in with.iter().zip(without) {
+                assert!((a.re - b.re).abs() <= 1e-13 * size);
+                assert!((a.du[0] - b.du[0]).abs() <= 1e-11 * size);
+            }
+        })
+        .unwrap();
+    run.join().unwrap();
 }
 
 /// A chain of a hundred motor products: 88 operations a product without the statement, the

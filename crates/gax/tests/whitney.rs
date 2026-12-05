@@ -150,10 +150,7 @@ fn check_topology<const N: usize>(name: &str, c: &Topology<N>) {
             let point: [f64; N] = core::array::from_fn(|i| (i + 1) as f64 / total);
             let w = c.whitney(k + 1, &dx, t, &point);
             for (a, b) in d.coefficients().iter().zip(w.coefficients()) {
-                assert!(
-                    a.approx_eq(b, 1e-12),
-                    "{name}: d W ≠ W d, k = {k}, top {t}"
-                );
+                assert!(a.approx_eq(b, 1e-12), "{name}: d W ≠ W d, k = {k}, top {t}");
             }
             // Stokes on each (k+1)-face: ∫_τ d W x = Σ (−1)ⁱ ∫_{∂ᵢτ} W x, through the forms alone.
             for (tau, _) in faces(c, k + 1, t) {

@@ -3,7 +3,7 @@
 //! generator proves the laws exactly on every pair of kinds while the macro expands; this
 //! checks the code it writes into a declared module.
 
-#![cfg(all(feature = "macros", feature = "vga3d"))]
+#![cfg(all(feature = "macros", feature = "vga2d", feature = "vga3d"))]
 // `Multivector::from` of the full kind's own image is the identity in the tables below.
 #![allow(clippy::useless_conversion)]
 
