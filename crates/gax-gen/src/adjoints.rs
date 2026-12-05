@@ -17,10 +17,15 @@
 //! and the tape's sweep calls the adjoint on plain numbers. The choice is an `if const` on
 //! `Coef::RECORDS_CALLS` at the head of the kernel (ADR-065's mechanism), so every other
 //! coefficient type compiles the code it compiled before.
+//!
+//! The kernels: the binary products ([`product`]), the sandwiches of values ([`sandwich`]),
+//! the sandwiches of maps, one call per slot entry of the map ([`sandwich_of_map`]), and a
+//! map applied to a value or composed with a map, one call per pair of slot entries
+//! ([`applied`]: a matrix on a vector, by the sizes of the algebra's kinds).
 
 use crate::cse;
 use crate::poly::{Monomial, Poly, Rational, Var};
-use crate::slp::{Cost, Instr, Operand, Program};
+use crate::slp::{Cost, Instr, Operand, Program, Target};
 use crate::spec::{AlgebraSpec, KindSpec};
 use crate::table::{BinOp, Term2};
 use std::collections::{BTreeMap, BTreeSet};
@@ -360,32 +365,58 @@ pub(crate) fn sandwich(
     direct: &Program,
     inputs: usize,
 ) -> Option<(String, AdjointStat)> {
+    let (lets, results) = direct.lets_and_outputs(&|v: Var| format!("x[{v}]"), "t");
+    let result = format!("[{}]", results.join(", "));
+    straight_line(spec, name, doc, direct, inputs, (&lets, &result))
+}
+
+/// For a sandwich of a map under the statement `adjoint kernels;`: the type `name` of the
+/// kernel that carries one slot entry of the map, a call per entry. `program` is what the
+/// map path computes of the versor's coefficients and then one entry's (`inputs` together):
+/// the matrix of the sandwich and its rows on the entry; `forward` is the same as Rust (its
+/// statements and its result, of `x: &[T; inputs]`), with the map path's own operations in
+/// their order, so that the value has the bits it has without the statement. `None` as for
+/// [`sandwich`].
+pub(crate) fn sandwich_of_map(
+    spec: &AlgebraSpec,
+    name: &str,
+    doc: &str,
+    program: &Program,
+    inputs: usize,
+    forward: (&str, &str),
+) -> Option<(String, AdjointStat)> {
+    straight_line(spec, name, doc, program, inputs, forward)
+}
+
+/// The type `name` of the kernel `program` (of `inputs` inputs, `forward` as Rust) and of its
+/// adjoint, under the statement; `None` without it, for a program that is not polynomial,
+/// and for one that is smaller on the tape as it is.
+fn straight_line(
+    spec: &AlgebraSpec,
+    name: &str,
+    doc: &str,
+    program: &Program,
+    inputs: usize,
+    forward: (&str, &str),
+) -> Option<(String, AdjointStat)> {
     if !spec.adjoint_kernels {
         return None;
     }
-    let polynomial = direct.instrs.iter().all(|i| match i {
+    let polynomial = program.instrs.iter().all(|i| match i {
         Instr::Add(..) | Instr::Sub(..) | Instr::Mul(..) | Instr::Neg(..) => true,
         Instr::Div(_, by) => matches!(by, Operand::Const(_)),
         Instr::Atan2(..) | Instr::Select(..) | Instr::Call(..) => false,
     });
-    let cost = direct.cost();
+    let cost = program.cost();
     let operations = cost.muls + cost.adds + cost.negs + cost.divs;
-    let outputs = direct.outputs.len();
+    let outputs = program.outputs.len();
     if !polynomial || !pays(operations, inputs, outputs) {
         return None;
     }
     // The seeds are the passengers of the adjoint; the sandwich's own passenger is not one
     // (the versor's adjoint is of the second degree in the seeds and the passenger together).
-    let adjoint = adjoint(direct, inputs, &BTreeSet::new());
-    let (forward_lets, forward_results) = direct.lets_and_outputs(&|v: Var| format!("x[{v}]"), "t");
-    let before = emit(
-        name,
-        doc,
-        (&forward_lets, &format!("[{}]", forward_results.join(", "))),
-        &adjoint,
-        inputs,
-        outputs,
-    );
+    let adjoint = adjoint(program, inputs, &BTreeSet::new());
+    let before = emit(name, doc, forward, &adjoint, inputs, outputs);
     let stat = AdjointStat {
         name: name.to_string(),
         inputs,
@@ -394,6 +425,107 @@ pub(crate) fn sandwich(
         cost: adjoint.cost(),
     };
     Some((before, stat))
+}
+
+/// The program of a matrix on a vector: the inputs are the matrix's `rows` rows of `n`
+/// entries, in order, then the vector's `n` coefficients; an output per row, `Σᵢ xᵢ mᵢ` from
+/// the first term on, as `Of::of` sums it.
+pub fn applied_program(rows: usize, n: usize) -> Program {
+    let mut p = Program::default();
+    let term = |p: &mut Program, o: usize, i: usize| {
+        p.push(Instr::Mul(
+            Operand::Var((rows * n + i) as Var),
+            Operand::Var((o * n + i) as Var),
+        ))
+    };
+    let results = (0..rows)
+        .map(|o| {
+            let first = term(&mut p, o, 0);
+            (1..n).fold(first, |sum, i| {
+                let next = term(&mut p, o, i);
+                p.push(Instr::Add(sum, next))
+            })
+        })
+        .collect();
+    p.outputs = results;
+    p
+}
+
+/// The name of the kernel of a matrix of `rows` rows on a vector of `n` coefficients.
+fn applied_name(rows: usize, n: usize) -> String {
+    format!("Applied{rows}x{n}AdjointKernel")
+}
+
+/// The pairs of sizes of the algebra's kinds for which a matrix of the first on a vector of
+/// the second is smaller on the tape as one call.
+fn applied_sizes(spec: &AlgebraSpec) -> Vec<(usize, usize)> {
+    let sizes: BTreeSet<usize> = spec.kinds.iter().map(|k| k.layout.len()).collect();
+    sizes
+        .iter()
+        .flat_map(|&rows| sizes.iter().map(move |&n| (rows, n)))
+        .filter(|&(rows, n)| pays(rows * (2 * n - 1), (rows + 1) * n, rows))
+        .collect()
+}
+
+/// Under the statement `adjoint kernels;`: the kernels of a map applied to a value, a matrix
+/// on a vector, for every pair of sizes of the algebra's kinds that is smaller on the tape as
+/// a call ([`applied_program`] and its adjoint). `Of::of` reaches them through the output
+/// kind ([`applied_hook`]), a call per pair of slot entries. Empty without the statement.
+pub(crate) fn applied(spec: &AlgebraSpec) -> (String, Vec<AdjointStat>) {
+    let mut code = String::new();
+    let mut stats = Vec::new();
+    if !spec.adjoint_kernels {
+        return (code, stats);
+    }
+    for (rows, n) in applied_sizes(spec) {
+        let program = applied_program(rows, n);
+        let inputs = (rows + 1) * n;
+        let adjoint = adjoint(&program, inputs, &BTreeSet::new());
+        // The kernel as `Of::of` computes it: no product fused into its sum.
+        let var = |v: Var| format!("x[{v}]");
+        let mut lets = String::new();
+        program.emit_lets_to(Target::RustPlain, &var, "t", &mut lets);
+        let results = program.render_outputs(&var, "t");
+        let name = applied_name(rows, n);
+        code.push_str(&emit(
+            &name,
+            &format!("A map of {rows} rows on a value of {n} coefficients (`m.of(x)`)"),
+            (&lets, &format!("[{}]", results.join(", "))),
+            &adjoint,
+            inputs,
+            rows,
+        ));
+        stats.push(AdjointStat {
+            name,
+            inputs,
+            outputs: rows,
+            operations: rows * (2 * n - 1),
+            cost: adjoint.cost(),
+        });
+    }
+    (code, stats)
+}
+
+/// Under the statement `adjoint kernels;`: the items of `impl Kind` for the kind `k` that
+/// hand a map into `k` applied to a value to the kernels of [`applied`], by the size of the
+/// slot's kind. Empty without the statement.
+pub(crate) fn applied_hook(spec: &AlgebraSpec, k: &KindSpec) -> String {
+    if !spec.adjoint_kernels {
+        return String::new();
+    }
+    let rows = k.layout.len();
+    let mut arms = String::new();
+    for (_, n) in applied_sizes(spec).into_iter().filter(|s| s.0 == rows) {
+        let _ = writeln!(
+            arms,
+            "            {n} => core::option::Option::Some(gx::__private::applied::<{}, H, T, {}, {rows}>(m, x)),",
+            applied_name(rows, n),
+            (rows + 1) * n
+        );
+    }
+    format!(
+        "    const APPLIES_AS_CALLS: bool = true;\n    #[inline(always)]\n    fn recorded_of<H: Kind, T: Coef>(m: &[H::Arr<T>; {rows}], x: &H::Arr<T>) -> core::option::Option<[T; {rows}]> {{\n        match H::N {{\n{arms}            _ => core::option::Option::None,\n        }}\n    }}\n"
+    )
 }
 
 /// One adjoint of a product kernel, and the kernel of the algebra that computes it, if one

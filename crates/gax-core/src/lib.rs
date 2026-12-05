@@ -110,13 +110,14 @@ pub use unit::{Unit, Widen};
 /// functions of Study numbers. Not part of the API; they may change in any release.
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::bind::applied;
     pub use crate::coef::AdjointKernel;
     pub use crate::fill::{Bit, False, FillList, FillStep, KindEq, SplitLast, True};
     pub use crate::ops::HodgeNeedsMetric;
     pub use crate::orientation::{Reorient, reflect};
     pub use crate::permute::MoveToFront;
     pub use crate::prepared::PreparedDense;
-    pub use crate::slots::{HasCat, SlotArr, by_entries};
+    pub use crate::slots::{HasCat, SlotArr, by_entries, each_entry};
     pub use crate::unit::{LogNeedsUnit, NewtonStep};
 
     /// The dense kernels: LU, Jacobi eigen and singular value decompositions, QR iteration.

@@ -306,6 +306,10 @@ pub fn try_emit(
     }
     kind_eqs(spec, &mut e.out);
     kind_tables(spec, &mut e.out);
+    // `adjoint kernels;`: the kernels of a map applied to a value, by the kinds' sizes.
+    let (applied, adjoints) = crate::adjoints::applied(spec);
+    e.out.push_str(&applied);
+    e.stats.adjoints.extend(adjoints);
     crate::par::report(&format!("{} values", spec.name), phase);
     let phase = std::time::Instant::now();
     for op in BinOp::ALL {

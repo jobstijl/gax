@@ -42,6 +42,8 @@ impl Emitter<'_> {
         let arr_fm = each(&|i| format!("f(&a[{i}])"));
         let arr_fz = each(&|i| format!("f(&a[{i}], &b[{i}])"));
         let (ty, marker) = (format!("{name}<S, T, O>"), format!("{name}<(), f64, O>"));
+        // `adjoint kernels;`: a map into the kind applied to a value is one call of the tape.
+        let applied = crate::adjoints::applied_hook(self.spec, k);
         let s = format!(
             r#"#[doc = {doc:?}]
 ///
@@ -111,7 +113,7 @@ unsafe {IMPL_O} gx::FlatKind for {marker} {{}}
     ) -> [Z; {n}] {{
         [{arr_fz}]
     }}
-}}
+{applied}}}
 
 {IMPL_ALL} Extensor for {ty} {{
     type Kind = {name}<(), f64, O>;

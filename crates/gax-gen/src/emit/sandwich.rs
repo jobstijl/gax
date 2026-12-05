@@ -8,7 +8,7 @@ use super::{
 use crate::bounds::Bound;
 use crate::cse;
 use crate::poly::{Poly, Rational, Var};
-use crate::slp::{Operand, Program, render};
+use crate::slp::{Instr, Operand, Program, render};
 use crate::spec::{AlgebraSpec, KindSpec};
 use crate::symbolic::{self, SymMv};
 use crate::table::{BinOp, UnOp, binop_support, binop_table};
@@ -517,6 +517,60 @@ impl<'a> MapEntries<'a> {
             .collect()
     }
 
+    /// The map path on the values of one slot entry, as a kernel of the versor's `nv`
+    /// coefficients and then the entry's (`adjoint kernels;`, ADR-070): its program (the
+    /// matrix's instructions, then what [`MapEntries::apply`] does per output, operation for
+    /// operation), and the same as Rust of `x: &[T; _]`, its statements and its result, with
+    /// the matrix's products fused as the map path fuses them. `None` for a map from columns.
+    fn kernel(&self, map: &MapPath, nv: usize) -> Option<(Program, String, String)> {
+        let MapPath::Program(matrix) = map else {
+            return None;
+        };
+        let var = |v: Var| format!("x[{v}]");
+        let mut lets = String::new();
+        matrix.emit_lets(&var, "m", &mut lets);
+        let mut program = Program {
+            instrs: matrix.instrs.clone(),
+            outputs: Vec::new(),
+        };
+        let mut results = Vec::with_capacity(self.by_output.len());
+        for ks in &self.by_output {
+            let mut sum: Option<Operand> = None;
+            let mut terms = Vec::with_capacity(ks.len());
+            for &k in ks {
+                let i = nv + self.entries[k].1;
+                let x = Operand::Var(i as Var);
+                let (negative, term, text) = match matrix.outputs[k] {
+                    Operand::Const(c) if c == Rational::ONE => (false, x, format!("x[{i}]")),
+                    Operand::Const(c) if c == -Rational::ONE => (true, x, format!("x[{i}]")),
+                    entry => (
+                        false,
+                        program.push(Instr::Mul(x, entry)),
+                        format!("x[{i}] * {}", render(&entry, &var, "m")),
+                    ),
+                };
+                sum = Some(match (sum, negative) {
+                    (None, false) => term,
+                    (None, true) => program.push(Instr::Neg(term)),
+                    (Some(sum), false) => program.push(Instr::Add(sum, term)),
+                    (Some(sum), true) => program.push(Instr::Sub(sum, term)),
+                });
+                terms.push((negative, text));
+            }
+            program
+                .outputs
+                .push(sum.unwrap_or(Operand::Const(Rational::ZERO)));
+            let chain = signed_chain(terms);
+            results.push(if chain.is_empty() {
+                "T::zero()".to_string()
+            } else {
+                chain
+            });
+        }
+        program.compact();
+        Some((program, lets, format!("[{}]", results.join(", "))))
+    }
+
     /// How a kernel that applies the map is inlined: forced, except over `INLINE_MAX` entries
     /// (a 6D sandwich on a full multivector has at most 924, a reflection of 11D bivectors
     /// 1045). A debug build inlines the forced ones too, and every inlined copy keeps its own
@@ -630,7 +684,56 @@ impl Emitter<'_> {
             }
         };
         let m = MapEntries::new(&sw, &map, &entries, &helper);
-        sandwich_transforms(&sw, &check, &value, &m, &mut s);
+        // `adjoint kernels;`: the sandwich of a map is a call per slot entry of the map, of
+        // the kernel that is the map path on one entry (the matrix, then its rows on the
+        // entry), with a generated adjoint. A map from columns has no program and stays.
+        let recorded = m.kernel(&map, sw.nv).and_then(|(program, lets, result)| {
+            let name = format!(
+                "Sandwich{}{}{}MapAdjointKernel",
+                if unit { "Unit" } else { "" },
+                sw.vn,
+                sw.xn
+            );
+            let doc = format!(
+                "`v x ~v` for a {}`{}` v and one slot entry of a map `{}` x",
+                if unit { "unit " } else { "" },
+                sw.vn,
+                sw.xn
+            );
+            let inputs = sw.nv + sw.nxv;
+            crate::adjoints::sandwich_of_map(
+                self.spec,
+                &name,
+                &doc,
+                &program,
+                inputs,
+                (&lets, &result),
+            )
+        });
+        let mapped = recorded.map_or_else(String::new, |(before, stat)| {
+            s.push_str(&before);
+            let call = format!(
+                "<T as Coef>::recorded_call::<{}, {}, {}>(&[{}, {}])",
+                stat.name,
+                stat.inputs,
+                stat.outputs,
+                (0..sw.nv)
+                    .map(|k| format!("v[{k}]"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                (0..sw.nxv)
+                    .map(|k| format!("xv[{k}]"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
+            let result = sw.result("S", "c");
+            let (nxv, nout) = (sw.nxv, sw.nout);
+            self.stats.adjoints.push(stat);
+            format!(
+                "        if const {{ <T as Coef>::RECORDS_CALLS }} {{\n            let c = gx::__private::each_entry::<S, T, {nxv}, {nout}>(&x.c, |xv| {call});\n            return {result};\n        }}\n"
+            )
+        });
+        sandwich_transforms(&sw, &check, &value, &mapped, &m, &mut s);
         let prep_ty = sandwich_prepared(&sw, &check, &m, &mut s);
         if let Some(gate) = &self.cfg.batch {
             sandwich_batch(&sw, gate, &prep_ty, m.stored.len(), &mut s);
@@ -782,11 +885,18 @@ impl Emitter<'_> {
 
 /// `Transform` of a sandwich (the value path for values, the map's entries for maps) and
 /// `TransformInv`.
-fn sandwich_transforms(sw: &Sandwich, check: &str, value: &str, m: &MapEntries, s: &mut String) {
+fn sandwich_transforms(
+    sw: &Sandwich,
+    check: &str,
+    value: &str,
+    mapped: &str,
+    m: &MapEntries,
+    s: &mut String,
+) {
     let (xn, on, self_ty_any, vexpr, nxv) = (sw.xn, sw.on, &sw.self_ty_any, sw.vexpr, sw.nxv);
     let _ = write!(
         s,
-        "impl<S: Slots, T: Coef, O: gx::Orientation, OV: gx::Orientation> Transform<{xn}<S, T, O>> for {self_ty_any} {{\n    type Output = {on}<S, T, O>;\n    {inline}\n    fn transform(self, x: {xn}<S, T, O>) -> {on}<S, T, O> {{\n        let v = {vexpr};\n{check}        if let Some(xv) = gx::slots::values::<S, T, {nxv}>(&x.c) {{\n{value}        }}\n",
+        "impl<S: Slots, T: Coef, O: gx::Orientation, OV: gx::Orientation> Transform<{xn}<S, T, O>> for {self_ty_any} {{\n    type Output = {on}<S, T, O>;\n    {inline}\n    fn transform(self, x: {xn}<S, T, O>) -> {on}<S, T, O> {{\n        let v = {vexpr};\n{check}        if let Some(xv) = gx::slots::values::<S, T, {nxv}>(&x.c) {{\n{value}        }}\n{mapped}",
         inline = m.inline()
     );
     s.push_str(&m.lets);

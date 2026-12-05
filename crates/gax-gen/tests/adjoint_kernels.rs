@@ -68,9 +68,45 @@ fn the_statement() {
     // A scalar multiple is smaller on the tape as it is.
     assert!(named("ScalarGpMotorAdjointKernel").is_none());
     assert!(named("MotorGpScalarAdjointKernel").is_none());
-    // One type and one opening per kernel, chosen when the kernel is compiled for a type.
+    // The sandwiches of maps: the map path on one slot entry, a call per entry.
+    for name in [
+        "SandwichMotorPointMapAdjointKernel",
+        "SandwichUnitMotorPointMapAdjointKernel",
+        "SandwichPlanePointMapAdjointKernel",
+    ] {
+        let sandwich = named(name).unwrap_or_else(|| panic!("{name}"));
+        assert!(pays(sandwich.operations, sandwich.inputs, sandwich.outputs));
+        assert_eq!(sandwich.outputs, 4);
+    }
+    // A map applied to a value, by the sizes of the kinds (1, 4, 8 and 16 here): a matrix of
+    // four rows on a point is 16 multiplications and 12 additions, and its adjoint two
+    // multiplications an entry. A map from the scalars is smaller as it is.
+    let applied = named("Applied4x4AdjointKernel").expect("a 4 x 4 map applied");
+    assert_eq!(
+        (applied.inputs, applied.outputs, applied.operations),
+        (20, 4, 28)
+    );
+    assert_eq!(applied.cost.muls, 32);
+    assert!(named("Applied8x8AdjointKernel").is_some());
+    assert!(named("Applied4x1AdjointKernel").is_none());
+    let applied = stats
+        .adjoints
+        .iter()
+        .filter(|a| a.name.starts_with("Applied"))
+        .count();
+    // Every kind hands its maps applied to those kernels: the five declared and the
+    // multivector.
+    assert_eq!(
+        with.matches("const APPLIES_AS_CALLS: bool = true;").count(),
+        6
+    );
+    // One type per kernel, and one opening per product and sandwich, chosen when the kernel
+    // is compiled for a type (the maps applied are chosen in `Of::of`).
     let opening = "if const { <T as gx::Coef>::RECORDS_CALLS } {";
-    assert_eq!(with.matches(opening).count(), stats.adjoints.len());
+    assert_eq!(
+        with.matches(opening).count(),
+        stats.adjoints.len() - applied
+    );
     assert_eq!(
         with.matches("impl gx::__private::AdjointKernel<").count(),
         stats.adjoints.len()
@@ -92,14 +128,14 @@ fn the_standard_algebras_with_the_statement() {
         (
             "pga3d",
             include_str!("../../gax/specs/pga3d.gax"),
-            682,
-            1.60,
+            897,
+            1.89,
         ),
         (
             "cga3d",
             include_str!("../../gax/specs/cga3d.gax"),
-            664,
-            2.31,
+            793,
+            3.04,
         ),
     ] {
         let spec = AlgebraSpec::parse(source).expect("parses");
@@ -111,21 +147,26 @@ fn the_standard_algebras_with_the_statement() {
         let started = std::time::Instant::now();
         let spec = AlgebraSpec::parse(&format!("{source}\nadjoint kernels;")).expect("parses");
         let (with, stats) = try_emit(&spec, &config()).expect("emits");
-        let (products, sandwiches): (Vec<_>, Vec<_>) = stats
-            .adjoints
-            .iter()
-            .partition(|a| !a.name.starts_with("Sandwich"));
+        let kernels_of = |starts: &str, ends: &str| {
+            stats
+                .adjoints
+                .iter()
+                .filter(|a| a.name.starts_with(starts) && a.name.ends_with(ends))
+                .count()
+        };
+        let applied = kernels_of("Applied", "");
+        let of_maps = kernels_of("Sandwich", "MapAdjointKernel");
+        let sandwiches = kernels_of("Sandwich", "") - of_maps;
+        let products = stats.adjoints.len() - applied - of_maps - sandwiches;
         let recorded: usize = stats.adjoints.iter().map(|a| a.operations).sum();
         let entries: usize = stats.adjoints.iter().map(|a| a.outputs + 1).sum();
         println!(
-            "{name}: {} bytes generated in {without:.1?}, {} with the statement ({:.2} times) in {:.1?}; {} of {} products and {} of {} sandwiches are calls; their {recorded} operations become {entries} entries",
+            "{name}: {} bytes generated in {without:.1?}, {} with the statement ({:.2} times) in {:.1?}; {products} of {} products, {sandwiches} of {} sandwiches of values and {of_maps} of maps are calls, and {applied} sizes of a map applied; their {recorded} operations become {entries} entries",
             plain.len(),
             with.len(),
             with.len() as f64 / plain.len() as f64,
             started.elapsed(),
-            products.len(),
             stats.products.len(),
-            sandwiches.len(),
             stats.sandwiches.len(),
         );
         let grown = with.len() as f64 / plain.len() as f64;

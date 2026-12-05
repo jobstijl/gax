@@ -1,13 +1,14 @@
-//! Adjoint kernels (`adjoint kernels;`, ADR-070, an experiment): a product or a sandwich
-//! called on tape values is one entry of the tape, and the sweep runs its generated adjoint.
+//! Adjoint kernels (`adjoint kernels;`, ADR-070, an experiment): a product, a sandwich or
+//! a map applied, called on tape values, is one entry of the tape (a sandwich of a map and a
+//! composition one per slot entry), and the sweep runs its generated adjoint.
 //!
 //! PGA3D and the even part of CGA3D are declared twice: as they are (the tape records every
 //! multiplication of a kernel) and with the statement. The checks:
 //!
 //! - the tape's gradient, its Jacobian and its Hessian on a step are the same with the
 //!   statement as without it, and the jets', exactly over the prime field: through products
-//!   of every operation, sandwiches by plain and by `Unit` versors, even and odd, and
-//!   products with open slots;
+//!   of every operation, sandwiches by plain and by `Unit` versors, even and odd, of
+//!   values and of maps, products with open slots, and maps applied and composed;
 //! - in `f64` the value has the bits it has without the statement, and the gradients agree
 //!   within the rounding of their sums;
 //! - with the statement the tape holds fewer operations and fewer bytes;
@@ -139,6 +140,23 @@ macro_rules! in_pga {
                     + weighed(turned.c, 4)
                     + weighed(through.c, 5)
                     + (l | l).c[0] * x[0]
+                    + maps(x)
+            }
+
+            /// Sandwiches of maps (a call per slot entry of the map: by a motor, by a
+            /// `Unit` one, by its reverse and by a plane, which is odd), the maps composed
+            /// and applied, and a map of two slots filled one after the other (a call per
+            /// pair of slot entries).
+            pub fn maps<T: Coef>(x: [T; 26]) -> T {
+                let (m, n, p, l) = arguments(x);
+                let q = Point::<(), T>::from_coeffs([l.c[0], m.c[5], n.c[6], p.c[3]]);
+                let mirror = Plane::<(), T>::from_coeffs([x[2], x[11], x[19], x[24]]);
+                let carry = m >> Point::slot();
+                let turn = Unit::new_unchecked(n) >> carry;
+                let flip = mirror >> (p & Point::slot());
+                let lines = flip.of(turn);
+                let both = (Motor::slot() * Motor::slot()).of(m).of(n);
+                weighed(lines.of(q).c, 6) + weighed(both.c, 7) + weighed((m << carry).of(p).c, 8)
             }
 
             /// A chain of products of the field's motors, and the squares of the result.
@@ -181,7 +199,12 @@ macro_rules! in_cga {
                 let product = a * b.reverse();
                 let w = (Unit::new_unchecked(product) >> v) + (Unit::new_unchecked(m) >> v);
                 let between = v * w;
-                weighed(w.c, 1) + weighed(product.c, 2) + weighed(between.c, 3)
+                // A sandwich of a map, a call per slot entry, and the map applied.
+                let map = Unit::new_unchecked(m) >> (Unit::new_unchecked(a) >> Vector::slot());
+                weighed(w.c, 1)
+                    + weighed(product.c, 2)
+                    + weighed(between.c, 3)
+                    + weighed(map.of(w).c, 4)
             }
         }
     };
@@ -189,59 +212,75 @@ macro_rules! in_cga {
 in_cga!(cga_plain, cga);
 in_cga!(cga_with_calls, cga_calls);
 
+/// Run `check` on a thread with a stack of 64 MiB: jets of 26 and 37 directions through maps
+/// of maps (an 8 x 8 x 8 map of jets is 110 kB, and a debug build keeps a copy per
+/// operation) are more than a test thread's 2 MB holds.
+fn on_a_large_stack(check: impl FnOnce() + Send + 'static) {
+    let run = std::thread::Builder::new()
+        .stack_size(64 << 20)
+        .spawn(check)
+        .unwrap();
+    run.join().unwrap();
+}
+
 /// Over the prime field the statement changes nothing of what the tape returns, and the
 /// jets return the same: the gradient, the Jacobian and the Hessian on a step, in PGA3D.
 #[test]
 fn exactly_in_pga() {
-    let mut rng = FieldRng(0x0ad7);
-    for _ in 0..4 {
-        let x: [Fp; 26] = rng.numbers();
-        let with = tape::gradient_array(calls::polynomial, x);
-        assert_eq!(with, tape::gradient_array(plain::polynomial, x));
-        let forward =
-            calls::polynomial(core::array::from_fn(|k| Dual::<Fp, 26>::variable(x[k], k)));
-        assert_eq!(with, (forward.re, forward.du));
+    on_a_large_stack(|| {
+        let mut rng = FieldRng(0x0ad7);
+        for _ in 0..4 {
+            let x: [Fp; 26] = rng.numbers();
+            let with = tape::gradient_array(calls::polynomial, x);
+            assert_eq!(with, tape::gradient_array(plain::polynomial, x));
+            let forward =
+                calls::polynomial(core::array::from_fn(|k| Dual::<Fp, 26>::variable(x[k], k)));
+            assert_eq!(with, (forward.re, forward.du));
 
-        // The Jacobian of the carried point, by a pullback per output.
-        for seed in 0..4 {
-            let row = |f: fn([Var<Fp>; 26]) -> Var<Fp>| tape::gradient_array(f, x);
-            let with = row(match seed {
-                0 => |x| calls::carried(x).c[0],
-                1 => |x| calls::carried(x).c[1],
-                2 => |x| calls::carried(x).c[2],
-                _ => |x| calls::carried(x).c[3],
-            });
-            let without = row(match seed {
-                0 => |x| plain::carried(x).c[0],
-                1 => |x| plain::carried(x).c[1],
-                2 => |x| plain::carried(x).c[2],
-                _ => |x| plain::carried(x).c[3],
-            });
-            assert_eq!(with, without);
+            // The Jacobian of the carried point, by a pullback per output.
+            for seed in 0..4 {
+                let row = |f: fn([Var<Fp>; 26]) -> Var<Fp>| tape::gradient_array(f, x);
+                let with = row(match seed {
+                    0 => |x| calls::carried(x).c[0],
+                    1 => |x| calls::carried(x).c[1],
+                    2 => |x| calls::carried(x).c[2],
+                    _ => |x| calls::carried(x).c[3],
+                });
+                let without = row(match seed {
+                    0 => |x| plain::carried(x).c[0],
+                    1 => |x| plain::carried(x).c[1],
+                    2 => |x| plain::carried(x).c[2],
+                    _ => |x| plain::carried(x).c[3],
+                });
+                assert_eq!(with, without);
+            }
+
+            // Second derivatives: the adjoints run on jets inside the sweep.
+            let step: [Fp; 26] = rng.numbers();
+            let lifted: [Dual<Fp, 1>; 26] = core::array::from_fn(|k| Dual::new(x[k], [step[k]]));
+            assert_eq!(
+                tape::gradient_array(calls::polynomial, lifted),
+                tape::gradient_array(plain::polynomial, lifted)
+            );
         }
-
-        // Second derivatives: the adjoints run on jets inside the sweep.
-        let step: [Fp; 26] = rng.numbers();
-        let lifted: [Dual<Fp, 1>; 26] = core::array::from_fn(|k| Dual::new(x[k], [step[k]]));
-        assert_eq!(
-            tape::gradient_array(calls::polynomial, lifted),
-            tape::gradient_array(plain::polynomial, lifted)
-        );
-    }
+    });
 }
 
 /// The same in the even part of CGA3D, whose metric is not diagonal.
 #[test]
 fn exactly_in_cga() {
-    let mut rng = FieldRng(0xc6a3);
-    for _ in 0..4 {
-        let x: [Fp; 37] = rng.numbers();
-        let with = tape::gradient_array(cga_with_calls::polynomial, x);
-        assert_eq!(with, tape::gradient_array(cga_plain::polynomial, x));
-        let forward =
-            cga_with_calls::polynomial(core::array::from_fn(|k| Dual::<Fp, 37>::variable(x[k], k)));
-        assert_eq!(with, (forward.re, forward.du));
-    }
+    on_a_large_stack(|| {
+        let mut rng = FieldRng(0xc6a3);
+        for _ in 0..4 {
+            let x: [Fp; 37] = rng.numbers();
+            let with = tape::gradient_array(cga_with_calls::polynomial, x);
+            assert_eq!(with, tape::gradient_array(cga_plain::polynomial, x));
+            let forward = cga_with_calls::polynomial(core::array::from_fn(|k| {
+                Dual::<Fp, 37>::variable(x[k], k)
+            }));
+            assert_eq!(with, (forward.re, forward.du));
+        }
+    });
 }
 
 /// The 26 inputs in `f64`, the two motors unit: a rotor of unit norm (a Pythagorean quadruple
@@ -302,6 +341,28 @@ fn in_floats() {
         })
         .unwrap();
     run.join().unwrap();
+}
+
+/// The maps alone: every operation of `maps` on the inputs is inside a call, so the tape
+/// holds the outputs of the calls and the sums of the squares, and the same gradient.
+#[test]
+fn the_maps_are_calls() {
+    let x = float_inputs();
+    let (value, without) = tape::gradient_array(plain::maps, x);
+    let recorded = tape::usage::<f64>();
+    let (with_value, with) = tape::gradient_array(calls::maps, x);
+    let called = tape::usage::<f64>();
+    assert_eq!(value, with_value);
+    assert_eq!(value, plain::maps(x));
+    let size = without.iter().fold(0.0f64, |s, g| s.max(g.abs()));
+    for (a, b) in with.iter().zip(without) {
+        assert!((a - b).abs() <= 1e-13 * size, "{a} against {b}");
+    }
+    println!("maps: {recorded:?} recorded, {called:?} as calls");
+    assert!(
+        3 * called.operations < recorded.operations,
+        "{called:?} against {recorded:?}"
+    );
 }
 
 /// A chain of a hundred motor products: 88 operations a product without the statement, the
