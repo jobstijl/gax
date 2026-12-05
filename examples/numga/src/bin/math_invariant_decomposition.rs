@@ -31,6 +31,7 @@
 //! a circle, at that plane's rate.
 
 use gax_numga_examples::scene3::panel3;
+use gax_numga_examples::testing::larger;
 use gax_numga_examples::{
     Align, Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN3, Point2, Rect, backdrop,
     caption, palette, run, signal::frame,
@@ -352,11 +353,11 @@ fn draw(c: &mut Canvas, t: f32) {
     // the projective algebra is three placed planes.
     let ways = (0..3)
         .map(|k| ex.wedge.1[k].max_abs_diff(&ex.parts[k]))
-        .fold(0.0, f64::max);
+        .fold(0.0, larger);
     let exp = ex.bivector.gp(0.5).exp().into_inner();
     let product = rotor(ex.parts, 1.0).max_abs_diff(&exp);
     let (planes, leftover) = placed(ex.motion);
-    let simple = planes.iter().map(|p| size(p.wedge(*p))).fold(0.0, f64::max);
+    let simple = planes.iter().map(|p| size(p.wedge(*p))).fold(0.0, larger);
     let lines = [
         format!("WEDGE POWERS AGAINST SPECTRUM: {ways:.0E}"),
         format!("PRODUCT OF PLANE ROTORS AGAINST EXP(B/2): {product:.0E}"),

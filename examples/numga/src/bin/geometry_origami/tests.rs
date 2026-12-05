@@ -6,6 +6,7 @@ use super::picture::{Picture, View};
 use gax::pga3d::{Line, Point};
 use gax::{ApproxEq, vga2d};
 use gax_numga_examples::Light;
+use gax_numga_examples::testing::larger;
 use std::f64::consts::PI;
 
 /// The paper's area: per face, half the norm of the sum over its edges of the meets of the
@@ -35,7 +36,7 @@ fn largest_gap(a: &[f64], b: &[f64]) -> f64 {
     a.iter()
         .zip(b)
         .map(|(x, y)| (x - y).abs())
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 /// The paper moved rigidly.
@@ -273,7 +274,7 @@ fn paper_shading_has_no_colour_jump_at_fold_boundaries() {
                 .iter()
                 .zip(&split.offsets)
                 .map(|(a, b)| (*a - *b).ideal_norm())
-                .fold(0.0, f64::max);
+                .fold(0.0, larger);
             assert!(displacement < STEP * 100.0);
             let end = PI * ENDS[k];
             let approach = if end != 0.0 { end - step } else { step };
@@ -333,7 +334,7 @@ fn overlap(first: &[vga2d::Vector], second: &[vga2d::Vector]) -> bool {
         let along = polygon.iter().map(|p| (*p | axis).s());
         (
             along.clone().fold(f64::INFINITY, f64::min),
-            along.fold(f64::NEG_INFINITY, f64::max),
+            along.fold(f64::NEG_INFINITY, larger),
         )
     };
     normals.all(|axis| {

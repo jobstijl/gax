@@ -9,6 +9,7 @@ use gax::field::{Field, SparseMap};
 use gax::mesh::corners;
 use gax::mesh::{Mesh, Topology};
 use gax::{vga2d, vga3d};
+use gax_numga_examples::testing::larger;
 use std::collections::BTreeMap;
 
 /// The largest size of a list of values, each the norm of its coefficients.
@@ -16,7 +17,7 @@ fn largest<M: gax::Extensor<Coef = f64>>(values: impl IntoIterator<Item = M>) ->
     values
         .into_iter()
         .map(|m| Field::new(vec![m]).norm())
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 /// The largest coefficient of the difference of two fields.
@@ -40,8 +41,7 @@ fn couplings(m: &SparseMap<AmountMap>) -> BTreeMap<(usize, usize), f64> {
 fn couplings_apart(a: &BTreeMap<(usize, usize), f64>, b: &BTreeMap<(usize, usize), f64>) -> f64 {
     let keys = a.keys().chain(b.keys());
     let at = |m: &BTreeMap<(usize, usize), f64>, k| m.get(k).copied().unwrap_or(0.0);
-    keys.map(|k| (at(a, k) - at(b, k)).abs())
-        .fold(0.0, f64::max)
+    keys.map(|k| (at(a, k) - at(b, k)).abs()).fold(0.0, larger)
 }
 
 /// A field on the vertices from its points' coordinates.

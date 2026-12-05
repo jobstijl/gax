@@ -422,6 +422,7 @@ fn main() {
 mod tests {
     use super::slip::*;
     use gax::vga3d::Vector;
+    use gax_numga_examples::testing::larger;
 
     /// numga's samples across the stereographic chart of pull directions, along each side.
     const GRID: usize = 1000;
@@ -449,7 +450,7 @@ mod tests {
         }
         // Along [001] eight systems share the largest factor, one over the root of six.
         let along = crystal.schmid(Z);
-        let largest = sizes(&along).fold(0.0, f64::max);
+        let largest = sizes(&along).fold(0.0, larger);
         assert!((largest - 1.0 / 6f64.sqrt()).abs() < 1e-8);
         assert_eq!(
             sizes(&along).filter(|f| (f - largest).abs() < 1e-8).count(),

@@ -271,6 +271,7 @@ mod tests {
     use super::scenes::*;
     use super::surfaces_loop::{Point64, separation};
     use gax::field::Field;
+    use gax_numga_examples::testing::larger;
     use std::collections::BTreeSet;
 
     /// The weights of the vertices per case: all alike, the top one heavy, the top one light.
@@ -310,7 +311,7 @@ mod tests {
             surface
                 .iter()
                 .map(|p| p.to_euclidean()[2])
-                .fold(f64::NEG_INFINITY, f64::max)
+                .fold(f64::NEG_INFINITY, larger)
         };
         let tops: Vec<f64> = cases.iter().map(|(_, surface)| top(surface)).collect();
         assert!(tops[1] > tops[0] && tops[0] > tops[2], "{tops:?}");

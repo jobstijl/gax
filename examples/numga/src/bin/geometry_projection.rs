@@ -11,6 +11,7 @@
 
 use gax::IdealNorm;
 use gax::pga3d::Point;
+use gax_numga_examples::testing::larger;
 use gax_numga_examples::{
     Align, Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN2, Point2, Rect, Scene3,
     backdrop, caption, palette, run, signal::wave,
@@ -403,7 +404,7 @@ fn draw(c: &mut Canvas, t: f32) {
         .iter()
         .zip(&v.image_2)
         .map(|(a, b)| v.correspondence.of(*a).of(*b).e0123().abs())
-        .fold(0.0, f64::max);
+        .fold(0.0, larger);
     for (k, text) in [
         "RED: CAMERA 1'S CORNERS AS EPIPOLAR LINES".to_string(),
         format!("EPIPOLE OF CAMERA 2 AT X = {ex:.2}"),

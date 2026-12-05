@@ -6,6 +6,7 @@ use super::scenes::*;
 use super::spacetime::*;
 use gax::field::Field;
 use gax::mesh::corners as local_corners;
+use gax_numga_examples::testing::larger;
 
 /// Whether a list of numbers all lie within `tolerance` of zero.
 fn small(values: impl IntoIterator<Item = f64>, tolerance: f64) -> bool {
@@ -89,7 +90,7 @@ fn largest(field: &Field<Scalar>, keep: impl Fn(usize) -> bool) -> f64 {
         .enumerate()
         .filter(|&(i, _)| keep(i))
         .map(|(_, x)| x.s().abs())
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 /// The wake outside its forward light cone, against its largest value anywhere.

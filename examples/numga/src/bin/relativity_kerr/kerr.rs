@@ -540,6 +540,7 @@ pub mod tests {
     use super::*;
     use crate::disk::{Disk, disk_crossing, resolve};
     use gax::ApproxEq;
+    use gax_numga_examples::testing::larger;
 
     pub const ROUND_OFF: f64 = 1e-11;
 
@@ -901,7 +902,7 @@ pub mod tests {
         let got = matrix(transported);
         let error = (0..16)
             .map(|k| (got[k / 4][k % 4] - expected[k / 4][k % 4]).abs())
-            .fold(0.0, f64::max);
+            .fold(0.0, larger);
         assert!(error < 2e-8, "{error}");
         assert!(largest(flat) < ROUND_OFF);
     }

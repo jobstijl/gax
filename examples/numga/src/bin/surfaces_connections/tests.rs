@@ -2,6 +2,7 @@
 
 use super::connections::*;
 use super::scenes::*;
+use gax_numga_examples::testing::larger;
 
 use gax::field::Field;
 use gax_numga_examples::rng::{Draw, rng};
@@ -110,7 +111,7 @@ fn check_designs(designs: &[(Design, Vec<usize>)]) {
         assert!(
             d.residual.iter().all(|r| r.abs() < 1e-12),
             "{:?}",
-            d.residual.iter().copied().fold(0.0, f64::max)
+            d.residual.iter().copied().fold(0.0, larger)
         );
         assert!(
             d.energies.iter().all(|e| e.abs() < 1e-12),

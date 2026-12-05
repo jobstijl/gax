@@ -673,6 +673,7 @@ fn main() {
 mod tests {
     use super::vortices::*;
     use gax::vga2d::Vector;
+    use gax_numga_examples::testing::larger;
 
     /// Offsets on a grid centred on the origin, at the centres of its cells, row by row.
     fn grid(half_width: f64, half_height: f64, columns: usize, rows: usize) -> Vec<P> {
@@ -783,7 +784,7 @@ mod tests {
         let scene = shear_layer();
         let spread = |v: &Vortices| {
             let across = v.centres.iter().map(|c| coordinates(*c)[1]);
-            across.clone().fold(f64::MIN, f64::max) - across.fold(f64::MAX, f64::min)
+            across.clone().fold(f64::MIN, larger) - across.fold(f64::MAX, f64::min)
         };
         let rolled = scene.vortices.run(scene.dt, scene.frames * scene.substeps);
         assert!(spread(&rolled) > 10.0 * spread(&scene.vortices));
@@ -836,14 +837,14 @@ mod tests {
                     .centres
                     .iter()
                     .map(|c| coordinates(*c)[1].abs())
-                    .fold(0.0, f64::max),
+                    .fold(0.0, larger),
             );
         }
         let wide: Vec<usize> = (0..farthest.len()).filter(|k| farthest[*k] > 2.0).collect();
-        assert!(farthest.iter().copied().fold(0.0, f64::max) > 3.0);
+        assert!(farthest.iter().copied().fold(0.0, larger) > 3.0);
         assert!(wide.windows(2).all(|w| w[1] == w[0] + 1));
         let last = &farthest[farthest.len() - 30..];
-        assert!(last.iter().copied().fold(0.0, f64::max) < 1.5);
+        assert!(last.iter().copied().fold(0.0, larger) < 1.5);
     }
 
     /// numga's worldline checks: Runge–Kutta keeps the linear impulse of the ring and of the

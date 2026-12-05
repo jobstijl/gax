@@ -297,13 +297,14 @@ mod tests {
     use super::pairs::is_self_adjoint;
     use gax::field::Field;
     use gax::vga3d::Vector;
+    use gax_numga_examples::testing::larger;
 
     /// The largest coefficient of a field.
     fn largest(field: &Field<Vector>) -> f64 {
         field
             .iter()
             .flat_map(|v| v.c)
-            .fold(0.0, |m, x| m.max(x.abs()))
+            .fold(0.0, |m, x| larger(m, x.abs()))
     }
 
     #[test]

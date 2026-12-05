@@ -23,6 +23,7 @@
 //! within numga's bound of a tenth of the spacing (the plot on the right).
 
 use gax::pga3d::{Forque, Line, Point};
+use gax_numga_examples::testing::larger;
 
 use gax_numga_examples::points::on_sphere;
 use gax_numga_examples::{
@@ -345,7 +346,7 @@ mod xpbd {
     /// The largest joint gap over a run.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn largest_gap(gaps: &[Vec<f64>]) -> f64 {
-        gaps.iter().flatten().fold(0.0, |a: f64, &b| a.max(b))
+        gaps.iter().flatten().copied().fold(0.0, larger)
     }
 
     /// How far the pin strays from the origin over a run: the norm of the join of the two.
@@ -354,7 +355,7 @@ mod xpbd {
         let origin = Point::origin();
         (motors.iter())
             .map(|m| ((m[0] >> origin) & origin).norm())
-            .fold(0.0, f64::max)
+            .fold(0.0, larger)
     }
 }
 

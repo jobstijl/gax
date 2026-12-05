@@ -322,6 +322,7 @@ fn main() {
 mod tests {
     use super::station::*;
     use gax::ApproxEq;
+    use gax_numga_examples::testing::larger;
 
     /// The largest coefficient of a covariance.
     fn max_abs(c: Covariance) -> f64 {
@@ -386,7 +387,7 @@ mod tests {
                 let line = turn >> gax::pga2d::Line::new(1.0, 0.0, 0.0);
                 let reach = ring
                     .iter()
-                    .fold(0.0f64, |m, p| m.max((line & *p).s().abs()));
+                    .fold(0.0f64, |m, p| larger(m, (line & *p).s().abs()));
                 #[allow(clippy::disallowed_methods)] // a standard deviation from a variance
                 let sigma = spread.of(line).of(line).s().sqrt();
                 assert!(

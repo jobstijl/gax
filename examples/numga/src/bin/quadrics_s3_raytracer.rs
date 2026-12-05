@@ -93,6 +93,7 @@ fn main() {
 mod tests {
     use super::s3::*;
     use super::walk::*;
+    use gax_numga_examples::testing::larger;
     use gax_numga_examples::{Point2, Rect};
 
     /// The scenario's checks. A ray is inside a body's outline cone exactly when its great circle
@@ -120,7 +121,7 @@ mod tests {
                     (px, b * b - a * c, c)
                 })
                 .collect();
-            let largest = discs.iter().map(|d| d.1.abs()).fold(0.0, f64::max);
+            let largest = discs.iter().map(|d| d.1.abs()).fold(0.0, larger);
             let mut covered = 0;
             for (px, disc, c) in discs {
                 let is_inside = inside(cone, px);

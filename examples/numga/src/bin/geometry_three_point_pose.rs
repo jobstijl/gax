@@ -225,13 +225,14 @@ mod tests {
     use super::pose::*;
     use gax::ApproxEq;
     use gax::pga3d::{Line, Point};
+    use gax_numga_examples::testing::larger;
 
     /// The largest coordinate difference between two lists of points, at unit weight.
     fn gap(a: &[Point], b: &[Point]) -> f64 {
         a.iter()
             .zip(b)
             .map(|(p, q)| p.unitized().max_abs_diff(&q.unitized()))
-            .fold(0.0, f64::max)
+            .fold(0.0, larger)
     }
 
     /// numga's batch: seventeen poses; along each alignment the first point, and then the

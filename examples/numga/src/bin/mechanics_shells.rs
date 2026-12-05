@@ -610,6 +610,7 @@ mod tests {
     use gax::field::Field;
     use gax::pga3d::{Plane, Point};
     use gax_numga_examples::rng::{Draw, rng};
+    use gax_numga_examples::testing::larger;
 
     /// The elastic energy at points given by their coordinates.
     fn energy_at(sheet: &Sheet, coords: &[[f64; 3]]) -> f64 {
@@ -745,7 +746,7 @@ mod tests {
                 "{total:?}"
             );
             let heights: Vec<f64> = settled.iter().map(|p| (top() & p).s()).collect();
-            let spread = heights.iter().copied().fold(f64::MIN, f64::max)
+            let spread = heights.iter().copied().fold(f64::MIN, larger)
                 - heights.iter().copied().fold(f64::MAX, f64::min);
             assert!(spread > rise, "{spread}");
         }

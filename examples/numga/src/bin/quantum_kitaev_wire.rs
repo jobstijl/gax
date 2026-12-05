@@ -545,6 +545,7 @@ mod tests {
     use gax::field::Field;
     use gax::vga2d::{Scalar, Vector};
     use gax_numga_examples::signal::linspace;
+    use gax_numga_examples::testing::larger;
 
     gax::algebra! {
         algebra majoranas "The Clifford algebra of the four Majoranas of a wire of two sites, R(4,0): site 0's ea eb, site 1's ec ed.";
@@ -587,7 +588,9 @@ mod tests {
     }
 
     fn largest(f: &Modes) -> f64 {
-        f.iter().flat_map(|v| v.c).fold(0.0, |m, x| m.max(x.abs()))
+        f.iter()
+            .flat_map(|v| v.c)
+            .fold(0.0, |m, x| larger(m, x.abs()))
     }
 
     /// numga's `test_sparse_generator_is_the_clifford_bivector_action`: on each Majorana the

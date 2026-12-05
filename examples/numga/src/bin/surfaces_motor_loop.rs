@@ -254,6 +254,7 @@ mod tests {
     use gax::field::Field;
     use gax::pga3d::Point;
     use gax_numga_examples::mesh::Vector3;
+    use gax_numga_examples::testing::larger;
 
     /// numga's frames of one wind-up, or one turn.
     const FRAMES: usize = 48;
@@ -302,7 +303,7 @@ mod tests {
         let first = &frames[0].points;
         let bent = |r: &Refined| separation(&origins(&r.motors.vertices), &r.points);
         assert!(frames.iter().all(|r| separation(&r.points, first) < 1e-12));
-        assert!(frames.iter().map(bent).fold(0.0, f64::max) > 0.05);
+        assert!(frames.iter().map(bent).fold(0.0, larger) > 0.05);
         // A turn common to every frame changes nothing.
         let flat: Field<Motor64> = grid()
             .into_iter()

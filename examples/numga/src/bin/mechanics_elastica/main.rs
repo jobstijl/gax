@@ -375,6 +375,7 @@ mod tests {
     use gax::pga3d::Line;
     use gax_numga_examples::rng::{Draw, rng};
     use gax_numga_examples::signal::phasor;
+    use gax_numga_examples::testing::larger;
 
     /// Where a frame carries the centre.
     fn place(frame: Frame) -> [f64; 3] {
@@ -391,7 +392,7 @@ mod tests {
         a.iter()
             .zip(b)
             .map(|(x, y)| (x - y).abs())
-            .fold(0.0, f64::max)
+            .fold(0.0, larger)
     }
 
     /// numga's `test_curled_strip_closes_on_its_clamp`, with the scenario's check of the
@@ -492,10 +493,10 @@ mod tests {
                     [d.e01(), d.e02(), d.e03()]
                         .map(f64::abs)
                         .into_iter()
-                        .fold(0.0, f64::max)
+                        .fold(0.0, larger)
                 })
             })
-            .fold(0.0, f64::max);
+            .fold(0.0, larger);
         assert!(largest < 0.1, "{largest}");
         // numga's largest, at its frame 43, the last joint.
         assert!((largest - 0.07298043582540033).abs() < 1e-8, "{largest}");

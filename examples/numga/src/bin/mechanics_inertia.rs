@@ -488,6 +488,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gax_numga_examples::testing::larger;
 
     /// numga's check in `main`: both aligned energy forms are diagonal, and the round trip
     /// recovers the diagonal it started from, up to a permutation of the axes.
@@ -496,7 +497,7 @@ mod tests {
             let largest = energy
                 .iter()
                 .flatten()
-                .fold(0.0, |m: f64, v| m.max(v.abs()));
+                .fold(0.0, |m: f64, v| larger(m, v.abs()));
             for (a, row) in energy.iter().enumerate() {
                 for (b, v) in row.iter().enumerate() {
                     if a != b {

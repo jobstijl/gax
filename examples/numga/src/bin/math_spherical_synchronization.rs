@@ -341,6 +341,7 @@ mod tests {
     use gax::ApproxEq;
     use gax::vga3d;
     use gax_numga_examples::shared::mechanics_lie::rk4;
+    use gax_numga_examples::testing::larger;
 
     /// numga's test population.
     fn population() -> Vec<Point> {
@@ -418,7 +419,7 @@ mod tests {
                     .iter()
                     .zip(reference.0)
                     .map(|(s, r)| on_sphere(last >> *s).max_abs_diff(&r))
-                    .fold(0.0, f64::max)
+                    .fold(0.0, larger)
             })
             .collect();
         assert!(errors[1] < 0.0005, "{errors:?}");

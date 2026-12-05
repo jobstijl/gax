@@ -117,6 +117,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::elliptical::*;
+    use gax_numga_examples::testing::larger;
 
     /// The planes are unit normals, no two of them equal up to sign.
     #[test]
@@ -143,7 +144,7 @@ mod tests {
                 let best = planes
                     .iter()
                     .map(|q| (turned | *q).s().abs())
-                    .fold(0.0, f64::max);
+                    .fold(0.0, larger);
                 assert!((best - 1.0).abs() < 1e-12, "{best}");
             }
         }

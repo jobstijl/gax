@@ -3,6 +3,7 @@
 //! one map, and the refined surfaces drawn shaded under their control nets.
 
 use crate::mesh::{Mesh, ScalarOf, scalar};
+use crate::testing::larger;
 use crate::{Camera, Lens, Light, Rect, Scene3, palette};
 use core::ops::{Add, Mul, Sub};
 use gax::Extensor;
@@ -43,7 +44,7 @@ pub type Point64 = Point;
 /// weight: the length of the direction between them.
 pub fn separation(first: &Field<Point64>, second: &Field<Point64>) -> f64 {
     let gap = first.zip_with(second, |a, b| a.unitized() - b.unitized());
-    gap.iter().map(Point64::ideal_norm).fold(0.0, f64::max)
+    gap.iter().map(Point64::ideal_norm).fold(0.0, larger)
 }
 
 /// A surface of points in the scene, each face in its own light and lit, covering what is

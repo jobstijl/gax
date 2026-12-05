@@ -298,6 +298,7 @@ pub mod tests {
     };
     use gax::sta::Screen;
     use gax_numga_examples::signal::wave;
+    use gax_numga_examples::testing::larger;
 
     /// The share of each pixel's light the disk and the sky take.
     pub fn shares<S>(resolutions: &[Resolution<S>]) -> Vec<(f64, f64)> {
@@ -460,7 +461,7 @@ pub mod tests {
             (0..2000)
                 .map(|k| inner * (30.0 / inner).powf(k as f64 / 1999.0))
                 .map(|r| disk_temperature(r, xy(), hole, 1.0))
-                .fold(0.0, f64::max)
+                .fold(0.0, larger)
         };
         assert!(peak(0.5) < peak(0.8) && peak(0.8) < peak(0.95));
     }

@@ -26,6 +26,7 @@
 //! return only after the second), and the spectrum of the offsets' form, fourteen zeros.
 
 use gax::ApproxEq;
+use gax_numga_examples::testing::larger;
 use gax_numga_examples::{
     Align, Anim, Axes, Canvas, Light, Marker, Point2, Rect, backdrop, caption, palette, run_with,
 };
@@ -295,7 +296,7 @@ impl Scene {
                 let d = triality::product_rule_defect(output, left, right);
                 d.max_abs_diff(&triality::Product::zero())
             })
-            .fold(0.0, f64::max);
+            .fold(0.0, larger);
         Scene {
             penalties: t.penalties,
             defect,

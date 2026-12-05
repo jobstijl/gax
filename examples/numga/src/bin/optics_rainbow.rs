@@ -540,6 +540,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::rainbow::*;
+    use gax_numga_examples::testing::larger;
 
     /// Each bow lies where the angle of the light leaving is stationary, Descartes's angle:
     /// after one reflection the largest from the point opposite the sun, after two the
@@ -563,7 +564,7 @@ mod tests {
                 let extreme = if order == 0 {
                     each.fold(1.0, f64::min)
                 } else {
-                    each.fold(-1.0, f64::max)
+                    each.fold(-1.0, larger)
                 };
                 assert!((extreme - expected).abs() <= 1e-6, "{colour} {order}");
             }

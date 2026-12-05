@@ -379,6 +379,7 @@ mod tests {
     use super::kalman::*;
     use gax::ApproxEq;
     use gax::pga2d::Point;
+    use gax_numga_examples::testing::larger;
 
     /// numga's test: sparse noisy pose readings keep the filtered path far closer to the truth
     /// than the dead-reckoned one, and closer than the readings themselves. Pooled over a
@@ -436,7 +437,7 @@ mod tests {
                 let line = turn >> carried;
                 let reach = ring
                     .iter()
-                    .fold(0.0f64, |m, p| m.max((line & *p).s().abs()));
+                    .fold(0.0f64, |m, p| larger(m, (line & *p).s().abs()));
                 #[allow(clippy::disallowed_methods)] // a standard deviation from a variance
                 let sigma = form.of(line).of(line).s().sqrt();
                 assert!(

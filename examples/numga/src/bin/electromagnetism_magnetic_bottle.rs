@@ -374,6 +374,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::bottle::*;
+    use gax_numga_examples::testing::larger;
 
     /// The Lorentz factor of the launch speed, the reference the velocities keep.
     #[allow(clippy::disallowed_methods)] // the Lorentz factor 1/√(1 - v²) they are checked against
@@ -428,7 +429,7 @@ mod tests {
                 .collect();
             let drift = means
                 .iter()
-                .fold(0.0f64, |d, m| d.max((m / means[0] - 1.0).abs()));
+                .fold(0.0f64, |d, m| larger(d, (m / means[0] - 1.0).abs()));
             if escaped {
                 assert!(drift > 1.0, "{k} {drift}");
             } else {

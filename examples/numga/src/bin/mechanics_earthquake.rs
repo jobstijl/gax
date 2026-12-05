@@ -445,6 +445,7 @@ mod tests {
     use super::earthquake::*;
     use super::space::curl;
     use gax::vga3d::Vector;
+    use gax_numga_examples::testing::larger;
 
     /// The two faults with a moment, as `(normal, slip)`, from its pressure and tension axes:
     /// each fault's normal is the other's slip, `(T ± P) / √2`.
@@ -457,7 +458,9 @@ mod tests {
 
     /// The largest coefficient of a moment.
     fn largest(m: Moment) -> f64 {
-        m.c.iter().flatten().fold(0.0, |a: f64, x| a.max(x.abs()))
+        m.c.iter()
+            .flatten()
+            .fold(0.0, |a: f64, x| larger(a, x.abs()))
     }
 
     /// numga's `test_fault_frame_matches_aki_and_richards`: the normal and slip of the fault
@@ -524,7 +527,7 @@ mod tests {
             let alignment = planes
                 .map(|(normal, _)| (normal | fault.normal).s().abs())
                 .into_iter()
-                .fold(0.0, f64::max);
+                .fold(0.0, larger);
             assert!((alignment - 1.0).abs() < 1e-12, "{alignment}");
             for (axis, value) in fault.axes.iter().zip(values) {
                 assert!((radiation(m, *axis).0 - value).abs() < 1e-13);

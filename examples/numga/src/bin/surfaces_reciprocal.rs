@@ -29,6 +29,7 @@ use gax_numga_examples::{
 mod reciprocal {
     use gax::field::{Field, SparseMap};
     use gax_numga_examples::mesh::{Mesh, Scalar3, Vector3};
+    use gax_numga_examples::testing::larger;
 
     /// Up: a point of the plane lifted to unit height is the point plus `e3`.
     pub const UP: Vector3 = Vector3::new(0.0, 0.0, 1.0);
@@ -120,7 +121,7 @@ mod reciprocal {
         let net = &pulled.reverse() * &pulls;
         let rim = mesh.boundary_vertices();
         let interior = (0..net.len()).filter(|&v| !rim[v]);
-        interior.map(|v| net.site(v).norm()).fold(0.0, f64::max)
+        interior.map(|v| net.site(v).norm()).fold(0.0, larger)
     }
 }
 

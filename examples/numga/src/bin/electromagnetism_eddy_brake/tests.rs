@@ -10,6 +10,7 @@ use gax::field::{Field, SparseMap};
 use gax::vga3d::{Scalar, Vector};
 use gax::{ApproxEq, Extensor};
 use gax_numga_examples::mesh::{Bivector3, Mesh, Scalar3, Vector3};
+use gax_numga_examples::testing::larger;
 use std::collections::BTreeMap;
 
 /// numga's test disc and magnet, in SI units: a thinner sheet than the scenes'.
@@ -66,7 +67,7 @@ fn largest<M: Extensor<Coef = f64>>(field: &Field<M>, zero: M) -> f64 {
     field
         .iter()
         .map(|v| v.max_abs_diff(&zero))
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 /// The largest difference of two fields, coefficient by coefficient.
@@ -74,7 +75,7 @@ fn difference<M: Extensor<Coef = f64>>(a: &Field<M>, b: &Field<M>) -> f64 {
     a.iter()
         .zip(b.iter())
         .map(|(x, y)| x.max_abs_diff(&y))
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 /// The length of numbers taken together as one vector.
@@ -292,7 +293,7 @@ fn annular_fibres_lose_mesh_orientation_bias_under_uniform_refinement() {
                 fields
                     .iter()
                     .map(|f| gap(f) / length(reference.iter().copied()))
-                    .fold(0.0, f64::max)
+                    .fold(0.0, larger)
             })
         })
         .collect();

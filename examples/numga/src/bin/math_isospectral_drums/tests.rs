@@ -5,6 +5,7 @@
 use super::drums::*;
 use super::scenes::*;
 use gax::field::{Field, SparseMap};
+use gax_numga_examples::testing::larger;
 use std::collections::HashMap;
 
 const ROUND_OFF: f64 = 1e-10;
@@ -18,7 +19,7 @@ fn largest_difference(a: &SparseMap<ScalarMap>, b: &SparseMap<ScalarMap>) -> f64
     for (r, c, cell) in b.couplings() {
         *sums.entry((r, c)).or_insert(0.0) -= cell.of(Scalar::new(1.0)).s();
     }
-    sums.values().map(|x: &f64| x.abs()).fold(0.0, f64::max)
+    sums.values().map(|x: &f64| x.abs()).fold(0.0, larger)
 }
 
 #[test]
@@ -43,7 +44,7 @@ fn transplantation_is_invertible_and_intertwines_every_field() {
                 .iter()
                 .zip(impulse.iter())
                 .map(|(a, b)| (a - b).s().abs())
-                .fold(0.0, f64::max);
+                .fold(0.0, larger);
             assert!(worst < ROUND_OFF, "n = {n}, impulse {i}: {worst}");
         }
         let commutator = largest_difference(

@@ -236,16 +236,15 @@ mod tests {
     use super::scenes::*;
     use super::xpbd::{Bodies, Constraints, Couple, coupling, step};
     use super::{derived, xpbd};
-    use gax::Extensor;
     use gax::field::{Field, SparseMap};
     use gax::pga2d::{Direction, Motor, Point};
+    use gax::{ApproxEq, Extensor};
+    use gax_numga_examples::testing::larger;
 
     /// The largest coordinate difference between the points of two sets of bodies.
     fn farthest(a: &[Field<P>], b: &[Field<P>]) -> f64 {
         let pairs = a.iter().zip(b).flat_map(|(x, y)| x.iter().zip(y.iter()));
-        pairs
-            .flat_map(|(p, q)| (p - q).c)
-            .fold(0.0, |m: f64, d| m.max(d.abs()))
+        pairs.map(|(p, q)| p.max_abs_diff(&q)).fold(0.0, larger)
     }
 
     /// Steps of the bodies.
@@ -382,7 +381,7 @@ mod tests {
             peak_gap = gaps
                 .iter()
                 .flat_map(|d| d.c)
-                .fold(peak_gap, |m, x| m.max(x.abs()));
+                .fold(peak_gap, |m, x| larger(m, x.abs()));
             for (b, peak) in peak_flex.iter_mut().enumerate() {
                 let flexed = shape.deformed(|m| bodies.amplitudes[m].site(b).s());
                 let offsets = flexed

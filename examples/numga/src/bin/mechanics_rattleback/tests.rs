@@ -3,6 +3,7 @@
 use super::rattleback::*;
 use gax::pga3d::{Direction, Line, Motor, OriginPlane, Point, Spin};
 use gax::vga3d;
+use gax_numga_examples::testing::larger;
 use std::sync::OnceLock;
 
 /// The body, built once for every test.
@@ -234,7 +235,7 @@ fn spin_reverses_and_energy_converges_with_the_time_step() {
             .energies
             .iter()
             .map(|e| (e / first - 1.0).abs())
-            .fold(0.0, f64::max)
+            .fold(0.0, larger)
     };
     let coarse = launches(r, 0.05, (duration / 0.05) as usize);
     let fine = launches(r, 0.025, (duration / 0.025) as usize);

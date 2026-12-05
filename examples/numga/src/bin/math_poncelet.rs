@@ -241,6 +241,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::poncelet::*;
+    use gax_numga_examples::testing::larger;
 
     /// numga's scenario checks, over five starts as numga's test runs: every vertex lies on the
     /// ellipse, every side touches its inner conic; the path about the first inner conic closes
@@ -254,7 +255,11 @@ mod tests {
             let angle = core::f64::consts::TAU * k as f64 / frames as f64 + 0.05;
             let paths = paths(angle, 5);
             for (inner, vertices) in inners.iter().zip(&paths) {
-                let scale = inner.c.iter().flatten().fold(0.0f64, |m, v| m.max(v.abs()));
+                let scale = inner
+                    .c
+                    .iter()
+                    .flatten()
+                    .fold(0.0f64, |m, v| larger(m, v.abs()));
                 for v in vertices {
                     assert!(on(outer, *v).abs() < 1e-12, "{}", on(outer, *v));
                 }
@@ -273,7 +278,11 @@ mod tests {
     #[test]
     fn tangents_touch() {
         let inner = inners()[0];
-        let scale = inner.c.iter().flatten().fold(0.0f64, |m, v| m.max(v.abs()));
+        let scale = inner
+            .c
+            .iter()
+            .flatten()
+            .fold(0.0f64, |m, v| larger(m, v.abs()));
         for l in tangents(inner, on_ellipse(2.5, 1.0)) {
             assert!(touches(inner, l).abs() / scale < 1e-12);
         }

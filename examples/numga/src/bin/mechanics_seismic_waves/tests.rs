@@ -3,7 +3,7 @@
 
 use super::seismic::*;
 use gax::field::Field;
-use gax_numga_examples::testing::{close, near};
+use gax_numga_examples::testing::{close, larger, near};
 
 /// The unit displacements along the axes (numga's `mv.x.dual()`, `mv.y.dual()`).
 fn ex() -> Point {
@@ -136,7 +136,7 @@ fn free_dynamics_preserves_momentum_with_bounded_energy() {
     }
     assert!(worst < 0.002, "{worst}");
     let last = &states[states.len() - 1].0;
-    assert!(last.iter().map(|d| d.norm()).fold(0.0, f64::max) > 1e-4);
+    assert!(last.iter().map(|d| d.norm()).fold(0.0, larger) > 1e-4);
 }
 
 #[test]

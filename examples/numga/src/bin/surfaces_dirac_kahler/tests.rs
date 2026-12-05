@@ -3,13 +3,14 @@
 use super::dirac::*;
 use super::scenes::*;
 use gax::field::Field;
+use gax_numga_examples::testing::larger;
 
 /// The largest size of a list of values, each the norm of its coefficients.
 fn largest<M: gax::Extensor<Coef = f64>>(values: impl IntoIterator<Item = M>) -> f64 {
     values
         .into_iter()
         .map(|m| Field::new(vec![m]).norm())
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 /// The largest size of the difference of two fields.

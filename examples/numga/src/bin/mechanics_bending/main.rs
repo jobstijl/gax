@@ -461,6 +461,7 @@ mod tests {
     use super::sections::*;
     use gax::ApproxEq;
     use gax::vga2d;
+    use gax_numga_examples::testing::larger;
 
     type Map2 = vga2d::Vector<(vga2d::Vector,)>;
 
@@ -728,7 +729,7 @@ mod tests {
             })
             .collect();
         assert!(rates[0] * rates[frames - 1] < 0.0);
-        let largest = rates.iter().map(|r| r.abs()).fold(0.0, f64::max);
+        let largest = rates.iter().map(|r| r.abs()).fold(0.0, larger);
         let shear_x = tube.shear_centre.to_euclidean()[0];
         let passing = (0..frames)
             .min_by(|a, b| {

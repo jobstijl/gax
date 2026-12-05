@@ -37,6 +37,7 @@ macro_rules! odometry_core {
         use super::{CLOSING, Draw, KNOWN, READING, VAGUE, rng};
         use gax::$ga::{Forque, Motor, Twist};
         use gax::{ApproxEq, Kind, Unit};
+        use gax_numga_examples::testing::larger;
 
         pub type M = Unit<Motor>;
         pub type Tw = Twist;
@@ -399,7 +400,7 @@ macro_rules! odometry_core {
         pub fn max_abs(v: &[Fq]) -> f64 {
             v.iter()
                 .map(|f| f.max_abs_diff(&Fq::zero()))
-                .fold(0.0, f64::max)
+                .fold(0.0, larger)
         }
 
         /// The most likely poses given every reading, by full Gauss-Newton steps, and the

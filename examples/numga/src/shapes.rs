@@ -326,6 +326,7 @@ pub fn ball(levels: usize, layers: usize) -> (Topology<4>, Field<Vector3>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::larger;
     use gax::ApproxEq;
     use std::collections::BTreeMap;
 
@@ -361,7 +362,7 @@ mod tests {
         /// largest coordinate.
         fn plane(&self, case: &str, key: &str, ours: &[Vector2]) {
             let theirs = self.get(case, key);
-            let scale = theirs.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+            let scale = theirs.iter().fold(0.0f64, |m, x| larger(m, x.abs()));
             assert_eq!(theirs.len(), 2 * ours.len(), "{case}: the count of {key}");
             for (i, (v, &[x, y])) in ours.iter().zip(theirs.as_chunks::<2>().0).enumerate() {
                 let theirs = Vector2::new(x, y);
@@ -372,7 +373,7 @@ mod tests {
         /// The case's vertices in space are these, within `1e-12` of the largest coordinate.
         fn space(&self, case: &str, ours: &Field<Vector3>) {
             let theirs = self.get(case, "coordinates");
-            let scale = theirs.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+            let scale = theirs.iter().fold(0.0f64, |m, x| larger(m, x.abs()));
             assert_eq!(
                 theirs.len(),
                 3 * ours.len(),

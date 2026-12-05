@@ -1037,6 +1037,7 @@ mod tests {
     use gax::pga3d::{Motor, Point};
     use gax::{ApproxEq, Extensor};
     use gax_numga_examples::rng::{Draw, rng};
+    use gax_numga_examples::testing::larger;
 
     /// Cone pullback and fusion reconstruct the landmarks given the true poses, and the fused
     /// precision is positive on every displacement: the splat is a bounded ellipse.
@@ -1528,7 +1529,7 @@ mod tests {
                 (0..6)
                     .flat_map(|i| (0..6).map(move |j| (i, j)))
                     .map(|(i, j)| entry(6 * r + i, 6 * c + j).abs())
-                    .fold(0.0, f64::max)
+                    .fold(0.0, larger)
             };
             assert!(block(0, 1) > 0.1 * block(0, 0));
         });

@@ -5,8 +5,10 @@
 use super::advection::*;
 use super::scenes::*;
 use crate::sta2d::{self, Point, xy};
+use gax::ApproxEq;
 use gax::field::Field;
 use gax_numga_examples::rng::{Draw, rng};
+use gax_numga_examples::testing::larger;
 
 fn small(values: impl IntoIterator<Item = f64>, tolerance: f64) -> bool {
     values.into_iter().all(|v| v.abs() < tolerance)
@@ -123,8 +125,8 @@ fn world_sheets_uniform_field_preservation_and_gauge_invariance() {
     let apart = |a: Field<Scalar>, b: Field<Scalar>| {
         a.iter()
             .zip(b.iter())
-            .map(|(x, y)| (x - y).s())
-            .fold(0.0, |m: f64, d| m.max(d.abs()))
+            .map(|(x, y)| x.max_abs_diff(&y))
+            .fold(0.0, larger)
     };
     assert!(apart(o.d1.of(&gauged), o.d1.of(&cochain)) < 1e-14);
     assert!(small(

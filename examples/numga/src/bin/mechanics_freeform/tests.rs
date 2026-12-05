@@ -6,6 +6,7 @@ use super::freeform::*;
 use super::numerics::{minimize_state, work};
 use gax::field::Field;
 use gax_numga_examples::rng::{Draw, rng};
+use gax_numga_examples::testing::larger;
 use std::sync::OnceLock;
 
 /// numga's cube: eight centres at its corners, twenty-seven queries inside, equal volumes, and
@@ -278,7 +279,7 @@ fn the_forces_are_the_tape_s_gradient_of_the_energy() {
         (energy - taped).abs() <= 1e-13 * energy.abs(),
         "{energy} {taped}"
     );
-    let size = forces.iter().fold(0.0f64, |m, f| m.max(f.norm()));
+    let size = forces.iter().fold(0.0f64, |m, f| larger(m, f.norm()));
     assert!(size > 1e-3);
     for (force, form) in forces.iter().zip(slope.iter()) {
         // A force is the form its pairing with a displacement makes.
@@ -306,7 +307,7 @@ fn scenes() -> &'static super::Scenes {
 #[test]
 fn the_ear_springs_back_and_the_base_holds() {
     let s = scenes();
-    let peak = s.ear.iter().copied().fold(f64::MIN, f64::max);
+    let peak = s.ear.iter().copied().fold(f64::MIN, larger);
     let last = s.ear[s.ear.len() - 1];
     assert!(peak > 0.3 && last < 0.05 * peak, "{peak} {last}");
     let rest = &s.pulled.states[0];
@@ -315,8 +316,8 @@ fn the_ear_springs_back_and_the_base_holds() {
         .states
         .iter()
         .flat_map(|v| v.iter().zip(rest.iter()).map(|(a, b)| (a - b).norm()))
-        .fold(0.0, f64::max);
-    let base = s.base.iter().copied().fold(0.0, f64::max);
+        .fold(0.0, larger);
+    let base = s.base.iter().copied().fold(0.0, larger);
     assert!(base < 0.1 * farthest, "{base} {farthest}");
 }
 

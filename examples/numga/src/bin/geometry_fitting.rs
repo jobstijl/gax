@@ -352,10 +352,11 @@ mod tests {
     use gax::pga3d::{Line, Plane, Point, Scalar};
     use gax::{ApproxEq, vga3d};
     use gax_numga_examples::rng::rng;
+    use gax_numga_examples::testing::larger;
 
     /// Whether two values agree as projective elements, up to scale and sign.
     fn same_element<const N: usize>(a: [f64; N], b: [f64; N], tol: f64) -> bool {
-        let max = |v: [f64; N]| v.iter().fold(0.0f64, |m, x| m.max(x.abs()));
+        let max = |v: [f64; N]| v.iter().fold(0.0f64, |m, x| larger(m, x.abs()));
         let (a, b) = (a.map(|x| x / max(a)), b.map(|x| x / max(b)));
         a.iter().zip(&b).all(|(x, y)| (x - y).abs() <= tol)
             || a.iter().zip(&b).all(|(x, y)| (x + y).abs() <= tol)
@@ -433,7 +434,11 @@ mod tests {
         let seg: Vec<Point> = segment(200, 2.0).iter().map(|p| pose >> *p).collect();
         let points = jitter(&seg, 0.05, &mut rng(3));
         let line = line_to_points(&points);
-        let scale = line.c.iter().fold(0.0f64, |m, x| m.max(x.abs())).powi(2);
+        let scale = line
+            .c
+            .iter()
+            .fold(0.0f64, |m, x| larger(m, x.abs()))
+            .powi(2);
         assert!((line ^ line).c.iter().all(|v| (v / scale).abs() < 1e-13));
         let axis = principal_axes(&points)[2];
         assert!((cosine(direction(line), axis).abs() - 1.0).abs() < 1e-6);

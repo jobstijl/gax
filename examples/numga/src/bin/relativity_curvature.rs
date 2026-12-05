@@ -627,7 +627,7 @@ mod tests {
     use gax::ApproxEq;
     use gax::motions::Linear;
     use gax::sta::{Bivector, Vector};
-    use gax_numga_examples::testing::near;
+    use gax_numga_examples::testing::{larger, near};
 
     /// numga draws normals from `np.random.default_rng(seed)`, which cannot be reproduced; the
     /// identities hold for any vectors.
@@ -822,7 +822,7 @@ mod tests {
             let error = (displacement.iter().flatten().flatten())
                 .zip(prediction.iter().flatten().flatten())
                 .map(|(d, want)| d.max_abs_diff(want))
-                .fold(0.0, f64::max);
+                .fold(0.0, larger);
             errors.push(error);
             last = Some((time, acceleration, displacement));
         }

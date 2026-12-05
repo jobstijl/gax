@@ -465,6 +465,7 @@ mod tests {
     use super::kirchhoff::*;
     use gax::pga3d::{Direction, Line, Motor, Point};
     use gax_numga_examples::rng::{Draw, rng};
+    use gax_numga_examples::testing::larger;
 
     /// The Gauss–Legendre rule integrates every polynomial up to degree `2n − 1` exactly.
     #[test]
@@ -584,7 +585,7 @@ mod tests {
         let swing = headings[2]
             .iter()
             .map(|h| (h - broadside).abs())
-            .fold(0.0, f64::max);
+            .fold(0.0, larger);
         assert!(swing < 2.0 * (broadside - HEADINGS[2]), "{swing}");
         assert!(headings[1].iter().any(|h| *h > broadside));
     }

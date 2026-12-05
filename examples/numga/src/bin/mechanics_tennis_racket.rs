@@ -14,6 +14,7 @@
 //! the world-momentum drift of the three steppers in 3, 4 and 5 dimensions: RKMK4 conserves it
 //! to fourth order, Verlet and RK4 to first.
 
+use gax_numga_examples::testing::larger;
 use gax_numga_examples::{
     Align, Anim, Axes, Camera, Canvas, Lens, Light, Marker, ORIGIN3, Point2, Point3, Rect, Scene3,
     backdrop, caption, palette, reach3, run_with,
@@ -161,7 +162,7 @@ where
     let (m, r) = simulate(&body, stepper::<G>(name), dt, steps);
     momentum_drift::<G>(&m, &r, body.inertia)
         .iter()
-        .map(|bodies| bodies.iter().fold(0.0, |a: f64, &b| a.max(b)))
+        .map(|bodies| bodies.iter().copied().fold(0.0, larger))
         .collect()
 }
 
@@ -172,7 +173,7 @@ where
 {
     drift_per_step::<G>(name, dt, runtime)
         .into_iter()
-        .fold(0.0, |a: f64, b| a.max(b))
+        .fold(0.0, larger)
 }
 
 /// The plane: one spin plane, nothing to tumble.

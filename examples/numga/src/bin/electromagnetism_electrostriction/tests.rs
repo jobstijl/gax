@@ -10,6 +10,7 @@ use gax::field::{Field, SparseMap, gradient, hessian};
 use gax::jet::Dual;
 use gax::vga2d::{Pseudoscalar, Scalar};
 use gax_numga_examples::rng::{Draw, rng};
+use gax_numga_examples::testing::larger;
 use std::sync::OnceLock;
 
 const ROUND_OFF: f64 = 1e-12;
@@ -43,7 +44,7 @@ fn largest(field: &Field<V>) -> f64 {
     field
         .iter()
         .flat_map(|v| v.c)
-        .fold(0.0, |m, x| m.max(x.abs()))
+        .fold(0.0, |m, x| larger(m, x.abs()))
 }
 
 /// numga's `assert_allclose`: `|actual - desired| <= atol + rtol |desired|`.
@@ -107,7 +108,7 @@ fn the_chain_rule_gives_the_derivatives_through_the_solve() {
         a.iter()
             .zip(b.iter())
             .map(|(f, g)| f.max_abs_diff(&g))
-            .fold(0.0, f64::max)
+            .fold(0.0, larger)
     };
     assert!(difference(&chained.gradient, &solved.gradient) < 1e-11);
     for seed in 0..3 {

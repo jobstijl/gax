@@ -16,6 +16,7 @@
 
 use gax::pga3d::{Line, Motor, Plane, Point, Scalar, intrinsic};
 use gax::{Unit, pga2d};
+use gax_numga_examples::testing::larger;
 
 use gax_numga_examples::rng::{Draw, rng};
 use gax_numga_examples::signal::wave;
@@ -276,7 +277,7 @@ mod epipolar {
                 (est >> plane).angle_between(truth >> plane)
             })
             .into_iter()
-            .fold(0.0, f64::max)
+            .fold(0.0, larger)
     }
 
     /// The baseline from camera 1 to camera 2 at a motor, a line.

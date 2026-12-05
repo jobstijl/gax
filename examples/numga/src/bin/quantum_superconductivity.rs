@@ -546,6 +546,7 @@ fn main() {
 mod tests {
     use super::condensate::*;
     use gax::vga3d::Vector;
+    use gax_numga_examples::testing::larger;
 
     const ROUND_OFF: f64 = 1e-11;
 
@@ -554,7 +555,7 @@ mod tests {
         spins
             .into_iter()
             .flat_map(|v| v.c)
-            .fold(0.0, |m, x| m.max(x.abs()))
+            .fold(0.0, |m, x| larger(m, x.abs()))
     }
 
     /// The largest coefficient of some fields.
@@ -562,7 +563,7 @@ mod tests {
         fields
             .into_iter()
             .flat_map(|v| v.c)
-            .fold(0.0, |m, x| m.max(x.abs()))
+            .fold(0.0, |m, x| larger(m, x.abs()))
     }
 
     /// numga's `test_equilibrium_gap_and_phase_symmetry`: the ground state is still, its spins

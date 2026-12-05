@@ -405,6 +405,7 @@ mod tests {
     use super::space::turn;
     use super::tides::*;
     use core::f64::consts::{PI, TAU};
+    use gax_numga_examples::testing::larger;
 
     /// Offsets on a grid in the plane `z = 0`, at the centres of its cells, row by row.
     fn grid(half_width: f64, half_height: f64, columns: usize, rows: usize) -> Vec<V> {
@@ -458,7 +459,7 @@ mod tests {
         for (stars, shape) in flyby(FRAMES) {
             let measured: Vec<f64> = along(stars.moment());
             let predicted: Vec<f64> = along(shape.spread(CLUSTER_RADIUS) / 4.0);
-            let largest = predicted.iter().copied().fold(0.0, f64::max);
+            let largest = predicted.iter().copied().fold(0.0, larger);
             for (m, p) in measured.iter().zip(&predicted) {
                 assert!((m - p).abs() <= 0.3 * largest, "{m} {p}");
             }

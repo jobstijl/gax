@@ -545,7 +545,7 @@ mod tests {
     use gax::pga3d::{Plane, Point, Spin};
     use gax::vga3d::{Pseudoscalar, Vector};
     use gax_numga_examples::rng::{Draw, rng};
-    use gax_numga_examples::testing::near;
+    use gax_numga_examples::testing::{larger, near};
 
     /// Bloch vectors in random directions with lengths spread evenly over `[0, 1]`.
     fn blochs(seed: u64, n: usize) -> Vec<Vector> {
@@ -693,7 +693,7 @@ mod tests {
         let off = prepared()
             .iter()
             .flat_map(|p| (line & *p).c)
-            .fold(0.0, |m: f64, x| m.max(x.abs()));
+            .fold(0.0, |m: f64, x| larger(m, x.abs()));
         assert!(off > 0.1, "{off}");
     }
 

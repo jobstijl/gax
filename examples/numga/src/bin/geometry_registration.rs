@@ -314,6 +314,7 @@ macro_rules! registration_tests {
             use crate::$core::*;
             use gax::ApproxEq;
             use gax_numga_examples::rng::rng;
+            use gax_numga_examples::testing::larger;
 
             fn moved(m: M, points: &[P]) -> Vec<P> {
                 points.iter().map(|p| m >> *p).collect()
@@ -326,7 +327,7 @@ macro_rules! registration_tests {
                         let (p, q) = (coordinates(*p), coordinates(*q));
                         [0, 1, 2].map(|i| (p[i] - q[i]).abs())
                     })
-                    .fold(0.0, f64::max)
+                    .fold(0.0, larger)
             }
 
             /// The residual is linear in the motor, vanishes at the truth, and its misfit is a

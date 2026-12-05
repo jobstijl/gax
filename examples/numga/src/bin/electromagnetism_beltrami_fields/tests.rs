@@ -6,6 +6,7 @@ use super::beltrami::*;
 use super::scenes::*;
 use gax::field::{Field, SparseMap};
 use gax_numga_examples::signal::wave;
+use gax_numga_examples::testing::larger;
 
 fn small(values: impl IntoIterator<Item = f64>, tolerance: f64) -> bool {
     values.into_iter().all(|v| v.abs() < tolerance)
@@ -47,7 +48,7 @@ fn asymmetry(map: &SparseMap<EnergyMap>) -> f64 {
     (0..n)
         .flat_map(|i| (0..n).map(move |j| (i, j)))
         .map(|(i, j)| (a[i][j] - b[i][j]).abs())
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 #[test]

@@ -548,6 +548,7 @@ mod tests {
     use super::dimer::Pair;
     use super::hubbard::*;
     use gax_numga_examples::signal::linspace;
+    use gax_numga_examples::testing::larger;
 
     const ROUND_OFF: f64 = 1e-10;
     /// The strong case's bounds, numga's: they test the localized-spin approximation at a
@@ -695,13 +696,13 @@ mod tests {
         let doubles = states
             .iter()
             .map(|s| s.expectation(double_occupancy()))
-            .fold(0.0, f64::max);
+            .fold(0.0, larger);
         assert!(doubles < STRONG_CHARGE_LIMIT, "{doubles}");
         let error = phases
             .iter()
             .zip(&states)
             .map(|(p, s)| (s.probabilities()[SWAPPED] - (p / 2.0).sin().powi(2)).abs())
-            .fold(0.0, f64::max);
+            .fold(0.0, larger);
         assert!(error < STRONG_SWAP_ERROR, "{error}");
         let perturbative = 4.0 * HOPPING * HOPPING / strong;
         let (_, gap) = spectrum(strong);
@@ -736,7 +737,7 @@ mod tests {
                 states
                     .iter()
                     .map(|s| s.probabilities()[SWAPPED])
-                    .fold(0.0, f64::max)
+                    .fold(0.0, larger)
             })
             .collect();
         assert!(swaps[0] > 0.99 && swaps[1] < 0.05, "{swaps:?}");

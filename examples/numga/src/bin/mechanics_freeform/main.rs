@@ -28,6 +28,7 @@ mod tests;
 use freeform::*;
 use gax::field::Field;
 use gax_numga_examples::signal::{frame, haversine};
+use gax_numga_examples::testing::larger;
 use gax_numga_examples::{
     Anim, Axes, Camera, Canvas, Lens, Marker, Point2, Point3, Rect, backdrop, caption, label_above,
     palette, run_with, scene3,
@@ -182,11 +183,11 @@ fn travels(p: &Pulled) -> (Vec<f64>, Vec<f64>) {
                 .iter()
                 .zip(s.iter())
                 .map(|(r, v)| (along & (v - r)).s())
-                .fold(f64::MIN, f64::max);
+                .fold(f64::MIN, larger);
             let moved = base
                 .iter()
                 .map(|&v| (s.site(v) - rest.site(v)).norm())
-                .fold(0.0, f64::max);
+                .fold(0.0, larger);
             (pulled, moved)
         })
         .unzip()

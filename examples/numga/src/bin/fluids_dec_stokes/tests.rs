@@ -6,6 +6,7 @@ use super::scenes::*;
 use super::stokes::*;
 use gax::field::Field;
 use gax::vga2d;
+use gax_numga_examples::testing::larger;
 
 fn small(values: impl IntoIterator<Item = f64>, tolerance: f64) -> bool {
     values.into_iter().all(|v| v.abs() < tolerance)
@@ -84,7 +85,7 @@ fn incidence_is_topological_and_hodges_supply_geometry_and_duality() {
         .iter()
         .zip(operators.edge_ratios.iter())
         .map(|(a, b)| (a - b).s().abs())
-        .fold(0.0, f64::max);
+        .fold(0.0, larger);
     assert!(differs > 0.01);
 
     // The circumcentres are equidistant from each triangle's corners; the dual weights are

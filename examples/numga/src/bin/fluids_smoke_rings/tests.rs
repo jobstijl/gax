@@ -2,10 +2,11 @@
 
 use super::rings::*;
 use gax_numga_examples::rng::{self, Draw};
+use gax_numga_examples::testing::larger;
 
 /// The largest size of a list of points.
 fn largest(points: impl IntoIterator<Item = Point>) -> f64 {
-    points.into_iter().map(|p| p.norm()).fold(0.0, f64::max)
+    points.into_iter().map(|p| p.norm()).fold(0.0, larger)
 }
 
 /// The largest difference of an edge's length from one.
@@ -13,7 +14,7 @@ fn off_unit(edges: &[Point]) -> f64 {
     edges
         .iter()
         .map(|e| (e.norm() - 1.0).abs())
-        .fold(0.0, f64::max)
+        .fold(0.0, larger)
 }
 
 /// The velocity is square to the edges in and out of its vertex, so no edge changes length.
@@ -122,7 +123,7 @@ fn the_flows_keep_edges_and_impulse() {
         let lengths = |c: &[Point]| -> Vec<f64> { edges(c).iter().map(|e| e.norm()).collect() };
         let first = lengths(&curves[0]);
         let area = impulse(&curves[0]);
-        let scale = area.c.iter().map(|x| x.abs()).fold(0.0, f64::max);
+        let scale = area.c.iter().map(|x| x.abs()).fold(0.0, larger);
         for c in &curves {
             assert!(
                 lengths(c)
@@ -216,7 +217,7 @@ fn the_leapfrogging_rings_keep_their_impulse() {
             .sum()
     };
     let first = total(&frogs[0]);
-    let scale = first.c.iter().map(|x| x.abs()).fold(0.0, f64::max);
+    let scale = first.c.iter().map(|x| x.abs()).fold(0.0, larger);
     for rings in &frogs {
         let now = total(rings);
         assert!(

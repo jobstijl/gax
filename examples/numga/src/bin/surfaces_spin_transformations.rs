@@ -460,6 +460,7 @@ mod tests {
     use gax::field::{Field, SparseMap};
     use gax::vga3d::{Odd, Rotor};
     use gax_numga_examples::mesh::{Mesh, Scalar3, Vector3};
+    use gax_numga_examples::testing::larger;
     use std::collections::BTreeMap;
 
     /// numga's finer sphere for the Dirac spheres.
@@ -490,7 +491,7 @@ mod tests {
     }
 
     fn largest(xs: &[f64]) -> f64 {
-        xs.iter().copied().fold(0.0, f64::max)
+        xs.iter().copied().fold(0.0, larger)
     }
 
     fn median(xs: &[f64]) -> f64 {
@@ -553,7 +554,7 @@ mod tests {
             .iter()
             .zip(sphere.vertices.iter())
             .map(|(a, b)| (a - (b - centre)).norm())
-            .fold(0.0, f64::max);
+            .fold(0.0, larger);
         assert!(off < 1e-11, "{off:e}");
         // The deformation keeps every corner's angle, up to the mesh's resolution.
         assert!(largest(&cosine_changes(&sphere, &deformed)) < 0.05);

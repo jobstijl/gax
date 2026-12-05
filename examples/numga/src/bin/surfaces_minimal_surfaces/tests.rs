@@ -3,11 +3,12 @@
 //! drawing code.)
 
 use super::minimal::*;
+use gax_numga_examples::testing::larger;
 
 /// The largest coefficient of a list of points.
 fn largest(points: impl IntoIterator<Item = Point>) -> f64 {
     let each = points.into_iter().flat_map(|p| p.c).map(f64::abs);
-    each.fold(0.0, f64::max)
+    each.fold(0.0, larger)
 }
 
 /// The largest coefficient of the difference of two lists of points.
@@ -114,7 +115,7 @@ fn bonnet_isometric_family_catenoid_to_helicoid() {
         .collect();
     for later in &normals[1..] {
         let each = later.iter().zip(&normals[0]).flat_map(|(a, b)| (*a - *b).c);
-        assert!(each.map(f64::abs).fold(0.0, f64::max) <= 5e-4);
+        assert!(each.map(f64::abs).fold(0.0, larger) <= 5e-4);
     }
 }
 

@@ -418,13 +418,14 @@ fn main() {
 mod tests {
     use super::k_surfaces::*;
     use gax::vga3d::{Bivector, Vector};
+    use gax_numga_examples::testing::larger;
 
     const ROUND_OFF: f64 = 1e-10;
 
     /// The largest coefficient of a list of differences.
     fn largest<const N: usize>(values: impl IntoIterator<Item = [f64; N]>) -> f64 {
         let each = values.into_iter().flatten().map(f64::abs);
-        each.fold(0.0, f64::max)
+        each.fold(0.0, larger)
     }
 
     /// The largest coefficient of the difference of two grids of points.
@@ -511,7 +512,7 @@ mod tests {
                 }
                 diagonals.push((points[n - 1][n - 1] - points[0][0]).norm());
             }
-            let spread = diagonals.iter().copied().fold(f64::MIN, f64::max)
+            let spread = diagonals.iter().copied().fold(f64::MIN, larger)
                 - diagonals.iter().copied().fold(f64::MAX, f64::min);
             assert!(spread > 0.5, "{spread}");
         }

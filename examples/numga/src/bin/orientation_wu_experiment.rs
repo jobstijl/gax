@@ -262,7 +262,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::wu::*;
-    use gax_numga_examples::testing::{close, near};
+    use gax_numga_examples::testing::{close, larger, near};
 
     /// numga's test: around the circle the rate averages to that of unpolarized nuclei (the
     /// closing sample repeats the first), the mirror image is the original read backwards, and
@@ -279,7 +279,7 @@ mod tests {
         let largest = built
             .iter()
             .zip(image)
-            .fold(0.0f64, |m, (b, i)| m.max((b - i).abs()));
+            .fold(0.0f64, |m, (b, i)| larger(m, (b - i).abs()));
         assert!(largest > 1.0, "{largest}");
     }
 

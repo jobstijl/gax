@@ -34,6 +34,7 @@ use gax_numga_examples::{
 mod vortices {
     use core::f64::consts::{PI, TAU};
     use gax::vga3d::{Bivector, Vector};
+    use gax_numga_examples::testing::larger;
 
     /// A point of the sphere oriented by the turn around it, the meet of two great circles: a
     /// vortex, or a place the flow turns.
@@ -310,7 +311,7 @@ mod vortices {
                 .zip(first.clone())
                 .map(|(a, b)| (a - b).abs())
         });
-        changes.fold(0.0, f64::max)
+        changes.fold(0.0, larger)
     }
 
     /// The leapfrogging pairs by the rotors of pairs and by midpoint turns over the first
@@ -460,13 +461,15 @@ fn main() {
 mod tests {
     use super::vortices::*;
     use core::f64::consts::{PI, TAU};
+    use gax::ApproxEq;
     use gax::vga3d::Vector;
     use gax_numga_examples::rng::{self, Draw};
+    use gax_numga_examples::testing::larger;
 
     /// The largest coefficient of the difference of two lists of pivots.
     fn apart(a: &[Pivot], b: &[Pivot]) -> f64 {
-        let each = a.iter().zip(b).flat_map(|(p, q)| (*p - *q).c);
-        each.map(f64::abs).fold(0.0, f64::max)
+        let each = a.iter().zip(b).map(|(p, q)| p.max_abs_diff(q));
+        each.fold(0.0, larger)
     }
 
     /// The circulation around every circle about the vortex is the vortex's own.
@@ -616,7 +619,7 @@ mod tests {
         }
         let largest = |a: &[Pivot], b: &[Pivot]| {
             let each = a.iter().zip(b).map(|(p, q)| (*p - *q).norm());
-            each.fold(0.0, f64::max)
+            each.fold(0.0, larger)
         };
         let last = by_pairs.len() - 1;
         let parting = largest(&by_pairs[last], &by_midpoints[last]);

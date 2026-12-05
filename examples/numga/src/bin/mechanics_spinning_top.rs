@@ -443,7 +443,7 @@ mod tests {
     use super::scenarios::*;
     use super::top::*;
     use gax::pga3d::{Direction, Point};
-    use gax_numga_examples::testing::close;
+    use gax_numga_examples::testing::{close, larger};
 
     /// The lowest point of a sphere against the vertical is its bottom, and of an ellipsoid
     /// against a slanted normal the point where its tangent plane has that normal; the flat
@@ -476,7 +476,7 @@ mod tests {
     #[test]
     fn a_short_spin_stays_up_and_renders() {
         let (body, ground, samples) = spin(BASE, 0.1, STEP, 20);
-        let most = samples.iter().map(|s| s.lean).fold(0.0, f64::max);
+        let most = samples.iter().map(|s| s.lean).fold(0.0, larger);
         assert!(most < 2.0 * TILT, "{most}");
         let mut c = gax_numga_examples::Canvas::new(32, 32);
         let view = gax_numga_examples::Rect::new(0.0, 0.0, 32.0, 32.0);
@@ -498,7 +498,7 @@ mod tests {
     fn every_top_stays_up_and_keeps_spinning() {
         let runs = super::runs();
         for (samples, (name, _)) in runs.samples.iter().zip(VARIATIONS) {
-            let most = samples.iter().map(|s| s.lean).fold(0.0, f64::max);
+            let most = samples.iter().map(|s| s.lean).fold(0.0, larger);
             assert!(most < core::f64::consts::FRAC_PI_4, "{name}: {most}");
             assert!(samples.iter().all(|s| s.spin > 0.0), "{name}");
             assert!(samples[samples.len() - 1].spin < samples[0].spin, "{name}");
@@ -510,7 +510,7 @@ mod tests {
             (0.355_840_223_163_805_15, 7.408_428_919_411_593),
         ];
         for (samples, (lean, spin)) in runs.samples.iter().zip(numga) {
-            let most = samples.iter().map(|s| s.lean).fold(0.0, f64::max);
+            let most = samples.iter().map(|s| s.lean).fold(0.0, larger);
             let last = samples[samples.len() - 1].spin;
             assert!(
                 (most - lean).abs() < 1e-8 && (last - spin).abs() < 1e-6,

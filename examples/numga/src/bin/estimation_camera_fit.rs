@@ -241,6 +241,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::camera_fit::*;
+    use gax_numga_examples::testing::larger;
 
     /// numga's checks: descent on the image misfit alone recovers the pose.
     #[test]
@@ -284,7 +285,7 @@ mod tests {
             let (value, forward) = gax::jet::gradient(|g| misfit(&image(g, &world), &observed), g);
             let (taped, reverse) = gax::tape::gradient(|g| misfit(&image(g, &world), &observed), g);
             assert!((value - taped).abs() <= 1e-14 * value);
-            let scale = forward.c[0].iter().fold(0.0f64, |m, x| m.max(x.abs()));
+            let scale = forward.c[0].iter().fold(0.0f64, |m, x| larger(m, x.abs()));
             for (a, b) in forward.c[0].iter().zip(&reverse.c[0]) {
                 assert!((a - b).abs() <= 1e-12 * scale, "{a} {b}");
             }

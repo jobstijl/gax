@@ -39,6 +39,7 @@ mod hanging_chain {
     use gax::vga2d::{Pseudoscalar, Scalar, Vector};
     use gax_numga_examples::measure;
     use gax_numga_examples::signal::phasor;
+    use gax_numga_examples::testing::larger;
 
     /// The beads' positions.
     pub type Chain = Field<Vector>;
@@ -235,7 +236,7 @@ mod hanging_chain {
         unbalanced(beads)
             .iter()
             .map(|f| f.norm() / weight)
-            .fold(0.0, f64::max)
+            .fold(0.0, larger)
     }
 
     /// The catenary's radius of curvature at its bottom, `a` with `2 a sinh(span / 2a)` the

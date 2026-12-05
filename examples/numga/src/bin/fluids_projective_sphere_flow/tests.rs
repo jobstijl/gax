@@ -2,8 +2,10 @@
 //! sphere under unequal vertex weights, with the scenario's checks of the affine slice.
 
 use super::flow::*;
+use gax::ApproxEq;
 use gax::field::Field;
 use gax::mesh::corners as local_corners;
+use gax_numga_examples::testing::larger;
 
 /// numga's parametrized test of the readings and the quotient's derivative, for one algebra:
 /// the corners `[1, 0, 1]`, `[0, 1, 1]`, `[−0.5, −0.2, 1]` (numga's antivector coefficients,
@@ -65,8 +67,8 @@ readings_test!(projective_readings_and_quotient_derivative_pga2d, plane);
 fn apart(a: &Field<sphere::Scalar>, b: &Field<sphere::Scalar>) -> f64 {
     a.iter()
         .zip(b.iter())
-        .map(|(x, y)| (x - y).s().abs())
-        .fold(0.0, f64::max)
+        .map(|(x, y)| x.max_abs_diff(&y))
+        .fold(0.0, larger)
 }
 
 #[test]
